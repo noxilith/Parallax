@@ -1,0 +1,17 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    remove | purge)
+        # What belongs to a person stays: ~/.config/parallax (settings), ~/.local/state/parallax (the
+        # log), ~/.local/share/parallax/umbriel (the compositor Parallax installed for them) and
+        # ~/.config/umbriel. A package cannot know every home; this is said once, on purge.
+        if [ "$1" = purge ]; then
+            echo "Per-user files of Parallax were left in the homes: ~/.config/parallax, ~/.local/state/parallax and ~/.local/share/parallax (Umbriel's copy is there). Delete them by hand if you want them gone." >&2
+        fi
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

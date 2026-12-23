@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=AppImages
+GenericName=AppImage installer
+Comment=Drop an AppImage and it's set up like an installed app, with its own icon
+Exec=parallax appimages
+Icon=application-x-executable
+Categories=System;Utility;
+Keywords=appimage;install;apps;

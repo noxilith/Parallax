@@ -1,0 +1,111 @@
+Source: parallax
+Section: x11
+Priority: optional
+Maintainer: Parallax packagers <parallax@singularitysys.invalid>
+Rules-Requires-Root: no
+Standards-Version: 4.7.0
+# Rust 1.89 or newer is needed (Cargo.lock; the shell is built with 1.100.1, see docs/BUILD.md).
+# Debian 13's own rustc is 1.85: use rustup or rustc-web/cargo-web, which is why no rustc or cargo is
+# named here. scripts/build-deb.sh checks the version and says so.
+Build-Depends:
+ debhelper-compat (= 13),
+ gcc,
+ libpam0g-dev,
+ libxkbcommon-dev,
+ pkgconf,
+
+Package: parallax
+Architecture: any
+Depends:
+ ${shlibs:Depends},
+ ${misc:Depends},
+# what the shell's helper scripts and widgets run (python, jq, the clipboard, sound, notifications)
+ python3,
+ python3-jeepney,
+ python3-pil,
+ python3-websockets,
+ jq,
+ curl,
+ socat,
+ inotify-tools,
+ fontconfig,
+ procps,
+ libnotify-bin,
+ xdg-utils,
+ wl-clipboard,
+ cliphist,
+ grim,
+ slurp,
+ playerctl,
+ brightnessctl,
+ pamixer,
+ pipewire,
+ pipewire-pulse,
+ wireplumber,
+ pulseaudio-utils,
+# the shell is a polkit agent and a user D-Bus client
+ polkitd,
+ dbus-user-session,
+Recommends:
+ libmpv2,
+ ffmpeg,
+ imagemagick,
+ tesseract-ocr,
+ tesseract-ocr-eng,
+ zbar-tools,
+ network-manager,
+ bluez,
+ upower,
+ power-profiles-daemon | tuned-ppd,
+ wlsunset,
+ fastfetch,
+ zenity,
+ nano,
+ xdg-desktop-portal-gtk,
+ xdg-desktop-portal-wlr,
+ qt6-wayland,
+ qt5ct,
+ qt6ct,
+ adwaita-icon-theme,
+ librsvg2-common,
+ fonts-jetbrains-mono,
+ fonts-noto-cjk,
+ breeze-cursor-theme,
+ pavucontrol,
+ alsa-utils,
+ ddcutil,
+ acpi,
+ iw,
+ lm-sensors,
+ bc,
+ file,
+ psmisc,
+ wget,
+ unzip,
+ cava,
+ easyeffects,
+ lsp-plugins-lv2,
+ wf-recorder,
+ foot | kitty,
+Suggests:
+ sddm,
+ qml6-module-qtquick,
+ qml6-module-qtquick-window,
+ qt6-svg-plugins,
+ weston,
+ flatpak,
+Description: desktop shell for the Umbriel Wayland compositor
+ Parallax draws the bar, the dock, the menus, Settings, the desktop widgets,
+ the notifications, the lock screen and the wallpaper, in one program
+ (parallax-bar), for the Umbriel compositor. It is a modified version of
+ Monolith by apolloKapa and is made for SingularitySYS, a Debian-based
+ distribution.
+ .
+ Umbriel itself is not part of this package and is not needed to install it:
+ Parallax installs and updates Umbriel on its own, into the user's home
+ (parallax umbriel update).
+ .
+ This package installs the program and the parallax command, the shell's data
+ (themes, translations, sounds, helper scripts, fonts and an icon pack), the
+ Wayland session entry "Parallax", the PAM service of the lock screen and the
+ login screen theme for SDDM. It does not switch any login manager on.

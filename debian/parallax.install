@@ -1,0 +1,21 @@
+# source (in the repository)                 destination (in the package)
+# the command, the shell's data, the installer's modules the command calls (parallax umbriel ...)
+parallax/bin/parallax                        usr/share/parallax/bin
+parallax/shell                               usr/share/parallax
+parallax/version.txt                         usr/share/parallax
+parallax/LICENSE                             usr/share/parallax
+install                                      usr/share/parallax
+# the fonts of Settings -> Theme -> Font (found by fontconfig), and the bundled icon pack
+parallax/fonts/*                             usr/share/fonts/parallax
+config/icons/YAMIS                           usr/share/icons
+# the picture of the menu entries: the SingularitySYS logo
+parallax/native/bar/logos/parallax.svg       usr/share/icons/hicolor/scalable/apps
+# the login screen: the session entry (any greeter that lists Wayland sessions shows it) and SDDM's theme
+config/session/parallax.desktop              usr/share/wayland-sessions
+sddm/themes/parallax                         usr/share/sddm/themes
+# the launcher's entries
+debian/desktop/*.desktop                     usr/share/applications
+# the terminal configs the installer deploys, for whoever wants them
+config/foot/foot.ini                         usr/share/doc/parallax/examples
+config/kitty/kitty.conf                      usr/share/doc/parallax/examples
+config/parallax/settings.json                usr/share/doc/parallax/examples

@@ -53,6 +53,21 @@ log (`shell.log`) in `~/.local/state/parallax`; the login screen theme, the lock
 service (`/etc/pam.d/parallax`) and the login screen's session entry
 (`/usr/share/wayland-sessions/parallax.desktop`, made when Umbriel is there) as root.
 
+## Install as a package (SingularitySYS)
+
+```sh
+scripts/build-deb.sh                        # release build of the shell, then dist/parallax_<version>_<arch>.deb
+sudo forge install ./dist/parallax_0.1.0_amd64.deb
+```
+
+The package `parallax` (`debian/`) installs the shell (`/usr/bin/parallax-bar`), the command
+(`/usr/bin/parallax`), the shell's data in `/usr/share/parallax`, the fonts and the icon pack, the
+Wayland session entry "Parallax", the lock screen's PAM service (`/etc/pam.d/parallax`) and the SDDM
+theme. **Umbriel is not part of it and not a dependency**: `parallax umbriel update` installs it for
+the user (not written yet). It switches no login manager on. How a release is built and published:
+[docs/RELEASING.md](docs/RELEASING.md). `scripts/build-deb.sh --check` looks at the packaging
+without building anything.
+
 ## Build the shell only
 
 ```sh
@@ -105,6 +120,7 @@ Umbriel's actions by `install/modules/umbriel_keys.py`); `Mod+P` lists them in t
 | `install/` | the installer: `install.sh`, `uninstall.sh`, `preview.sh`, `tui.py` (full-screen pages), `i18n/` (installer languages, `check.py`), `modules/` |
 | `config/` | the key map, default `settings.json`, terminal configs, the bundled icon pack, the session entry |
 | `sddm/themes/parallax` | the login screen theme |
+| `debian/`, `scripts/` | the Debian package, and the scripts that build and release it (`build-deb.sh`, `make-release.sh`) |
 | `docs/` | design documents |
 
 Translations: `python3 parallax/tools/i18n_check.py` (the shell) and `python3 install/i18n/check.py`

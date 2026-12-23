@@ -1,0 +1,4 @@
+# The lock screen's password check (the shell asks PAM for this service, "parallax"). The same
+# stack as a login: Debian's common-auth and common-account.
+auth        include      common-auth
+account     include      common-account

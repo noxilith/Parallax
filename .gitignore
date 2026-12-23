@@ -2,3 +2,13 @@
 __pycache__/
 # Rust build output (the target dir is normally kept outside the tree: CARGO_TARGET_DIR)
 target/
+
+# packaging (scripts/build-deb.sh): what dpkg-buildpackage and debhelper leave, and the finished package
+/dist/
+/debian/.cargo-target/
+/debian/.debhelper/
+/debian/parallax/
+/debian/*.substvars
+/debian/debhelper-build-stamp
+/debian/files
+/debian/third-party-crates.txt

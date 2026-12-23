@@ -1,0 +1,69 @@
+#!/usr/bin/make -f
+# Parallax's package. Run it through scripts/build-deb.sh, which builds the shell first (release
+# profile, the committed Cargo.lock, default features) and hands it over in PARALLAX_NATIVE_BIN, so
+# this file never builds for hours inside a package build. Without that variable the shell is built
+# here, the same way.
+
+export DH_VERBOSE ?= 0
+export CARGO_HTTP_MULTIPLEXING = false
+
+BAR := parallax/native/bar
+# where the release build goes when this file builds it (a package build must not write into the tree)
+CARGO_TARGET_DIR ?= $(CURDIR)/debian/.cargo-target
+export CARGO_TARGET_DIR
+CARGO ?= cargo
+# the shell's program: handed in, or built here
+SHELL_BIN = $(if $(PARALLAX_NATIVE_BIN),$(PARALLAX_NATIVE_BIN),$(CARGO_TARGET_DIR)/release/parallax-bar)
+
+# the address Parallax looks for its own releases at (docs/RELEASING.md); empty: nothing is fetched
+PARALLAX_RELEASE_URL ?=
+
+D := debian/parallax
+SHARE := $(D)/usr/share/parallax
+
+%:
+	dh $@
+
+override_dh_auto_build:
+ifeq ($(PARALLAX_NATIVE_BIN),)
+	cd $(BAR) && nice -n 19 $(CARGO) build --release --locked
+else
+	@echo "using the shell built before: $(PARALLAX_NATIVE_BIN)"
+endif
+
+# the shell's unit tests are not run in a package build: 6 of them fail on any machine without a
+# given ffmpeg or at the speed of a quiet one (docs/BUILD.md)
+override_dh_auto_test:
+
+override_dh_auto_clean:
+	rm -rf debian/.cargo-target
+
+override_dh_auto_install:
+	test -x "$(SHELL_BIN)" || { echo "the shell isn't built: $(SHELL_BIN)" >&2; exit 1; }
+	install -Dm755 "$(SHELL_BIN)" $(D)/usr/bin/parallax-bar
+	# Parallax's key map, which Umbriel's key layout is made from (shell/scripts/umbriel_conf.py reads
+	# it from the installer's folder)
+	install -Dm644 config/niri/config/keybinds.kdl $(SHARE)/install/niri-keybinds.kdl
+	# /etc/parallax: where releases come from (the address is the packager's, given at build time)
+	install -d $(D)/etc/parallax
+	sed 's|@RELEASE_URL@|$(PARALLAX_RELEASE_URL)|' debian/conf/update.conf.in > $(D)/etc/parallax/update.conf
+	chmod 644 $(D)/etc/parallax/update.conf
+	install -Dm644 debian/conf/umbriel.conf $(D)/etc/parallax/umbriel.conf
+	# the pinned key Umbriel's manifest is checked with (docs/UMBRIEL_UPDATER.md, 4.1): only when the
+	# packager has put it in packaging/keyrings
+	if [ -f packaging/keyrings/umbriel-release.gpg ]; then \
+	  install -Dm644 packaging/keyrings/umbriel-release.gpg $(SHARE)/keyrings/umbriel-release.gpg; fi
+	# the crates the program is built from, and their licences (made by scripts/build-deb.sh)
+	if [ -f debian/third-party-crates.txt ]; then \
+	  install -Dm644 debian/third-party-crates.txt $(D)/usr/share/doc/parallax/third-party-crates.txt; fi
+
+# what the installer does with chmod: the repository keeps no executable bit on many scripts
+override_dh_fixperms:
+	dh_fixperms
+	chmod 755 $(SHARE)/bin/* $(SHARE)/shell/scripts/* $(SHARE)/install/*.sh
+	find $(SHARE)/install -name '*.py' -exec chmod 755 {} +
+
+# xz: forge reads gzip, xz and zstd; dpkg on Debian 13 reads all three. xz is what every other
+# package of the archive uses
+override_dh_builddeb:
+	dh_builddeb -- -Zxz

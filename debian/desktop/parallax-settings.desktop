@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Parallax Settings
+Comment=Appearance, displays, keyboard and mouse, startup apps and more
+Exec=parallax settings
+Icon=parallax
+Categories=Settings;
