@@ -148,7 +148,7 @@ echo
 echo "${B}Parallax itself${X}"
 # (its colours out of the apps it coloured, while its scripts are still here)
 if [ -f "$SHELL_HOME/shell/scripts/app_colours.py" ] && command -v python3 >/dev/null; then
-    python3 "$SHELL_HOME/shell/scripts/app_colours.py" off gtk qt kitty mode >/dev/null 2>&1 && done_ "its colours taken out of GTK and Qt"
+    python3 "$SHELL_HOME/shell/scripts/app_colours.py" off gtk qt foot kittyColours shelltint mode >/dev/null 2>&1 && done_ "its colours taken out of GTK, Qt, foot, kitty and ShellTint"
 fi
 # (your icon pack back: in GTK, Qt and KDE Plasma's own kdeglobals, where Parallax's Settings set
 # one. Only where it still shows the one Parallax set, or one of Parallax's packs, which go below:

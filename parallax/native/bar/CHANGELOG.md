@@ -5,6 +5,14 @@ Updates & about. Parallax is a modified version of Monolith by apolloKapa
 (https://github.com/apolloKapa/monolith), forked from Monolith 8.1.0: the entries from 8.1.0 down
 are Monolith's own, kept unchanged as the history of the code Parallax started from.
 
+## 0.1.2
+### Parallax
+- The default roundness is 5 px (it was 12): Settings → Appearance → Style & colours → Roundness, and so the corners of the bar, dock, cards and menus on a fresh install. The window corners Umbriel draws are 5 px too (Umbriel's own default is 10): `umbriel_conf.py` writes it into `~/.config/umbriel/config.toml` unless your own config or Settings says another. A value you saved stays.
+- Settings → Appearance → Other apps' colours: the terminal row now says foot (it said Terminal and, underneath, kitty). On by default; your old choice carries over (the setting `apps.kitty` is moved to `apps.foot` when the shell starts). foot's colours are written as foot.ini(5) has them: `[colors-dark]` and `[colors-light]` for foot 1.24 and newer (`[colors]` for older ones), RRGGBB without `#`, no alpha. foot doesn't read its config again while it runs (SIGUSR1 and SIGUSR2 only switch between the dark and light colours it already has), so a change reaches foot windows that are open as colour escape sequences written to their terminals; new windows read `~/.config/foot/colors.ini`. A `foot --server` reads it once at its start: restart it. `PARALLAX_FOOT_LIVE=0` leaves open windows alone.
+- kitty's colours are a separate row, off by default, shown only where kitty is installed.
+- New row, off by default: ShellTint (https://github.com/Jazzmedo/ShellTint, the browser extension that colours Firefox, Chromium and 130+ websites). Switched on, Parallax writes the palette in the format ShellTint documents to `~/.cache/shelltint/sources/noctalia.json` (the file its Auto source reads) and `parallax.json`; off removes them. ShellTint itself is not part of Parallax: the row says so while it isn't installed.
+- Tests: `parallax/tools/test_terminal.py` (foot's files and live colours with a fake foot, kitty, ShellTint), `parallax/tools/test_settings_defaults.py` (roundness and Umbriel's corners), the unit tests of the key move and of the app switches.
+
 ## 0.1.0 (22 December 2026)
 ### Parallax
 - First Parallax release: Monolith 8.1.0 turned into the desktop shell for Umbriel on a Debian-based distro.
@@ -103,11 +111,3 @@ are Monolith's own, kept unchanged as the history of the code Parallax started f
 - Bedrock: changing a shortcut in Settings to keys Bedrock already had a shortcut on didn't work: Bedrock ran that shortcut instead. It now lets Monolith's menus hold the keys while Settings records them.
 - Bedrock: minimising a window animates: it shrinks and fades into the bar (towards its spot on the taskbar), and brought back (taskbar, Alt+Tab, Show Desktop) it grows out of the same spot to its place. Fullscreen and maximised windows too; follows Settings → Animations (closing's time and curve to put away, opening's to bring back; animations off: at once as before).
 - Notifications: one that went by itself (or was closed) just as the others' surface was changing size vanished at once, the cards under it jumping up, instead of sliding off.
-
-## 8.0.10 (19 December 2026)
-- Settings → Keyboard shortcuts: "Use my old shortcuts" puts back your keys from before Monolith (the niri config the installer kept in ~/.config/niri_backup or ~/.config/niri.before-monolith-keys). Where Monolith uses the same keys, your old shortcut gets them (Monolith's keeps its place with no keys), except the launcher, Settings and lock keys; Undo puts the keymap back as it was. Not on Hyprland.
-- Settings → Keyboard shortcuts → Add: "Or a window action" lists the desktop's own actions (close the window, fullscreen, maximise, float or tile, overview, focus and move left/right/up/down, workspaces, screens, log out…); picking one records its keys at once. On Hyprland only close, fullscreen, maximise and float.
-- Settings → Keyboard shortcuts: "Reset to Monolith's shortcuts" (asks first) puts Monolith's own keymap back in place of yours, with Monolith's keys pointing at its full path (a copy of the shipped file left Super+Z and every other Monolith key dead where niri has no ~/.local/bin on its PATH); your own whole niri config keeps everything but its binds; Undo brings yours back. Not on Hyprland.
-- Settings → Keyboard shortcuts: Replace no longer deletes the shortcut that had the keys: it stays in the list with "No keys" (dimmed), to be given other keys later.
-- Installer, niri: your old keys are kept even when they weren't in ~/.config/niri (NIRI_CONFIG, the system's /etc/niri/config.kdl, or niri's own default keys): copied to ~/.config/niri_backup before Monolith's config goes in. Nothing was saved there before.
-- Desktop widgets with Widget shadows on (lyrics, clocks, any without a card) no longer lag while they move: their soft shadow is worked out at a quarter of the size and stretched, cut by the words at full sharpness (it looks the same). A big Simple lyrics widget went from 13 ms a frame to under 2; three of them playing took a quarter of a CPU core since 8.0.6, now about 6 %.

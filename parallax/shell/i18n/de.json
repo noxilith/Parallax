@@ -1829,7 +1829,6 @@
  "Reapply": "Neu anwenden",
  "Find a colour theme": "Farbtheme finden",
  "Kitty": "Kitty",
- "The terminal's background, text and 16 colours (open windows change at once)": "Hintergrund, Text und 16 Farben des Terminals (geöffnete Fenster ändern sich gleichzeitig)",
  "GTK apps": "GTK-Apps",
  "GTK 3 and GTK 4 / libadwaita apps: accent, window and card colours (apps pick it up when they open)": "GTK-3- und GTK-4- / libadwaita-Apps: Akzent-, Fenster- und Kartenfarben (Apps übernehmen sie beim Öffnen)",
  "Qt apps": "Qt-Apps",
@@ -3673,5 +3672,13 @@
  "Saved as it was when you pressed Save. What you drew since isn't saved yet": "Gespeichert wie beim Drücken von Speichern. Was du seitdem gezeichnet hast, ist noch nicht gespeichert",
  "{} (pressed and let go on its own)": "{} (allein gedrückt und losgelassen)",
  "{}. It's left as it is and tried again; what you draw now goes on top of it": "{}. Sie bleibt, wie sie ist, und es wird erneut versucht; was du jetzt zeichnest, kommt darüber",
- "{}. It's tried again; Save a picture of it to be sure": "{}. Es wird erneut versucht; speichere sicherheitshalber ein Bild davon"
+ "{}. It's tried again; Save a picture of it to be sure": "{}. Es wird erneut versucht; speichere sicherheitshalber ein Bild davon",
+ "foot": "foot",
+ "kitty": "kitty",
+ "ShellTint": "ShellTint",
+ "foot's background, text and 16 colours. Windows that are open change at once; new ones read ~/.config/foot/colors.ini": "",
+ "kitty's background, text and 16 colours (open windows change at once)": "",
+ "Firefox, Chromium and 130+ websites in the wallpaper's colours, through the ShellTint browser extension. Parallax writes the palette ShellTint reads (~/.cache/shelltint/sources/); ShellTint itself is a separate program you install": "",
+ "ShellTint isn't installed": "",
+ "The palette is written, but nothing uses it until ShellTint is installed: its helper (~/.local/share/shelltint) and its extension in the browser. See github.com/Jazzmedo/ShellTint. Parallax doesn't ship it": ""
 }

@@ -1829,7 +1829,6 @@
  "Reapply": "Reaplicar",
  "Find a colour theme": "Buscar un tema de color",
  "Kitty": "Kitty",
- "The terminal's background, text and 16 colours (open windows change at once)": "Fondo, texto y 16 colores de la terminal (las ventanas abiertas cambian a la vez)",
  "GTK apps": "Apps GTK",
  "GTK 3 and GTK 4 / libadwaita apps: accent, window and card colours (apps pick it up when they open)": "Apps de GTK 3 y GTK 4 / libadwaita: colores de acento, ventanas y tarjetas (las apps los toman al abrirse)",
  "Qt apps": "Apps Qt",
@@ -3886,5 +3885,13 @@
  "the set of window animations": "el conjunto de animaciones de ventanas",
  "borders that fade from one colour to another": "bordes que pasan de un color a otro",
  "a gap of its own round the screen's edge": "un espacio propio en el borde de la pantalla",
- "Your whole look as one file: widgets, wallpaper, borders, glass, bar and dock. Import adds someone else's to your profiles; switching to it keeps yours to go back to.": "Todo tu aspecto en un archivo: widgets, fondo, bordes, cristal, barra y dock. Importar añade el de otra persona a tus perfiles; al cambiar a él se guarda el tuyo para volver."
+ "Your whole look as one file: widgets, wallpaper, borders, glass, bar and dock. Import adds someone else's to your profiles; switching to it keeps yours to go back to.": "Todo tu aspecto en un archivo: widgets, fondo, bordes, cristal, barra y dock. Importar añade el de otra persona a tus perfiles; al cambiar a él se guarda el tuyo para volver.",
+ "foot": "foot",
+ "kitty": "kitty",
+ "ShellTint": "ShellTint",
+ "foot's background, text and 16 colours. Windows that are open change at once; new ones read ~/.config/foot/colors.ini": "",
+ "kitty's background, text and 16 colours (open windows change at once)": "",
+ "Firefox, Chromium and 130+ websites in the wallpaper's colours, through the ShellTint browser extension. Parallax writes the palette ShellTint reads (~/.cache/shelltint/sources/); ShellTint itself is a separate program you install": "",
+ "ShellTint isn't installed": "",
+ "The palette is written, but nothing uses it until ShellTint is installed: its helper (~/.local/share/shelltint) and its extension in the browser. See github.com/Jazzmedo/ShellTint. Parallax doesn't ship it": ""
 }

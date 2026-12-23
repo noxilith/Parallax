@@ -32,6 +32,12 @@ unchanged) and in git.
 | Settings → About card text | "A desktop shell for the Umbriel compositor, based on Monolith by apolloKapa. GPL-3.0. ..." (rewritten; the 16 translations of that one line were cleared) |
 | version | `0.1.0` (`parallax/version.txt`), Monolith was 8.1.0 |
 
+## Renamed later (0.1.2)
+
+| Was | Is |
+|---|---|
+| setting `apps.kitty` (Settings → Appearance → Other apps' colours → "Terminal", on by default; it coloured foot and, where installed, kitty) | `apps.foot` (row "foot", on by default). The old key is moved to the new one when the shell starts (`settings::migrate_keys`), the choice carried over. kitty's colours are now `apps.kittyColours` (row "kitty", off by default, shown where kitty is). `app_colours.py`'s targets are `foot`, `kittyColours`, `gtk`, `qt`, `shelltint` (the target `kitty` is gone) |
+
 ## Added with the rename
 
 - `config/session/parallax.desktop`: the login screen's Wayland session entry (name Parallax,

@@ -49,7 +49,11 @@ MODULES = next((d for d in (os.path.join(HOME, ".local", "share", "parallax", "i
                             os.path.normpath(os.path.join(HERE, "..", "..", "install", "modules")))
                 if os.path.isfile(os.path.join(d, "umbriel_keys.py"))), None)
 
-# The values Settings may set (dotted, as in Umbriel's config), each with Umbriel's own default
+# Window corners (px) when neither you nor Settings say: Parallax's default, 5 (Umbriel's own is 10).
+# The Roundness of the shell's menus, bar and dock is the same number (prefs.rs DEFAULT_ROUNDNESS)
+CORNER_RADIUS = 5
+
+# The values Settings may set (dotted, as in Umbriel's config), each with the default it shows
 KNOWN = {
     "input.keyboard.layout": "", "input.keyboard.options": "", "input.keyboard.repeat_rate": 25, "input.keyboard.repeat_delay": 600,
     "input.keyboard.numlock_toggle": False,
@@ -57,7 +61,7 @@ KNOWN = {
     "input.touchpad.tap": True, "input.touchpad.natural_scroll": False, "input.touchpad.disable_while_typing": True,
     "input.touchpad.sensitivity": 0.0, "input.touchpad.accel_profile": "adaptive",
     "input.cursor.theme": "", "input.cursor.size": 24, "input.focus.follows_mouse": "off",
-    "appearance.border_width": 2, "appearance.corner_radius": 10, "appearance.shadow.enabled": True,
+    "appearance.border_width": 2, "appearance.corner_radius": CORNER_RADIUS, "appearance.shadow.enabled": True,
     "colors.border.focused": "#7aa3ffff", "colors.border.unfocused": "#292933ff",
     "layout.gap": 8, "animation.enabled": True,
     "layout.mode": "scrolling", "input.tiled_edge_resize": False, "appearance.title_bar.mode": "off",
@@ -251,9 +255,16 @@ def base():
     """What Umbriel would read without Parallax: your config, else the one it comes with; and
     the file it came from (for its keys)."""
     if os.path.isfile(USER) and has_settings(USER):
-        return load_toml(USER), USER
-    p = packaged()
-    return (load_toml(p), p) if p else ({}, None)
+        b = load_toml(USER)
+        src = USER
+    else:
+        p = packaged()
+        b, src = (load_toml(p), p) if p else ({}, None)
+    # (Parallax's window corners where yours say nothing: the packaged config's 10 is Umbriel's,
+    # not a choice of yours. A corner_radius in your own config, or one set in Settings, stays)
+    if src != USER or get(b, "appearance.corner_radius") is None:
+        put(b, "appearance.corner_radius", CORNER_RADIUS)
+    return b, src
 
 
 def no_animations():

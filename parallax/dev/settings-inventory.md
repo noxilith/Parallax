@@ -41,7 +41,7 @@ Not covered by this table: settings with their own pages drawn by hand (widgets'
 | Night | nightlight.from | From | Field | Lit::S("21:00") | read by main.rs |
 | Night | nightlight.to | To | Field | Lit::S("07:00") | read by main.rs |
 | Search | search.terminal | Terminal app | Field | Lit::S("") | read by launcher.rs |
-| Styles | theme.radius | Roundness | Number | Lit::N(12.0) | read by widgets.rs |
+| Styles | theme.radius | Roundness | Number | Lit::N(5.0) | read by widgets.rs |
 | Styles | theme.wavyLines | Wavy lines | Toggle | Lit::B(false) | read by settings.rs |
 | Styles | theme.continuousCorners | Smooth corners | Toggle | Lit::B(true) | read by name in draw.rs |
 | Styles | theme.cornerSmoothing | Corner smoothing | Number | Lit::N(0.6) | read by name in draw.rs, wapps.rs, wspec.rs |
@@ -184,7 +184,9 @@ Not covered by this table: settings with their own pages drawn by hand (widgets'
 | Colours |  | Reapply colours | Button | Lit::Null | button / heading / custom page part |
 | Styles | theme.style | The shell's look | Info | Lit::S("material") | read by draw.rs, helper.rs, main.rs, pages.rs |
 | Styles | look:themefilter |  | Field | Lit::S("") | compositor/system setting, written by prefs.rs (niri/Hyprland/mango config, keyboard, outputs…) |
-| Colours | apps.kitty | Kitty | Toggle | Lit::B(false) | read by name in endtask.rs, launcher.rs, makepal.rs |
+| Colours | apps.foot | foot | Toggle | Lit::B(true) | read by makepal.rs (was apps.kitty: moved by settings::migrate_keys) |
+| Colours | apps.kittyColours | kitty | Toggle | Lit::B(false) | read by makepal.rs; shown where kitty is |
+| Colours | apps.shelltint | ShellTint | Toggle | Lit::B(false) | read by makepal.rs; app_colours.py writes ShellTint's palette file |
 | Colours | apps.gtk | GTK apps | Toggle | Lit::B(false) | read by makepal.rs |
 | Colours | apps.qt | Qt apps | Toggle | Lit::B(false) | read by makepal.rs |
 | DefaultApps | defapp:browser | Web browser | DynChoice | Lit::S("") | compositor/system setting, written by prefs.rs (niri/Hyprland/mango config, keyboard, outputs…) |

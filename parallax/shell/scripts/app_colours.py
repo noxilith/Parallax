@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """App colours (Settings -> App colours): apps take the shell's colours (as the shell shows them).
 
-    app_colours.py apply TARGET...   write the colours for these targets: kitty gtk qt (the target
-                                     "kitty" is the terminal's: foot first, kitty too where it is)
+    app_colours.py apply TARGET...   write the colours for these targets: foot kittyColours gtk qt
+                                     shelltint
     app_colours.py off TARGET...     take them away again (your own settings stay); `off mode`
                                      puts your dark/light settings back (see mode)
     app_colours.py mode dark|light [--palette-qt]
@@ -13,11 +13,23 @@
                                      the accent for selections). --palette-qt: Qt has the shell's
                                      colours already (the qt target), so it's left alone.
 
-foot:  the default terminal. ~/.config/foot/colors.ini, read as each window opens. Without a
-       foot.ini one is made (Parallax's: font, size, the include); one of yours gets the include
-       line at its top, which is where foot reads settings that aren't in a section.
-kitty: where it is installed (or has a folder): ~/.config/kitty/colors.conf (kitty.conf includes
-       it), reloaded in open windows. Nothing is written for a terminal that isn't there.
+foot:  the default terminal. ~/.config/foot/colors.ini, read as each window opens ([colors-dark] and
+       [colors-light] with foot 1.24 or newer, [colors] before: foot.ini(5)). Without a foot.ini one
+       is made (Parallax's: font, size, the include); one of yours gets the include line at its top,
+       which is where foot reads settings that aren't in a section. foot never reads its config
+       again while it runs (SIGUSR1 and SIGUSR2 only switch between the dark and light colours it
+       already has), so windows that are open are recoloured the way pywal does it: the terminal's
+       own colour escape sequences (OSC 4, 10, 11, 12, 17, 19), written to the ptys of foot's
+       windows (PARALLAX_FOOT_LIVE=0 in the environment: not). A foot server (`foot --server`) reads its config once, when it starts: restart it
+       for new windows to get new colours. Nothing is written where foot isn't installed.
+kittyColours: where kitty is installed (or has a folder): ~/.config/kitty/colors.conf (kitty.conf
+       includes it), reloaded in open windows. Nothing is written for a terminal that isn't there.
+shelltint: ShellTint (github.com/Jazzmedo/ShellTint, a browser extension and its helper, which
+       Parallax does not ship) takes a palette file in the "matugen file" format its documentation
+       gives: {"mode": "dark", "colors": {"primary": "#rrggbb", ...}}. Written to
+       ~/.cache/shelltint/sources/noctalia.json, the file ShellTint's own Auto source reads before
+       GNOME, KDE, pywal and the matugen file (no setting to make in the browser), and to
+       parallax.json beside it, for choosing "Matugen file" by hand. `off` takes both away.
 gtk:   GTK 3 (Thunar, …): a theme of our own, adw-gtk3 in the shell's colours, in
        ~/.local/share/themes/Parallax-a and Parallax-b. Each change goes into the one not in use and
        the GTK theme is switched to it: GTK 3 apps re-read their theme when its name changes (they
@@ -115,9 +127,8 @@ def have_kitty():
 
 
 def kitty(c, mode):
-    """the terminal's colours: foot's (the default), and kitty's where kitty is"""
+    """kitty's colours, where kitty is"""
     bg, fg, norm, bright = terminal_colours(c, mode)
-    foot(bg, fg, c, norm, bright)
     if not have_kitty():
         return
     lines = ["# Parallax: the shell's colours (Settings -> App colours). Rewritten on every change.",
@@ -136,14 +147,17 @@ def kitty(c, mode):
     subprocess.run(["pkill", "-USR1", "-x", "kitty"], stderr=subprocess.DEVNULL)
 
 
-def foot_section():
-    """foot 1.24 renamed [colors] to [colors-dark]; older ones only know [colors]"""
+def foot_sections():
+    """the sections foot reads colours from. foot 1.24 renamed [colors] to [colors-dark] and added
+    [colors-light] (which one is used: initial-color-theme, default dark, and what SIGUSR1/2 or
+    a key switch to): both get the colours, so whichever is in use shows them. Older foot only
+    knows [colors]"""
     try:
         out = subprocess.run(["foot", "--version"], capture_output=True, text=True, timeout=5).stdout
         m = re.search(r"(\d+)\.(\d+)", out)
-        return "colors-dark" if m and (int(m.group(1)), int(m.group(2))) >= (1, 24) else "colors"
+        return ["colors-dark", "colors-light"] if m and (int(m.group(1)), int(m.group(2))) >= (1, 24) else ["colors"]
     except (OSError, subprocess.SubprocessError):
-        return "colors"
+        return ["colors"]
 
 
 def foot_template():
@@ -211,20 +225,201 @@ def foot_config():
     return True
 
 
-def foot(bg, fg, c, norm, bright):
-    """foot, the default terminal: the same colours as kitty, in ~/.config/foot/colors.ini
-    (foot.ini includes it). Read as a window opens. Only where foot is installed"""
+def foot_values(c, bg, fg, norm, bright):
+    """foot's colour keys (foot.ini(5), [colors-dark]): RRGGBB, no #; `cursor` is the colour of
+    the text under the cursor and then the cursor's own. No alpha: a window's opacity is the
+    user's (`alpha` in foot.ini)"""
+    h = lambda v: v.lstrip("#")[:6].lower()
+    out = [("background", h(bg)), ("foreground", h(fg)), ("cursor", "%s %s" % (h(bg), h(c["primary"]))),
+           ("selection-background", h(c["primary_container"])), ("selection-foreground", h(c["on_primary_container"])),
+           ("urls", h(c["tertiary"]))]
+    out += [("regular%d" % i, h(v)) for i, v in enumerate(norm)]
+    out += [("bright%d" % i, h(v)) for i, v in enumerate(bright)]
+    return out
+
+
+def foot_text(values):
+    """colors.ini: the sections foot reads, each with the colours"""
+    lines = ["# Parallax: the shell's colours (Settings -> App colours). Rewritten on every change."]
+    for sec in foot_sections():
+        lines.append("[" + sec + "]")
+        lines += ["%s=%s" % kv for kv in values]
+    return "\n".join(lines) + "\n"
+
+
+def osc(code, *args):
+    return "\033]%s\033\\" % ";".join([str(code)] + [str(a) for a in args])
+
+
+def rgb(h):
+    h = h.lstrip("#")
+    return "rgb:%s/%s/%s" % (h[0:2], h[2:4], h[4:6])
+
+
+def foot_sequences(values):
+    """what a running foot takes to change its colours (xterm's OSC 4, 10, 11, 12, 17, 19: foot has
+    them all); the same colours as colors.ini gives a new window"""
+    v = dict(values)
+    seq = [osc(4, i, rgb(v["regular%d" % i])) for i in range(8)] + [osc(4, 8 + i, rgb(v["bright%d" % i])) for i in range(8)]
+    seq += [osc(10, rgb(v["foreground"])), osc(11, rgb(v["background"])), osc(12, rgb(v["cursor"].split()[1])),
+            osc(17, rgb(v["selection-background"])), osc(19, rgb(v["selection-foreground"]))]
+    return "".join(seq)
+
+
+# (back to the colours the window was started with: foot's reset codes for all of the above)
+FOOT_RESET = "".join(osc(c) for c in (104, 110, 111, 112, 117, 119))
+
+
+def foot_ttys(accept=lambda pid: True):
+    """the ptys of this user's foot windows: those of the programs under a foot process (foot, or
+    `foot --server`: the shells it starts), found in /proc. A pty is written to only if it is ours.
+    `accept` picks which foot processes count (the tests', and not the real foot's of whoever runs them)"""
+    me = os.getuid()
+    kids, roots = {}, []
+    for pid in os.listdir("/proc"):
+        if not pid.isdigit():
+            continue
+        try:
+            with open("/proc/%s/stat" % pid) as f:
+                st = f.read()
+            if os.stat("/proc/" + pid).st_uid != me:
+                continue
+        except OSError:
+            continue
+        name, rest = st[st.index("(") + 1:st.rindex(")")], st[st.rindex(")") + 2:].split()
+        kids.setdefault(int(rest[1]), []).append(int(pid))
+        if name == "foot" and accept(int(pid)):
+            roots.append(int(pid))
+    seen, todo, ttys = set(roots), list(roots), set()
+    while todo:
+        for k in kids.get(todo.pop(), []):
+            if k in seen:
+                continue
+            seen.add(k)
+            todo.append(k)
+            for fd in (0, 1, 2):
+                try:
+                    t = os.readlink("/proc/%d/fd/%d" % (k, fd))
+                except OSError:
+                    continue
+                if re.fullmatch(r"/dev/pts/\d+", t):
+                    try:
+                        if os.stat(t).st_uid == me:
+                            ttys.add(t)
+                    except OSError:
+                        pass
+    return sorted(ttys)
+
+
+def foot_live(text, accept=lambda pid: True):
+    """text (escape sequences) written to every open foot window; how many took it. Not at all with
+    PARALLAX_FOOT_LIVE=0 in the environment: new windows read colors.ini, open ones are left as they are"""
+    n = 0
+    if os.environ.get("PARALLAX_FOOT_LIVE") == "0":
+        return n
+    for t in foot_ttys(accept):
+        try:
+            fd = os.open(t, os.O_WRONLY | os.O_NOCTTY | os.O_NONBLOCK)
+        except OSError:
+            continue
+        try:
+            os.write(fd, text.encode())
+            n += 1
+        except OSError:
+            pass
+        finally:
+            os.close(fd)
+    return n
+
+
+def foot(c, mode):
+    """foot, the default terminal: the colours in ~/.config/foot/colors.ini (foot.ini includes it),
+    read as a window opens, and sent to the windows that are open. Only where foot is installed"""
     if not foot_here() or not foot_config():
         return
-    h = lambda v: v.lstrip("#")[:6]
-    lines = ["# Parallax: the shell's colours (Settings -> App colours). Rewritten on every change.",
-             "[" + foot_section() + "]", "background=" + h(bg), "foreground=" + h(fg),
-             "cursor=%s %s" % (h(bg), h(c["primary"])),
-             "selection-background=" + h(c["primary_container"]), "selection-foreground=" + h(c["on_primary_container"]),
-             "urls=" + h(c["tertiary"])]
-    lines += ["regular%d=%s" % (i, h(v)) for i, v in enumerate(norm)]
-    lines += ["bright%d=%s" % (i, h(v)) for i, v in enumerate(bright)]
-    open(CONF + "/foot/colors.ini", "w").write("\n".join(lines) + "\n")
+    values = foot_values(c, *terminal_colours(c, mode))
+    text = foot_text(values)
+    write_if_changed(CONF + "/foot/colors.ini", text)
+    foot_live(foot_sequences(values))
+
+
+def write_if_changed(path, text):
+    try:
+        if open(path, encoding="utf-8").read() == text:
+            return
+    except OSError:
+        pass
+    open(path, "w", encoding="utf-8").write(text)
+
+
+def shelltint_dir():
+    """where ShellTint looks for palette files it is given: its cache folder (SHELLTINT_CACHE, else
+    XDG_CACHE_HOME or ~/.cache, then shelltint), in sources/"""
+    own = os.environ.get("SHELLTINT_CACHE", "")
+    base = own if os.path.isabs(own) else (os.environ.get("XDG_CACHE_HOME") if os.path.isabs(os.environ.get("XDG_CACHE_HOME", "")) else HOME + "/.cache") + "/shelltint"
+    return base + "/sources"
+
+
+# the files: noctalia.json is the one ShellTint's Auto source reads, parallax.json is for "Matugen file"
+SHELLTINT_FILES = ("noctalia.json", "parallax.json")
+SHELLTINT_MARK = "Parallax (Settings -> App colours)"
+
+
+def shelltint(c, mode):
+    """ShellTint's palette file, as its documentation gives the matugen format: "mode", "is_dark"
+    and "colors" with one #rrggbb per Material role (the names are the ones Parallax's own palette
+    has: primary, on_surface, surface_container_high, ...; ShellTint ignores any it doesn't know).
+    Written whole and moved into place, so ShellTint, which watches the file, never reads half of it"""
+    colours = {k: v.lower() for k, v in sorted(c.items()) if re.fullmatch(r"[a-z][a-z0-9_]*", k) and isinstance(v, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", v)}
+    if not all(k in colours for k in ("primary", "surface", "on_surface")):
+        sys.stderr.write("app_colours.py: the palette has no primary, surface or on_surface: ShellTint's file not written\n")
+        return
+    text = json.dumps({"_generator": SHELLTINT_MARK, "mode": mode, "is_dark": mode == "dark", "colors": colours}, indent=2) + "\n"
+    d = shelltint_dir()
+    os.makedirs(d, exist_ok=True)
+    for name in SHELLTINT_FILES:
+        path = d + "/" + name
+        # (a file that isn't ours, a real Noctalia template's, is not replaced)
+        if os.path.exists(path) and not ours(path):
+            continue
+        tmp = "%s.parallax-%d" % (path, os.getpid())
+        with open(tmp, "w", encoding="utf-8") as f:
+            f.write(text)
+        os.replace(tmp, path)
+
+
+def ours(path):
+    try:
+        return json.load(open(path, encoding="utf-8")).get("_generator") == SHELLTINT_MARK
+    except (OSError, ValueError, AttributeError):
+        return False
+
+
+def shelltint_off():
+    for name in SHELLTINT_FILES:
+        path = shelltint_dir() + "/" + name
+        if ours(path):
+            os.remove(path)
+
+
+def foot_off():
+    """foot's colours taken away: colors.ini emptied (foot.ini still includes it, and foot warns
+    about an include that isn't there); windows that are open go back to the colours they were
+    started with"""
+    fp = CONF + "/foot/colors.ini"
+    try:
+        if open(fp).read().startswith("# Parallax"):
+            open(fp, "w").write("")
+            foot_live(FOOT_RESET)
+    except OSError:
+        pass
+
+
+def kitty_off():
+    p = CONF + "/kitty/colors.conf"
+    if os.path.exists(p) and open(p).read().startswith("# Parallax"):
+        open(p, "w").write("")
+        subprocess.run(["pkill", "-USR1", "-x", "kitty"], stderr=subprocess.DEVNULL)
 
 
 def gtk_colours(c):
@@ -757,7 +952,8 @@ def main():
         c, mode = palette()
     if cmd == "apply":
         for t in targets:
-            {"kitty": lambda: kitty(c, mode), "gtk": lambda: gtk(c, mode), "qt": lambda: qt(c)}.get(t, lambda: None)()
+            {"foot": lambda: foot(c, mode), "kittyColours": lambda: kitty(c, mode), "gtk": lambda: gtk(c, mode), "qt": lambda: qt(c),
+             "shelltint": lambda: shelltint(c, mode)}.get(t, lambda: None)()
     elif cmd == "off":
         for t in targets:
             if t == "gtk":
@@ -766,15 +962,12 @@ def main():
                 qt(c, False)
             elif t == "mode":
                 unfollow()
-            elif t == "kitty":
-                fp = CONF + "/foot/colors.ini"
-                if os.path.exists(fp) and open(fp).read().startswith("# Parallax"):
-                    open(fp, "w").write("")
-                p = CONF + "/kitty/colors.conf"
-                if os.path.exists(p) and open(p).read().startswith("# Parallax"):
-                    os.remove(p)
-                    open(p, "w").write("")
-                subprocess.run(["pkill", "-USR1", "-x", "kitty"], stderr=subprocess.DEVNULL)
+            elif t == "foot":
+                foot_off()
+            elif t == "kittyColours":
+                kitty_off()
+            elif t == "shelltint":
+                shelltint_off()
 
 
 if __name__ == "__main__":

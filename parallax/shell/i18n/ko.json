@@ -1829,7 +1829,6 @@
  "Reapply": "다시 적용",
  "Find a colour theme": "색상 테마 찾기",
  "Kitty": "Kitty",
- "The terminal's background, text and 16 colours (open windows change at once)": "터미널의 배경, 텍스트 및 16가지 색상 (열려 있는 창에 즉시 적용)",
  "GTK apps": "GTK 앱",
  "GTK 3 and GTK 4 / libadwaita apps: accent, window and card colours (apps pick it up when they open)": "GTK 3 및 GTK 4 / libadwaita 앱: 강조, 창, 카드 색상(앱을 열 때 적용됨)",
  "Qt apps": "Qt 앱",
@@ -3673,5 +3672,13 @@
  "Saved as it was when you pressed Save. What you drew since isn't saved yet": "저장을 눌렀을 때의 상태로 저장했습니다. 그 뒤에 그린 것은 아직 저장되지 않았습니다",
  "{} (pressed and let go on its own)": "{}(단독으로 눌렀다 떼기)",
  "{}. It's left as it is and tried again; what you draw now goes on top of it": "{}. 그대로 두고 다시 시도합니다. 지금 그리는 것은 그 위에 올라갑니다",
- "{}. It's tried again; Save a picture of it to be sure": "{}. 다시 시도합니다. 만약을 위해 그림을 이미지로 저장하세요"
+ "{}. It's tried again; Save a picture of it to be sure": "{}. 다시 시도합니다. 만약을 위해 그림을 이미지로 저장하세요",
+ "foot": "foot",
+ "kitty": "kitty",
+ "ShellTint": "ShellTint",
+ "foot's background, text and 16 colours. Windows that are open change at once; new ones read ~/.config/foot/colors.ini": "",
+ "kitty's background, text and 16 colours (open windows change at once)": "",
+ "Firefox, Chromium and 130+ websites in the wallpaper's colours, through the ShellTint browser extension. Parallax writes the palette ShellTint reads (~/.cache/shelltint/sources/); ShellTint itself is a separate program you install": "",
+ "ShellTint isn't installed": "",
+ "The palette is written, but nothing uses it until ShellTint is installed: its helper (~/.local/share/shelltint) and its extension in the browser. See github.com/Jazzmedo/ShellTint. Parallax doesn't ship it": ""
 }

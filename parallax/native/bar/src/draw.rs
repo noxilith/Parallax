@@ -1608,7 +1608,7 @@ pub fn look() -> Look {
             let th = &v["theme"];
             let id = th["style"].as_str().unwrap_or("material");
             let style = crate::helper::shell_dir().map(|d| crate::makepal::styles(&d)).unwrap_or_default().into_iter().find(|s| s["id"].as_str() == Some(id)).unwrap_or_default();
-            let setting = th["radius"].as_f64().unwrap_or(12.0) as f32;
+            let setting = th["radius"].as_f64().unwrap_or(crate::prefs::DEFAULT_ROUNDNESS) as f32;
             let square = style["square"].as_bool() == Some(true) || setting <= 0.0;
             let name = |t: &str, list: &[&'static str]| -> &'static str { list.iter().find(|x| **x == t).copied().unwrap_or("") };
             let fx = style["fx"].as_str().unwrap_or(if style["glitch"].as_bool() == Some(true) { "cyber" } else { "" });

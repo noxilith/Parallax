@@ -1829,7 +1829,6 @@
  "Reapply": "Znovu použít",
  "Find a colour theme": "Najít barevné schéma",
  "Kitty": "Kitty",
- "The terminal's background, text and 16 colours (open windows change at once)": "Pozadí, text a 16 barev terminálu (otevřená okna se změní najednou)",
  "GTK apps": "GTK aplikace",
  "GTK 3 and GTK 4 / libadwaita apps: accent, window and card colours (apps pick it up when they open)": "Aplikace GTK 3 a GTK 4 / libadwaita: barvy akcentu, oken a karet (aplikace je převezmou při otevření)",
  "Qt apps": "Qt aplikace",
@@ -3673,5 +3672,13 @@
  "Saved as it was when you pressed Save. What you drew since isn't saved yet": "Uloženo tak, jak to bylo při stisku Uložit. Co je nakresleno potom, zatím uložené není",
  "{} (pressed and let go on its own)": "{} (stisknutá a puštěná samostatně)",
  "{}. It's left as it is and tried again; what you draw now goes on top of it": "{}. Zůstane, jak je, a zkusí se to znovu; co teď nakreslíš, přijde navrch",
- "{}. It's tried again; Save a picture of it to be sure": "{}. Zkusí se to znovu; pro jistotu ulož její obrázek"
+ "{}. It's tried again; Save a picture of it to be sure": "{}. Zkusí se to znovu; pro jistotu ulož její obrázek",
+ "foot": "foot",
+ "kitty": "kitty",
+ "ShellTint": "ShellTint",
+ "foot's background, text and 16 colours. Windows that are open change at once; new ones read ~/.config/foot/colors.ini": "",
+ "kitty's background, text and 16 colours (open windows change at once)": "",
+ "Firefox, Chromium and 130+ websites in the wallpaper's colours, through the ShellTint browser extension. Parallax writes the palette ShellTint reads (~/.cache/shelltint/sources/); ShellTint itself is a separate program you install": "",
+ "ShellTint isn't installed": "",
+ "The palette is written, but nothing uses it until ShellTint is installed: its helper (~/.local/share/shelltint) and its extension in the browser. See github.com/Jazzmedo/ShellTint. Parallax doesn't ship it": ""
 }

@@ -71,8 +71,18 @@ without building anything.
 The terminal is **foot** (the package depends on it): Mod+C, Umbriel's Mod+Return and every "run in a
 terminal" button open it, unless Settings → Search → Terminal app says another. The shell writes
 foot's config when you have none (`~/.config/foot/foot.ini`: JetBrains Mono 14) and the wallpaper's
-colours into `~/.config/foot/colors.ini` (Settings → Colours → Terminal, on by default; a foot.ini of
-your own just gets one `include=` line at its top). kitty works as before where you have it.
+colours into `~/.config/foot/colors.ini` (Settings → Appearance → Other apps' colours → foot, on by
+default; a foot.ini of your own just gets one `include=` line at its top). foot never reads its config
+again while it runs, so new windows read the file and the windows already open are recoloured with the
+terminal's colour escape sequences (the way pywal does it). A `foot --server` reads its config once, when
+it starts: restart it for new windows to get new colours. kitty's colours are a separate row, off by
+default, shown where kitty is installed.
+
+The same page has **ShellTint**, off by default: it writes the palette that
+[ShellTint](https://github.com/Jazzmedo/ShellTint) (a browser extension and its helper, MIT, not shipped
+with Parallax: install it yourself) reads, so Firefox and Chromium and 130+ websites follow the
+wallpaper. The file is `~/.cache/shelltint/sources/noctalia.json` (the one ShellTint's Auto source reads)
+and `parallax.json` beside it; turning the row off removes both. No code of ShellTint is used.
 
 The colours from your wallpaper are made by [matugen](https://github.com/InioX/matugen) when it is
 installed. Debian 13 has no package of it, and a package-only install has no installer to build it, so

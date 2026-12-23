@@ -1931,6 +1931,8 @@ fn main() {
     }
     // `parallax-bar msg launcher`: tell the running one
     let args: Vec<String> = std::env::args().collect();
+    // (settings kept under an older name, moved to the new one: apps.kitty is apps.foot)
+    settings::migrate_keys();
     if args.get(1).map(String::as_str) == Some("install-theme") {
         if args.len() != 3 || !profiles::community::install_link(&args[2]) { std::process::exit(1); }
         return;

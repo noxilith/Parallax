@@ -345,7 +345,7 @@ pub fn compute(v: &Value, dir: &Path) -> Made {
     ];
     let login = login_layout(v, login);
     // (Theme.corner(400, 6): Alt+Tab's corners)
-    let old_radius = read_json(format!("{}/.config/parallax/settings.json", home()))["theme"]["borderRadius"].as_f64().unwrap_or(12.0);
+    let old_radius = read_json(format!("{}/.config/parallax/settings.json", home()))["theme"]["borderRadius"].as_f64().unwrap_or(crate::prefs::DEFAULT_ROUNDNESS);
     let radius_setting = theme["radius"].as_f64().unwrap_or(old_radius);
     let square = style["square"].as_bool() == Some(true) || radius_setting <= 0.0;
     let radius = if square { 0.0 } else { (radius_setting * style["radiusScale"].as_f64().unwrap_or(1.0)).max(0.0) };
@@ -708,9 +708,26 @@ impl MakePal {
     }
 }
 
-/// whether an app's colours are on (Settings → Colours): the terminal's ("kitty": foot's, and
-/// kitty's where it is) is on until it is switched off, the others only when switched on
-pub fn app_on(v: &Value, target: &str) -> bool { v["apps"][target].as_bool().unwrap_or(target == "kitty") }
+/// whether an app's colours are on (Settings → Colours): foot's (the default terminal) is on until
+/// it is switched off, the others (kitty's, GTK, Qt, ShellTint) only when switched on
+pub fn app_on(v: &Value, target: &str) -> bool { v["apps"][target].as_bool().unwrap_or(target == "foot") }
+
+/// the apps whose colours are on, as `app_colours.py apply` names them
+const APP_TARGETS: [&str; 5] = ["foot", "kittyColours", "gtk", "qt", "shelltint"];
+fn app_targets(v: &Value) -> Vec<&'static str> { APP_TARGETS.into_iter().filter(|t| app_on(v, t)).collect() }
+
+/// Settings → Colours: kitty is here (on the PATH, or it has a folder in the config), so it has a row
+pub fn kitty_here(_: &Value) -> bool {
+    crate::launcher::on_path("kitty") || std::path::Path::new(&format!("{}/.config/kitty", home())).is_dir()
+}
+/// ShellTint's helper is installed (where its installer puts it) or has been run (its settings folder)
+fn shelltint_installed() -> bool {
+    let data = std::env::var("XDG_DATA_HOME").ok().filter(|d| !d.is_empty()).unwrap_or_else(|| format!("{}/.local/share", home()));
+    let conf = std::env::var("XDG_CONFIG_HOME").ok().filter(|d| !d.is_empty()).unwrap_or_else(|| format!("{}/.config", home()));
+    [format!("{}/.local/share/shelltint", home()), format!("{data}/shelltint"), format!("{conf}/shelltint")].iter().any(|p| std::path::Path::new(p).is_dir())
+}
+/// Settings → Colours: ShellTint is switched on but isn't installed, so its palette goes unused
+pub fn shelltint_missing(v: &Value) -> bool { app_on(v, "shelltint") && !shelltint_installed() }
 
 fn run(last: &Mutex<Last>, wake: Option<&calloop::ping::Ping>) {
     let Some(dir) = shell_dir() else {
@@ -753,7 +770,7 @@ fn run(last: &Mutex<Last>, wake: Option<&calloop::ping::Ping>) {
     let text = serde_json::to_string_pretty(&made.palette).unwrap_or_default() + "\n";
     let file = format!("{}/shell-palette.json", state_dir());
     let on_disk = read_json(&file);
-    let targets: Vec<&str> = ["kitty", "gtk", "qt"].into_iter().filter(|t| app_on(&v, t)).collect();
+    let targets = app_targets(&v);
     // (Grey selections switched: written again too)
     let tkey = format!("{}{}", targets.join(","), if v["apps"]["greySelection"].as_bool() == Some(true) { " grey" } else { "" });
     let scripts = dir.join("scripts");
@@ -935,15 +952,36 @@ mod own_colours {
         assert_eq!(sample_of(&tiny_skia::Pixmap::new(10, 10).unwrap()).len(), 400);
     }
 
-    /// the terminal's colours are on until switched off; GTK's and Qt's only when switched on
+    /// foot's colours are on until switched off; kitty's, GTK's, Qt's and ShellTint's only when switched on
     #[test]
-    fn the_terminals_colours_are_on_by_default() {
-        assert!(app_on(&json!({}), "kitty"));
-        assert!(app_on(&json!({ "apps": {} }), "kitty"));
-        assert!(app_on(&json!({ "apps": { "kitty": true } }), "kitty"));
-        assert!(!app_on(&json!({ "apps": { "kitty": false } }), "kitty"));
-        assert!(!app_on(&json!({}), "gtk") && !app_on(&json!({}), "qt"));
-        assert!(app_on(&json!({ "apps": { "gtk": true } }), "gtk"));
+    fn foots_colours_are_on_by_default() {
+        assert!(app_on(&json!({}), "foot"));
+        assert!(app_on(&json!({ "apps": {} }), "foot"));
+        assert!(app_on(&json!({ "apps": { "foot": true } }), "foot"));
+        assert!(!app_on(&json!({ "apps": { "foot": false } }), "foot"));
+        for off in ["kittyColours", "gtk", "qt", "shelltint"] {
+            assert!(!app_on(&json!({}), off), "{off}");
+            assert!(app_on(&json!({ "apps": { off: true } }), off), "{off}");
+        }
+        assert_eq!(app_targets(&json!({})), ["foot"]);
+        assert_eq!(app_targets(&json!({ "apps": { "foot": false, "shelltint": true, "gtk": true } })), ["gtk", "shelltint"]);
+        // (the old key, kitty, no longer means anything: it is moved to foot's when the shell starts)
+        assert_eq!(app_targets(&json!({ "apps": { "kitty": false } })), ["foot"]);
+    }
+
+    /// the colours script has a target for each of the app switches, and the rows are there
+    #[test]
+    fn every_app_switch_has_a_row_and_a_target_in_the_script() {
+        let script = std::fs::read_to_string(concat!(env!("CARGO_MANIFEST_DIR"), "/../../shell/scripts/app_colours.py")).unwrap();
+        for t in APP_TARGETS {
+            assert!(script.contains(&format!("\"{t}\":")), "{t} is no target of app_colours.py");
+            assert!(crate::prefs::CUSTOM.iter().chain(crate::prefs_data::ROWS).any(|r| r.key == format!("apps.{t}")), "no row for apps.{t}");
+        }
+        let foot = crate::prefs::CUSTOM.iter().chain(crate::prefs_data::ROWS).find(|r| r.key == "apps.foot").unwrap();
+        assert_eq!(foot.title, "foot");
+        assert!(!crate::prefs::CUSTOM.iter().chain(crate::prefs_data::ROWS).any(|r| r.key == "apps.kitty"));
+        let tint = crate::prefs::CUSTOM.iter().chain(crate::prefs_data::ROWS).find(|r| r.key == "apps.shelltint").unwrap();
+        assert!(matches!(tint.def, crate::prefs::Lit::B(false)));
     }
 
     /// what is said in the log when the wallpaper's colours can't be made as matugen makes them

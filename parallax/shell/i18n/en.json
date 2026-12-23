@@ -1829,7 +1829,6 @@
  "Reapply": "Reapply",
  "Find a colour theme": "Find a colour theme",
  "Kitty": "Kitty",
- "The terminal's background, text and 16 colours (open windows change at once)": "The terminal's background, text and 16 colours (open windows change at once)",
  "GTK apps": "GTK apps",
  "GTK 3 and GTK 4 / libadwaita apps: accent, window and card colours (apps pick it up when they open)": "GTK 3 and GTK 4 / libadwaita apps: accent, window and card colours (apps pick it up when they open)",
  "Qt apps": "Qt apps",
@@ -3886,5 +3885,13 @@
  "the set of window animations": "the set of window animations",
  "borders that fade from one colour to another": "borders that fade from one colour to another",
  "a gap of its own round the screen's edge": "a gap of its own round the screen's edge",
- "Your whole look as one file: widgets, wallpaper, borders, glass, bar and dock. Import adds someone else's to your profiles; switching to it keeps yours to go back to.": "Your whole look as one file: widgets, wallpaper, borders, glass, bar and dock. Import adds someone else's to your profiles; switching to it keeps yours to go back to."
+ "Your whole look as one file: widgets, wallpaper, borders, glass, bar and dock. Import adds someone else's to your profiles; switching to it keeps yours to go back to.": "Your whole look as one file: widgets, wallpaper, borders, glass, bar and dock. Import adds someone else's to your profiles; switching to it keeps yours to go back to.",
+ "foot": "foot",
+ "kitty": "kitty",
+ "ShellTint": "ShellTint",
+ "foot's background, text and 16 colours. Windows that are open change at once; new ones read ~/.config/foot/colors.ini": "foot's background, text and 16 colours. Windows that are open change at once; new ones read ~/.config/foot/colors.ini",
+ "kitty's background, text and 16 colours (open windows change at once)": "kitty's background, text and 16 colours (open windows change at once)",
+ "Firefox, Chromium and 130+ websites in the wallpaper's colours, through the ShellTint browser extension. Parallax writes the palette ShellTint reads (~/.cache/shelltint/sources/); ShellTint itself is a separate program you install": "Firefox, Chromium and 130+ websites in the wallpaper's colours, through the ShellTint browser extension. Parallax writes the palette ShellTint reads (~/.cache/shelltint/sources/); ShellTint itself is a separate program you install",
+ "ShellTint isn't installed": "ShellTint isn't installed",
+ "The palette is written, but nothing uses it until ShellTint is installed: its helper (~/.local/share/shelltint) and its extension in the browser. See github.com/Jazzmedo/ShellTint. Parallax doesn't ship it": "The palette is written, but nothing uses it until ShellTint is installed: its helper (~/.local/share/shelltint) and its extension in the browser. See github.com/Jazzmedo/ShellTint. Parallax doesn't ship it"
 }

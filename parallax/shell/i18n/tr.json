@@ -1829,7 +1829,6 @@
  "Reapply": "Yeniden uygula",
  "Find a colour theme": "Bir renk teması bul",
  "Kitty": "Kitty",
- "The terminal's background, text and 16 colours (open windows change at once)": "Terminalin arka planı, metni ve 16 rengi (açık pencereler aynı anda değişir)",
  "GTK apps": "GTK uygulamaları",
  "GTK 3 and GTK 4 / libadwaita apps: accent, window and card colours (apps pick it up when they open)": "GTK 3 ve GTK 4 / libadwaita uygulamaları: vurgu, pencere ve kart renkleri (uygulamalar bunları açılırken alır)",
  "Qt apps": "Qt uygulamaları",
@@ -3673,5 +3672,13 @@
  "Saved as it was when you pressed Save. What you drew since isn't saved yet": "Kaydet'e bastığın andaki haliyle kaydedildi. Sonrasında çizdiklerin henüz kaydedilmedi",
  "{} (pressed and let go on its own)": "{} (tek başına basılıp bırakılınca)",
  "{}. It's left as it is and tried again; what you draw now goes on top of it": "{}. Olduğu gibi bırakılır ve yeniden denenir; şimdi çizdiklerin onun üstüne gelir",
- "{}. It's tried again; Save a picture of it to be sure": "{}. Yeniden denenir; emin olmak için bir resmini kaydet"
+ "{}. It's tried again; Save a picture of it to be sure": "{}. Yeniden denenir; emin olmak için bir resmini kaydet",
+ "foot": "foot",
+ "kitty": "kitty",
+ "ShellTint": "ShellTint",
+ "foot's background, text and 16 colours. Windows that are open change at once; new ones read ~/.config/foot/colors.ini": "",
+ "kitty's background, text and 16 colours (open windows change at once)": "",
+ "Firefox, Chromium and 130+ websites in the wallpaper's colours, through the ShellTint browser extension. Parallax writes the palette ShellTint reads (~/.cache/shelltint/sources/); ShellTint itself is a separate program you install": "",
+ "ShellTint isn't installed": "",
+ "The palette is written, but nothing uses it until ShellTint is installed: its helper (~/.local/share/shelltint) and its extension in the browser. See github.com/Jazzmedo/ShellTint. Parallax doesn't ship it": ""
 }

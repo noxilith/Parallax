@@ -166,6 +166,29 @@ pub fn whole(v: &serde_json::Value) -> Option<u64> {
     v.as_u64().or_else(|| v.as_f64().or_else(|| v.as_str()?.trim().parse().ok()).filter(|n| n.is_finite() && *n >= 0.0).map(|n| n.round() as u64))
 }
 
+/// settings kept under an older name, moved to the new one in `v`; whether anything moved.
+/// `apps.kitty` (the terminal's colours, from when kitty was the terminal) is `apps.foot`: the
+/// choice is carried over unless foot's own was already made, and the old key goes
+pub fn moved_keys(v: &mut serde_json::Value) -> bool {
+    let Some(apps) = v.get_mut("apps").and_then(|a| a.as_object_mut()) else { return false };
+    let Some(old) = apps.remove("kitty") else { return false };
+    if old.is_boolean() && !apps.contains_key("foot") { apps.insert("foot".into(), old); }
+    true
+}
+
+/// the settings file with its older names moved (at start-up; a file that isn't settings is left alone)
+pub fn migrate_keys() {
+    let _held = FILE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+    let f = file();
+    let Ok(t) = std::fs::read_to_string(&f) else { return };
+    // (the usual case: no old key, no parsing)
+    if !t.contains("\"kitty\"") { return; }
+    let Ok(mut v) = serde_json::from_str::<serde_json::Value>(&t) else { return };
+    if !moved_keys(&mut v) { return; }
+    let Ok(text) = serde_json::to_string_pretty(&v) else { return };
+    if crate::secure::write_private(&f, (text + "\n").as_bytes()) { changed(); }
+}
+
 pub fn read() -> Vals {
     let v: serde_json::Value = std::fs::read_to_string(file()).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
     let i = &v["idle"];
@@ -205,6 +228,21 @@ fn write_in(f: &std::path::Path, list: &[(&str, serde_json::Value)]) -> bool {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+    #[test]
+    fn the_old_terminal_colours_key_becomes_foots() {
+        let go = |mut v: serde_json::Value| { let moved = super::moved_keys(&mut v); (moved, v) };
+        // (the choice carries over, either way, and the old key is gone)
+        assert_eq!(go(json!({ "apps": { "kitty": false, "gtk": true } })), (true, json!({ "apps": { "foot": false, "gtk": true } })));
+        assert_eq!(go(json!({ "apps": { "kitty": true } })), (true, json!({ "apps": { "foot": true } })));
+        // (foot's own choice, if made, wins)
+        assert_eq!(go(json!({ "apps": { "kitty": false, "foot": true } })), (true, json!({ "apps": { "foot": true } })));
+        // (nothing old: nothing moved)
+        assert_eq!(go(json!({ "apps": { "foot": false } })), (false, json!({ "apps": { "foot": false } })));
+        assert_eq!(go(json!({ "theme": { "radius": 9 } })), (false, json!({ "theme": { "radius": 9 } })));
+        // (a second time: nothing more, kitty's new row is another key)
+        assert!(!go(json!({ "apps": { "foot": false, "kittyColours": true } })).0);
+    }
+
     #[test]
     fn settings_that_belong_together_are_written_together_or_not_at_all() {
         let d = std::env::temp_dir().join(format!("parallax-settings-test-{}", std::process::id()));

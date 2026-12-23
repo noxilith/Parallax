@@ -78,7 +78,11 @@ class Settings(unittest.TestCase):
         self.assertIn('DEFAULT_TERMINAL: &str = "foot"', launcher)
         prefs = slurp(os.path.join(REPO, "parallax", "native", "bar", "src", "prefs.rs"))
         # (the terminal's colours: on until switched off)
-        self.assertRegex(prefs, r'key: "apps\.kitty", def: Lit::B\(true\)')
+        self.assertRegex(prefs, r'key: "apps\.foot", def: Lit::B\(true\), icon: "terminal", title: "foot"')
+        # (kitty's colours: its own row, off, only where kitty is; no row says "Terminal" any more)
+        self.assertRegex(prefs, r'key: "apps\.kittyColours", def: Lit::B\(false\)')
+        self.assertNotIn('key: "apps.kitty"', prefs)
+        self.assertNotIn('title: "Terminal"', prefs)
 
 
 class UmbrielKeys(unittest.TestCase):
@@ -161,7 +165,11 @@ class Terminal(unittest.TestCase):
         self.assertEqual(self.which(), "")
 
 
-FAKE_FOOT = "#!/bin/sh\necho 'foot version: 1.25.0 -pgo +ime -graphemes -assertions'\n"
+def fake_foot(version="1.25.0"):
+    return "#!/bin/sh\necho 'foot version: %s -pgo +ime -graphemes -assertions'\n" % version
+
+
+FAKE_FOOT = fake_foot()
 PALETTE = {"mode": "dark", "colors": {k: {"default": {"color": c}} for k, c in {
     "surface": "#131318", "on_surface": "#e5e1e9", "on_surface_variant": "#c8c5d0", "primary": "#c6bfff", "on_primary": "#2d2a4a",
     "primary_container": "#443f77", "on_primary_container": "#e4dfff", "tertiary": "#eab9d3", "outline": "#928f99",
@@ -170,8 +178,13 @@ PALETTE = {"mode": "dark", "colors": {k: {"default": {"color": c}} for k, c in {
     "error": "#ffb4ab", "on_error": "#690005", "secondary": "#c9c4dd", "tertiary_container": "#5d3c52"}.items()}}
 
 
+PALETTE_C = {k: v["default"]["color"] for k, v in PALETTE["colors"].items()}
+
+
 class AppColours(unittest.TestCase):
-    """app_colours.py apply kitty, run for real in a throw-away home"""
+    """app_colours.py apply foot (and kittyColours, shelltint), run for real in a throw-away home"""
+
+    foot_version = FAKE_FOOT
 
     def setUp(self):
         self.home = tempfile.mkdtemp()
@@ -192,13 +205,16 @@ class AppColours(unittest.TestCase):
     def install(self, name):
         p = os.path.join(self.bin, name)
         with open(p, "w") as f:
-            f.write(FAKE_FOOT if name == "foot" else "#!/bin/sh\nexit 0\n")
+            f.write(self.foot_version if name == "foot" else "#!/bin/sh\nexit 0\n")
         os.chmod(p, 0o755)
 
-    def run_apply(self, *targets):
-        env = {"PATH": self.bin, "HOME": self.home}
-        r = subprocess.run([sys.executable, "-I", APP_COLOURS, "apply"] + (list(targets) or ["kitty"]), env=env, capture_output=True, text=True)
+    def run_script(self, cmd, *targets):
+        env = {"PATH": self.bin, "HOME": self.home, "PARALLAX_FOOT_LIVE": "0"}
+        r = subprocess.run([sys.executable, "-I", APP_COLOURS, cmd] + (list(targets) or ["foot"]), env=env, capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr)
+
+    def run_apply(self, *targets):
+        self.run_script("apply", *targets)
 
     def foot(self, name):
         return os.path.join(self.conf, "foot", name)
@@ -209,14 +225,37 @@ class AppColours(unittest.TestCase):
         self.assertEqual(slurp(self.foot("foot.ini")), slurp(FOOT_INI))
         colours = slurp(self.foot("colors.ini"))
         self.assertTrue(colours.startswith("# Parallax"), colours)
+        # (foot.ini(5), foot 1.24 and up: [colors-dark] and [colors-light], RRGGBB with no #)
         self.assertIn("[colors-dark]", colours)
+        self.assertIn("[colors-light]", colours)
+        self.assertNotIn("[colors]", colours)
+        self.assertNotIn("#", colours.split("\n", 1)[1])
         self.assertIn("background=131318", colours)
         self.assertIn("foreground=e5e1e9", colours)
+        # (the cursor: the text's colour under it, then its own)
+        self.assertIn("cursor=131318 c6bfff", colours)
+        self.assertIn("selection-background=443f77", colours)
+        self.assertNotIn("alpha", colours)
         for i in range(8):
             self.assertRegex(colours, r"(?m)^regular%d=[0-9a-f]{6}$" % i)
             self.assertRegex(colours, r"(?m)^bright%d=[0-9a-f]{6}$" % i)
+        # (the same colours in both sections)
+        dark, light = colours.split("[colors-light]")
+        self.assertEqual(dark.split("[colors-dark]")[1].strip(), light.strip())
+        # (and nothing after the colours that foot would not know: every line is key=value)
+        for line in colours.split("\n"):
+            self.assertRegex(line, r"^(#.*|\[colors-(dark|light)\]|[a-z0-9-]+=[0-9a-f]{6}( [0-9a-f]{6})?|)$")
         # (kitty isn't here: nothing of it is made)
         self.assertFalse(os.path.exists(os.path.join(self.conf, "kitty")))
+
+    def test_an_older_foot_only_knows_colors(self):
+        self.foot_version = fake_foot("1.22.3")
+        self.install("foot")
+        self.run_apply()
+        colours = slurp(self.foot("colors.ini"))
+        self.assertIn("[colors]", colours)
+        self.assertNotIn("colors-dark", colours)
+        self.assertNotIn("colors-light", colours)
 
     def test_a_foot_ini_of_yours_gets_the_include_at_its_top_and_keeps_the_rest(self):
         self.install("foot")
@@ -250,17 +289,102 @@ class AppColours(unittest.TestCase):
     def test_kitty_gets_its_colours_only_where_it_is(self):
         self.install("foot")
         self.install("kitty")
-        self.run_apply()
+        # (foot's switch alone: kitty's is another)
+        self.run_apply("foot")
+        self.assertFalse(os.path.exists(os.path.join(self.conf, "kitty")))
+        self.run_apply("kittyColours")
         colours = slurp(os.path.join(self.conf, "kitty", "colors.conf"))
         self.assertIn("background #131318", colours)
         self.assertIn("color15 ", colours)
         self.assertIn("[colors-dark]", slurp(self.foot("colors.ini")))
+        # (kitty's own off: its file emptied, foot's colours stay)
+        self.run_script("off", "kittyColours")
+        self.assertEqual(slurp(os.path.join(self.conf, "kitty", "colors.conf")), "")
+        self.assertIn("[colors-dark]", slurp(self.foot("colors.ini")))
+
+    def test_off_empties_foots_colours_but_not_a_file_of_yours(self):
+        self.install("foot")
+        self.run_apply()
+        self.run_script("off", "foot")
+        self.assertEqual(slurp(self.foot("colors.ini")), "")
+        # (foot.ini still includes it: foot warns about an include that isn't there)
+        self.assertIn("include=", slurp(self.foot("foot.ini")))
+        with open(self.foot("colors.ini"), "w") as f:
+            f.write("[colors-dark]\nbackground=000000\n")
+        self.run_script("off", "foot")
+        self.assertEqual(slurp(self.foot("colors.ini")), "[colors-dark]\nbackground=000000\n")
+
+    # ── ShellTint (github.com/Jazzmedo/ShellTint): a palette file in its documented "matugen file" format ──
+
+    def cache(self, *p):
+        return os.path.join(self.home, ".cache", "shelltint", "sources", *p)
+
+    def test_shelltint_gets_its_palette_file_in_the_documented_format(self):
+        self.run_apply("shelltint")
+        for name in ("noctalia.json", "parallax.json"):
+            data = json.loads(slurp(self.cache(name)))
+            self.assertEqual(data["mode"], "dark")
+            self.assertIs(data["is_dark"], True)
+            colours = data["colors"]
+            self.assertEqual(colours["primary"], "#c6bfff")
+            self.assertEqual(colours["surface"], "#131318")
+            self.assertEqual(colours["on_surface"], "#e5e1e9")
+            self.assertEqual(len(colours), len(PALETTE["colors"]))
+            for k, v in colours.items():
+                self.assertRegex(k, r"^[a-z][a-z0-9_]*$")
+                self.assertRegex(v, r"^#[0-9a-f]{6}$")
+        # (no foot is installed here: switching ShellTint on does not make foot's files)
+        self.assertFalse(os.path.exists(os.path.join(self.conf, "foot")))
+        # (nothing half-written is left beside them)
+        self.assertEqual(sorted(os.listdir(self.cache())), ["noctalia.json", "parallax.json"])
+
+    def test_shelltint_off_takes_away_what_was_written_and_nothing_else(self):
+        self.run_apply("shelltint")
+        os.makedirs(self.cache(), exist_ok=True)
+        with open(self.cache("other.json"), "w") as f:
+            f.write("{}")
+        self.run_script("off", "shelltint")
+        self.assertEqual(os.listdir(self.cache()), ["other.json"])
+        # (and with none there: no error)
+        self.run_script("off", "shelltint")
+
+    def test_a_palette_file_that_is_not_ours_is_left_alone(self):
+        # (a real Noctalia template's output, or one made by hand)
+        os.makedirs(self.cache())
+        mine = '{"mode": "light", "colors": {"primary": "#112233"}}'
+        with open(self.cache("noctalia.json"), "w") as f:
+            f.write(mine)
+        self.run_apply("shelltint")
+        self.assertEqual(slurp(self.cache("noctalia.json")), mine)
+        self.assertIn("primary", slurp(self.cache("parallax.json")))
+        self.run_script("off", "shelltint")
+        self.assertEqual(slurp(self.cache("noctalia.json")), mine)
+        self.assertFalse(os.path.exists(self.cache("parallax.json")))
+
+    def test_the_file_follows_the_palette_and_its_mode(self):
+        self.run_apply("shelltint")
+        light = json.loads(json.dumps(PALETTE))
+        light["mode"] = "light"
+        light["colors"]["surface"] = {"default": {"color": "#fdf8ff"}}
+        with open(os.path.join(self.home, ".local", "state", "parallax", "shell-palette.json"), "w") as f:
+            json.dump(light, f)
+        self.run_apply("shelltint")
+        data = json.loads(slurp(self.cache("parallax.json")))
+        self.assertEqual((data["mode"], data["is_dark"], data["colors"]["surface"]), ("light", False, "#fdf8ff"))
+
+    def test_shelltint_follows_its_own_cache_folder_setting(self):
+        other = os.path.join(self.home, "elsewhere")
+        env = {"PATH": self.bin, "HOME": self.home, "SHELLTINT_CACHE": other, "PARALLAX_FOOT_LIVE": "0"}
+        r = subprocess.run([sys.executable, "-I", APP_COLOURS, "apply", "shelltint"], env=env, capture_output=True, text=True)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertTrue(os.path.isfile(os.path.join(other, "sources", "noctalia.json")))
+        self.assertFalse(os.path.exists(os.path.join(self.home, ".cache")))
 
     def test_a_missing_palette_changes_nothing_and_says_why(self):
         os.remove(os.path.join(self.home, ".local", "state", "parallax", "shell-palette.json"))
         self.install("foot")
-        env = {"PATH": self.bin, "HOME": self.home}
-        r = subprocess.run([sys.executable, "-I", APP_COLOURS, "apply", "kitty"], env=env, capture_output=True, text=True)
+        env = {"PATH": self.bin, "HOME": self.home, "PARALLAX_FOOT_LIVE": "0"}
+        r = subprocess.run([sys.executable, "-I", APP_COLOURS, "apply", "foot"], env=env, capture_output=True, text=True)
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("next-palette.json", r.stderr)
         self.assertFalse(os.path.exists(os.path.join(self.conf, "foot")))
@@ -282,6 +406,100 @@ class AppColours(unittest.TestCase):
         self.assertEqual(r.stdout, mine)
         r = subprocess.run(["awk", m.group(1)], input=mine, capture_output=True, text=True)
         self.assertEqual(r.stdout, mine)
+
+
+class FootLive(unittest.TestCase):
+    """windows that are open: the colours sent to their ptys as escape sequences. A fake foot (a script
+    named foot, so /proc says it is one) runs a program on a pty of our own, which is read back"""
+
+    @classmethod
+    def setUpClass(cls):
+        cls.m = load("app_colours_live_test", APP_COLOURS)
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp()
+        self.procs = []
+
+    def tearDown(self):
+        for p in self.procs:
+            p.kill()
+            p.wait()
+        shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def window(self, name="foot"):
+        """a foot with one program under it on a pty; the pty's master end to read what is written to it"""
+        import pty
+        master, slave = pty.openpty()
+        d = os.path.join(self.tmp, name + str(len(self.procs)))
+        os.makedirs(d)
+        exe = os.path.join(d, name)
+        with open(exe, "w") as f:
+            # (two commands, so the shell stays and sleep is its child, as a shell is foot's)
+            f.write("#!/bin/sh\nsleep 30\ntrue\n")
+        os.chmod(exe, 0o755)
+        p = subprocess.Popen([exe], stdin=slave, stdout=slave, stderr=slave, start_new_session=True)
+        os.close(slave)
+        self.procs.append(p)
+        self.addCleanup(os.close, master)
+        # (until the child is there)
+        import time
+        for _ in range(100):
+            if self.m.foot_ttys(self.mine):
+                break
+            time.sleep(0.05)
+        return master, None
+
+    def mine(self, pid):
+        """only the foots started here: a real foot on this computer is none of the tests' business"""
+        return pid in [p.pid for p in self.procs]
+
+    def read(self, master):
+        import select
+        out = b""
+        while select.select([master], [], [], 0.3)[0]:
+            out += os.read(master, 4096)
+        return out.decode()
+
+    def test_the_ptys_under_a_foot_are_found_and_only_those(self):
+        master, _ = self.window()
+        ttys = self.m.foot_ttys(self.mine)
+        self.assertEqual(len(ttys), 1, ttys)
+        self.assertRegex(ttys[0], r"^/dev/pts/\d+$")
+
+    def test_a_terminal_that_is_not_foot_is_not_written_to(self):
+        master, _ = self.window("xterm")
+        self.assertEqual(self.m.foot_ttys(self.mine), [])
+        self.assertEqual(self.m.foot_live("hello", self.mine), 0)
+        self.assertEqual(self.read(master), "")
+
+    def test_the_colours_arrive_as_the_sequences_foot_takes(self):
+        master, _ = self.window()
+        values = self.m.foot_values(PALETTE_C, *self.m.terminal_colours(PALETTE_C, "dark"))
+        self.assertEqual(self.m.foot_live(self.m.foot_sequences(values), self.mine), 1)
+        got = self.read(master)
+        esc = "\033]"
+        self.assertIn(esc + "11;rgb:13/13/18\033\\", got)
+        self.assertIn(esc + "10;rgb:e5/e1/e9\033\\", got)
+        self.assertIn(esc + "12;rgb:c6/bf/ff\033\\", got)
+        self.assertIn(esc + "17;rgb:44/3f/77\033\\", got)
+        self.assertIn(esc + "19;rgb:e4/df/ff\033\\", got)
+        for i in range(16):
+            self.assertRegex(got, r"\033\]4;%d;rgb:[0-9a-f]{2}/[0-9a-f]{2}/[0-9a-f]{2}\033\\" % i)
+        # (the palette entries of the values: 0..7 regular, 8..15 bright)
+        v = dict(values)
+        r1, b1 = v["regular1"], v["bright1"]
+        self.assertIn("%s4;1;rgb:%s/%s/%s\033\\" % (esc, r1[0:2], r1[2:4], r1[4:6]), got)
+        self.assertIn("%s4;9;rgb:%s/%s/%s\033\\" % (esc, b1[0:2], b1[2:4], b1[4:6]), got)
+
+    def test_two_windows_get_them_both_and_off_resets(self):
+        a, _ = self.window()
+        b, _ = self.window()
+        self.assertEqual(len(self.m.foot_ttys(self.mine)), 2)
+        self.assertEqual(self.m.foot_live(self.m.FOOT_RESET, self.mine), 2)
+        for master in (a, b):
+            got = self.read(master)
+            for code in (104, 110, 111, 112, 117, 119):
+                self.assertIn("\033]%d\033\\" % code, got)
 
 
 class Packaging(unittest.TestCase):

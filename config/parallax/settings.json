@@ -73,7 +73,7 @@
   },
   "theme": {
     "fontFamily": "Google Sans Flex",
-    "borderRadius": 10,
+    "borderRadius": 5,
     "activePreset": "Matugen",
     "matugen": true,
     "blurBackground": false,

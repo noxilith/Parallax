@@ -587,10 +587,10 @@ fn rounding_inset(spec: &Spec) -> Option<(f32, f32)> {
     let dot = spec.face == "dot";
     if !(crate::wspec::carded(&spec.kind, id) || dot) || spec.kind == "notifications" || (matches!(spec.kind.as_str(), "battery" | "cpu" | "ram" | "temp" | "disk") && id == "default") || (spec.kind == "weather" && id == "round") || crate::draw::look().square || spec.opts["_inset"].as_bool() == Some(true) { return None; }
     let (lw, lh) = (spec.w as f32, spec.h as f32);
-    // (the corner it has against the one its look was laid out for: Roundness at its default, 12,
-    // and no Rounding of its own. Both rounder ones, the global Roundness and its own Rounding, move
+    // (the corner it has against the one its look was laid out for: Roundness at 12 (its own size,
+    // not the default, 5) and no Rounding of its own. Both rounder ones, the global Roundness and its own Rounding, move
     // what's on it in; a squarer one leaves it where it is)
-    let setting = crate::settings::current()["theme"]["radius"].as_f64().unwrap_or(12.0) as f32;
+    let setting = crate::settings::current()["theme"]["radius"].as_f64().unwrap_or(crate::prefs::DEFAULT_ROUNDNESS) as f32;
     let extra = if setting > 12.0 { crate::draw::radius() * (1.0 - 12.0 / setting) } else { 0.0 };
     let half = lw.min(lh) / 2.0;
     let (r, r0, base) = if dot {
