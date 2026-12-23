@@ -402,6 +402,26 @@ FOCUS = ("item", "card", "btn", "cell")
 # them; the `logo` row kind still draws one named here.)
 LOGOS = {}
 
+# the SingularitySYS logo, a ringed black hole, in Braille dots: the intro's and the rail's.
+# (parallax/tools/logo_text.py braille 10 / 3; a terminal that can't show Braille gets the old slab)
+LOGO_ART = [
+    "            ⣀⣤⣤⣴⣶⣤⣤⣄⡀              ",
+    "         ⣀⣴⣿⣿⣿⣿⠿⠿⢿⣿⣿⣿⣷⣄⡀     ⢀⣀⣀⣤⣤⡀",
+    "        ⣴⣿⣿⡿⠋⠁     ⠉⠻⣿⣿⣿⣶⣶⣶⣿⠿⢛⣫⣿⠟⠋ ",
+    "       ⣼⣿⣿⠏          ⠈⣿⣿⠿⢛⣩⣴⣾⠟⠋    ",
+    "       ⣿⣿⣿        ⣀⣤⡶⠟⢉⣤⣾⣿⡿⠋⠁      ",
+    "     ⢀⣴⣿⣿⣿    ⢀⣠⡴⠞⠋⠁  ⢸⣿⣿⡏         ",
+    "   ⢀⣴⣿⣿⣿⣿⣿⣶⣶⣶⠿⠛⠉     ⢀⣾⣿⣿⠁         ",
+    " ⢀⣴⣿⣿⣿⣿⣿⡿⠿⠛⠉       ⣀⣴⣿⣿⡿⠃          ",
+    "⠠⣿⠿⠿⠟⠛⠉⠁  ⠠⣶⣿⣿⣿⣶⣶⣾⣿⣿⣿⡿⠋            ",
+    "            ⠉⠛⠛⠿⠿⠛⠛⠋⠁              ",
+]
+LOGO_MINI = [
+    "  ⢀⡴⠞⠓⢶⣄⣠⣤⠄",
+    " ⢀⣿ ⣀⠤⠂⣵⠋  ",
+    "⠴⠛⠋⠩⢤⡤⠾⠃   ",
+]
+
 
 class App:
     def __init__(self, args):
@@ -1248,9 +1268,16 @@ class App:
             if self.steps and i < len(self.steps):
                 fr.put(x + 2, 0, clip("%d/%d  %s" % (i + 1, len(self.steps), self.tr(self.steps[i][1])), w - x - 4), MUTED)
             return
-        self.slab(fr, 3, 1, 4, 3, 1.0)
-        fr.grad(11, 2, "PARALLAX")
-        fr.put(11, 3, clip(self.info.get("version", ""), rw - 12), DIM)
+        if self.term.safe:
+            self.slab(fr, 3, 1, 4, 3, 1.0)
+            nx = 11
+        else:
+            for i, row in enumerate(LOGO_MINI):
+                fr.put(3, 1 + i, row, ACCENT)
+            nx = 3 + len(LOGO_MINI[0]) + 2
+        fr.grad(nx, 2, "PARALLAX")
+        # (the version under the logo: beside it there is room for ten characters only)
+        fr.put(3 if not self.term.safe else nx, 4 if not self.term.safe else 3, clip(self.info.get("version", ""), rw - 5), DIM)
         y = 7
         ci = self.step_index(cur)
         t = self.now - self.t0
@@ -1356,17 +1383,18 @@ class App:
                 base = fr.rows[gy][xx][2]
                 fr.rows[gy][xx] = (self.glyph("─", "-"), BORDER_HI, base, 0)
         if rise > 0:
-            hh = max(1, int(round(sh * rise)))
-            self.slab(fr, cx - sw // 2, gy - hh, sw, hh, 1.0, t, line=False)
-        name = "M O N O L I T H"
+            if self.term.safe or h < len(LOGO_ART) + 8:
+                hh = max(1, int(round(sh * rise)))
+                self.slab(fr, cx - sw // 2, gy - hh, sw, hh, 1.0, t, line=False)
+            else:
+                # the logo stands on the line of light, coming up out of the dark
+                ax, ay = cx - len(LOGO_ART[0]) // 2, gy - len(LOGO_ART)
+                for i, row in enumerate(LOGO_ART):
+                    fr.put(ax, ay + i, row, mix(fr.rows[min(h - 1, ay + i)][0][2], ACCENT, rise))
+        name = "P A R A L L A X"
         k = int(len(name) * ease((t - 1.0) / 0.7))
         if k > 0:
             fr.grad(cx - len(name) // 2, gy + 2, name[:k])
-        tag = self.tr("Pick your distro. Pick your window manager. Keep your desktop :3")
-        a = ease((t - 1.6) / 0.6)
-        # (a terminal too narrow for it: left out)
-        if a > 0 and width(tag) + 2 <= w:
-            fr.put(cx - width(tag) // 2, gy + 4, tag, mix(fr.rows[min(h - 1, gy + 4)][0][2], MUTED, a))
         fr.fade(0, 0, w, h, 1 - ease((t - 2.35) / 0.25))
 
     def draw_busy(self, fr):

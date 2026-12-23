@@ -187,13 +187,14 @@ wrap() {
 }
 rule_of() { local n=$1 ch=${2:-─} out="" i; for (( i = 0; i < n; i++ )); do out+=$ch; done; printf '%s' "$out"; }
 
-MONO_LOGO=(
-" ███╗   ███╗ ██████╗ ███╗   ██╗ ██████╗ ██╗     ██╗████████╗██╗  ██╗"
-" ████╗ ████║██╔═══██╗████╗  ██║██╔═══██╗██║     ██║╚══██╔══╝██║  ██║"
-" ██╔████╔██║██║   ██║██╔██╗ ██║██║   ██║██║     ██║   ██║   ███████║"
-" ██║╚██╔╝██║██║   ██║██║╚██╗██║██║   ██║██║     ██║   ██║   ██╔══██║"
-" ██║ ╚═╝ ██║╚██████╔╝██║ ╚████║╚██████╔╝███████╗██║   ██║   ██║  ██║"
-" ╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═══╝ ╚═════╝ ╚══════╝╚═╝   ╚═╝   ╚═╝  ╚═╝"
+# the SingularitySYS logo, a ringed black hole, in Braille dots (parallax/tools/logo_text.py braille 6)
+LOGO_ART=(
+"      ⣀⣤⣶⣶⣶⣦⣄⡀       "
+"    ⢀⣾⡿⠋⠉ ⠈⠙⠻⣿⣶⣶⠶⣞⡯⠟⠁"
+"    ⣾⣿⠁    ⣀⡤⢟⣫⣶⠟⠋   "
+"  ⢀⣴⣿⣿⣀⣀⣤⠖⠋⠁ ⣸⣿⠃     "
+"⢀⣴⣿⣿⡿⠟⠛⣉⣀ ⢀⣀⣴⣿⠏      "
+"⠈⠉⠉   ⠈⠛⠿⠿⠿⠟⠋⠁       "
 )
 
 # The panel: the lines in PL inside a rounded box, `title` in its top edge and `hint` in its
@@ -204,7 +205,7 @@ panel_draw() {
     (( w > TC - 2 )) && w=$(( TC - 2 ))
     (( w < 40 )) && w=40
     local inner=$(( w - 4 )) h=$(( ${#PL[@]} + 2 ))
-    local logo=false lw=${#MONO_LOGO[0]}
+    local logo=false lw=${#LOGO_ART[0]}
     (( TR >= h + 9 && TC >= lw + 2 )) && logo=true
     local total=$h; [ "$logo" = true ] && total=$(( h + 8 ))
     local top=$(( (TR - total) / 2 + 1 )); (( top < 1 )) && top=1
@@ -220,14 +221,14 @@ panel_draw() {
         # redraw, so each arrow key on a menu took that long to move the highlight)
         if [ "${LOGO_GL_TC:-}" != "$TRUECOLOR" ] || [ ${#LOGO_GL[@]} -eq 0 ]; then
             LOGO_GL=()
-            for l in "${MONO_LOGO[@]}"; do grad_build "$l"; LOGO_GL+=("$GL"); done
+            for l in "${LOGO_ART[@]}"; do grad_build "$l"; LOGO_GL+=("$GL"); done
             LOGO_GL_TC=$TRUECOLOR
         fi
         for l in "${LOGO_GL[@]}"; do
             buf+=$'\e['"${r};${ll}H${BOLD}${l}"; r=$(( r + 1 ))
         done
-        local tag="Pick your distro. Pick your window manager. Keep your desktop :3"
-        # (a terminal too narrow for it: left out, not wrapped into the menu under it)
+        # (the name under it)
+        local tag="P A R A L L A X"
         (( ${#tag} + 2 <= TC )) && buf+=$'\e['"$(( r + 1 ));$(( (TC - ${#tag}) / 2 + 1 ))H${DIM}${tag}${RESET}"
         top=$(( top + 8 ))
     fi
@@ -929,10 +930,7 @@ completion_lines() {
     DONE_LINES=("")
     if [ "$UPDATE_ONLY" = true ]; then grad_build "Parallax is up to date: $TARGET_VERSION ($TARGET_COMMIT)."
     else grad_build "Parallax $TARGET_VERSION ($TARGET_COMMIT) is installed."; fi
-    # (the slogan only where the panel has room for it: cut off with "…" it says nothing)
-    local tag="Pick your distro. Pick your window manager. Keep your desktop :3"
-    if (( ${#tag} <= inner )); then DONE_LINES+=("${BOLD}${GL}" "${DIM}${tag}${RESET}" "")
-    else DONE_LINES+=("${BOLD}${GL}" ""); fi
+    DONE_LINES+=("${BOLD}${GL}" "")
     if [ ${#FAILED_PKGS[@]} -gt 0 ]; then
         DONE_LINES+=("${BOLD}${C_RED}These packages failed to install:${RESET}")
         for k in "${FAILED_PKGS[@]}"; do DONE_LINES+=("  ${C_YELLOW}• ${k}${RESET}"); done

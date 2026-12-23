@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo-light.svg" width="220" alt="SingularitySYS logo: a ringed black hole">
+  </picture>
+</p>
+
 # Parallax
 
 Parallax is a desktop shell for the [Umbriel](https://github.com/noctalia-dev/umbriel)

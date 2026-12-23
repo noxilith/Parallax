@@ -5,8 +5,10 @@ Parallax is a modified version of Monolith, a Wayland desktop shell by apolloKap
 (https://github.com/apolloKapa/monolith), taken from Monolith 8.1.0 (upstream commit
 6fd665b6cac3282e5381bc42a1f05f94aeb2d351). It was changed from 22 December 2026 on: it was
 renamed, the compositors other than Umbriel, the installers for other distributions, Strata,
-Vessel and the update check against upstream's GitHub were removed, and the installer was cut
-down to Debian-based systems. `PARALLAX_PLAN.md` says what was kept and removed and why,
+Vessel and the update check against upstream's GitHub were removed, the installer was cut
+down to Debian-based systems and then moved to SingularitySYS's package manager forge (Debian's
+apt stays as a second engine), and Monolith's placeholder logo was replaced by the SingularitySYS
+logo. `PARALLAX_PLAN.md` says what was kept and removed and why,
 `RENAMES.md` lists every rename, and the git history (the `parallax` branch, from the commit
 "Add PARALLAX_PLAN.md" on) is the full record of the changes.
 
@@ -34,8 +36,8 @@ Files Parallax adds (NOTICE, RENAMES.md, PARALLAX_PLAN.md, docs/, config/session
 software under the licence of the directory they are in: GPL-3.0 under `parallax/`, AGPL-3.0
 elsewhere. (This is the repository owner's to confirm; see PARALLAX_PLAN.md, section 5.)
 
-Credits kept from upstream
---------------------------
+Credits (kept from upstream, and added)
+-----------------------------------------
 
   Monolith, by apolloKapa: the shell, the installer and the rest of the base.
   Serpantinum, by @ilyamiro (https://github.com/ilyamiro/serpantinum), GNU AGPL-3.0: Monolith's
@@ -53,6 +55,18 @@ Credits kept from upstream
   Fonts in `parallax/fonts` keep their own licences (the OFL texts that came with them are in
       the same folder, for example Lora-OFL.txt). `MonolithSymbols-*.ttf`, the shell's icon
       font in `parallax/shell/fonts`, is Monolith's and keeps its name.
+  The SingularitySYS logo (a ringed black hole), by the SingularitySYS project
+      (https://github.com/noxilith/SingularitySYS, GNU GPL-3.0; the same owner as Parallax).
+      Source files, read before use:
+        SingularitySYS: docs/images/logo-dark.svg, logo-light.svg, logo-dark-noglow.svg,
+          logo-light-noglow.svg  (copied unchanged to this repository's docs/images/)
+        VesperDE (noxilith/VesperDE): assets/logos/singularitysys-dark.svg, singularitysys-light.svg
+          (byte for byte the same as the two noglow files above; not copied, being duplicates)
+      Where it is used: `docs/images/` and the README (dark, light, glow); `parallax/native/bar/logos/
+      parallax.svg`, the shell's About card and bar button (made from logo-dark-noglow.svg: its path,
+      scaled, white on a dark #0e0e12 rounded square, so it shows on any theme); the installer's
+      and the Parallax fastfetch preset's text art (made from the same path by
+      `parallax/tools/logo_text.py`); the package icon.
   The Umbriel compositor, by the Noctalia project (https://github.com/noctalia-dev/umbriel),
       is not part of this repository.
 
