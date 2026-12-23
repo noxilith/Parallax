@@ -1,3 +1,13 @@
+parallax (0.1.1) trixie; urgency=medium
+
+  * foot is the default terminal (settings, dock, Mod+Return, package dependency).
+  * The bar and terminal colours follow the wallpaper without matugen or ffmpeg
+    for PNG and JPEG pictures; missing tools are logged and shown in Settings.
+  * Wallpapers downloaded in the picker show up in the grid; the wallpaper folder
+    setting accepts ~ and $HOME.
+
+ -- noxilith <noxilith@proton.me>  Wed, 23 Dec 2026 12:00:00 +0000
+
 parallax (0.1.0) trixie; urgency=medium
 
   * First package of Parallax: the shell (parallax-bar), the parallax command,
