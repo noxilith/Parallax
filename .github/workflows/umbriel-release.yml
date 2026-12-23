@@ -7,7 +7,8 @@
 # here runs on its own.
 #
 # Debian 13 has older libraries than Umbriel 1.1 asks for (wayland 1.24, wayland-protocols 1.47,
-# wlroots 0.20.1, libxkbcommon 1.10, libinput 1.29, libdrm 2.4.129, libdisplay-info 0.3): the build job
+# wlroots 0.20.1, libxkbcommon 1.10, libinput 1.29, libdrm 2.4.129, libdisplay-info 0.3,
+# pixman 0.46 for wlroots): the build job
 # builds those from pinned source archives (packaging/umbriel-deps.lock, scripts/build-umbriel-deps.sh)
 # into /opt/umbriel-deps, builds Umbriel against them, and bundles the .so files it needs in the
 # tarball's lib/ with their licences. glibc, libstdc++ and everything else stay the system's, so the
@@ -114,13 +115,13 @@ jobs:
             build-essential meson ninja-build pkgconf bison flex
           # headers for what the libraries built from source need (wayland, libinput, wlroots) and what
           # Umbriel needs that trixie has new enough; NOT libwayland-dev, wayland-protocols, libinput-dev,
-          # libxkbcommon-dev or libdrm-dev: those are the old ones, and the ones built here must win.
+          # libxkbcommon-dev, libdrm-dev or libpixman-1-dev: those are the old ones, and the ones built here must win.
           # (libgbm-dev, libegl-dev, libwacom-dev ... may pull some in as dependencies: the version check
           # below, which asks pkg-config, is what says which copy is seen.)
           apt-get install -y --no-install-recommends \
             libffi-dev libexpat1-dev libxml2-dev \
             libevdev-dev libmtdev-dev libwacom-dev libudev-dev \
-            hwdata libseat-dev libliftoff-dev libpixman-1-dev liblcms2-dev libegl-dev libgles-dev libgbm-dev \
+            hwdata libseat-dev libliftoff-dev liblcms2-dev libegl-dev libgles-dev libgbm-dev \
             libei-dev libcairo2-dev libpango1.0-dev libtomlplusplus-dev nlohmann-json3-dev libjemalloc-dev \
             libxcb1-dev libxcb-icccm4-dev libxcb-ewmh-dev libxcb-shape0-dev libxcb-randr0-dev libxcb-render0-dev \
             libxcb-xfixes0-dev libxcb-composite0-dev libxcb-res0-dev \

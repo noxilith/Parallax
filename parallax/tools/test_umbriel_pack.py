@@ -44,8 +44,24 @@ TRIXIE = {
     "wayland": "1.23.1", "wayland-protocols": "1.44", "wlroots": "0.18.2", "libxkbcommon": "1.7.0",
     "libinput": "1.28.1", "libei": "1.3.901", "pixman": "0.44.0", "libdrm": "2.4.124", "libdisplay-info": "0.2.0",
 }
-# what wlroots 0.20.1 itself asks of the libraries it is built against
-WLROOTS_FLOORS = {"wayland": "1.24.0", "libdrm": "2.4.129", "libxkbcommon": "1.8.0", "pixman": "0.43.0", "libdisplay-info": "0.2.0"}
+# what wlroots 0.20.1 itself asks of the libraries it is built against (its meson.build files at the pinned tag:
+# render/pixman/meson.build wants pixman >= 0.46, the top one only 0.43: the first run of the workflow found that out)
+WLROOTS_FLOORS = {"wayland": "1.24.0", "libdrm": "2.4.129", "libxkbcommon": "1.8.0", "pixman": "0.46.0", "libdisplay-info": "0.2.0",
+                  "wayland-protocols": "1.47", "libinput": "1.19.0"}
+# every other dependency() with a version floor, and the ones without, of the libraries we build or link,
+# read from their meson.build files at the pinned tags (features we turn off are not listed: libinput's debug-gui
+# (gtk, glib, cairo) and tests (check, libsystemd), wlroots' vulkan, libdrm's vendor drivers (pciaccess), wayland's
+# documentation, libxkbcommon's tools/x11/wayland/xkbregistry). Each is met by Debian 13's version, which is not built.
+TRIXIE_ONLY_FLOORS = {          # name: (floor, trixie's version, who asks)
+    "libseat": ("0.2.0", "0.9.1", "wlroots session"),
+    "libliftoff": ("0.4.0", "0.5.0", "wlroots drm backend"),
+    "libevdev": ("1.10.0", "1.13.4", "libinput"),
+    "libwacom": ("0.27", "2.14.0", "libinput"),
+    "mtdev": ("1.1.0", "1.1.7", "libinput"),
+    "libxcb (xcb-xfixes)": ("1.15", "1.17.0", "wlroots xwayland"),
+    "mesa (gbm)": ("21.1", "25.0.7", "wlroots gbm allocator"),
+    "libeis": ("1.3", "1.3.901", "Umbriel"),
+}
 
 
 def vtuple(v):
@@ -90,11 +106,23 @@ class Lock(unittest.TestCase):
             if lib not in built:
                 self.assertGreaterEqual(vtuple(TRIXIE[lib]), vtuple(floor))
         for lib, floor in WLROOTS_FLOORS.items():
-            have = built.get(lib, TRIXIE[lib])
+            have = built.get(lib, TRIXIE.get(lib, "0"))
             self.assertGreaterEqual(vtuple(have), vtuple(floor), "wlroots needs %s >= %s" % (lib, floor))
+
+    def test_the_floors_of_the_libraries_we_do_not_build(self):
+        for lib, (floor, have, who) in TRIXIE_ONLY_FLOORS.items():
+            self.assertGreaterEqual(vtuple(have), vtuple(floor), "%s (asked by %s): trixie has %s, needs %s: build it" % (lib, who, have, floor))
+
+    def test_every_library_built_after_the_ones_it_needs_and_pixman_is_built(self):
+        names = [l[0] for l in read_lock()]
+        self.assertIn("pixman", names)
+        self.assertLess(names.index("pixman"), names.index("wlroots"))
 
     def test_what_trixie_has_too_old_is_built(self):
         built = {l[0] for l in read_lock()}
+        for lib, floor in WLROOTS_FLOORS.items():
+            if lib in TRIXIE and vtuple(TRIXIE[lib]) < vtuple(floor):
+                self.assertIn(lib, built, "wlroots needs %s >= %s, trixie has %s, and it is not built" % (lib, floor, TRIXIE[lib]))
         for lib, floor in UMBRIEL_FLOORS.items():
             if vtuple(TRIXIE[lib]) < vtuple(floor):
                 self.assertIn(lib, built, "%s is too old on trixie (%s < %s) and is not built" % (lib, TRIXIE[lib], floor))

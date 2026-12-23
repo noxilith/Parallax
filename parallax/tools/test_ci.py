@@ -172,7 +172,7 @@ class Workflows(unittest.TestCase):
         # (and not the old headers that would shadow the ones built from source)
         install = "\n".join(s for _, _, s in run_blocks(load("umbriel-release.yml")) if "apt-get install" in s)
         install = re.sub(r"#[^\n]*", "", install)               # (the comments name the packages that are left out)
-        for old in ("libwayland-dev", "wayland-protocols", "libinput-dev", "libxkbcommon-dev", "libdrm-dev"):
+        for old in ("libwayland-dev", "wayland-protocols", "libinput-dev", "libxkbcommon-dev", "libdrm-dev", "libpixman-1-dev"):
             self.assertNotRegex(install, r"(?<![\w-])%s(?![\w-])" % re.escape(old), "%s would shadow the library built from source" % old)
         text = slurp(os.path.join(WORKFLOWS, "parallax-release.yml"))
         # debian/control's Build-Depends

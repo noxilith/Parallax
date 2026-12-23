@@ -103,6 +103,9 @@ options_for() {
             OPTS=(-Dintel=disabled -Dradeon=disabled -Damdgpu=disabled -Dnouveau=disabled -Dvmwgfx=disabled
                   -Dfreedreno=disabled -Dvc4=disabled -Detnaviv=disabled -Dexynos=disabled -Domap=disabled -Dtegra=disabled
                   -Dcairo-tests=disabled -Dman-pages=disabled -Dvalgrind=disabled -Dtests=false -Dinstall-test-programs=false -Dudev=false) ;;
+        pixman)
+            # (no OpenMP: it would add libgomp to what the system must have; no demos or tests)
+            OPTS=(-Dopenmp=disabled -Dlibpng=disabled -Dgtk=disabled -Dtests=disabled -Ddemos=disabled) ;;
         libxkbcommon)
             # (the keymap data is the system's, not ours: these paths are compiled in)
             OPTS=(-Denable-tools=false -Denable-x11=false -Denable-wayland=false -Denable-xkbregistry=false -Denable-docs=false

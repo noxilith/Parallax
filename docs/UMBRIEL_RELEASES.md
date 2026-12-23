@@ -43,15 +43,16 @@ Umbriel 1.1.0's `meson.build` asks for newer versions than Debian 13 (trixie) ha
 | libinput | >= 1.29 | 1.28.1 | built, 1.29.2 |
 | libdrm | >= 2.4.129 | 2.4.124 | built, 2.4.129 |
 | libdisplay-info | >= 0.3.0 | 0.2.0 | built, 0.3.0 |
-| pixman >= 0.43, libeis >= 1.3, cairo, pango, tomlplusplus, nlohmann_json, lcms2, jemalloc, xcb-* | | new enough (pixman 0.44, libei 1.3.901) | no: the system's |
+| pixman | >= 0.43 (Umbriel), **>= 0.46** (wlroots' own `render/pixman`) | 0.44.0 | built, 0.46.4 |
+| libeis >= 1.3, libseat >= 0.2, libliftoff >= 0.4, libevdev >= 1.10, libwacom >= 0.27, mtdev >= 1.1, xcb-xfixes >= 1.15, gbm >= 21.1, cairo, pango, tomlplusplus, nlohmann_json, lcms2, jemalloc, xcb-* | | new enough (libei 1.3.901, seatd 0.9.1, libliftoff 0.5.0, ...) | no: the system's |
 
-`packaging/umbriel-deps.lock` lists the seven with the exact source archive and its sha256;
+The floors in this table are those of Umbriel's `meson.build` **and of every library built here**, read from each one's own `meson.build` at its pinned tag (the first workflow run stopped on pixman, which only wlroots' pixman renderer wants at 0.46). `parallax/tools/test_umbriel_pack.py` holds the complete list, including the ones trixie meets. `packaging/umbriel-deps.lock` lists the eight with the exact source archive and its sha256;
 `scripts/build-umbriel-deps.sh` builds them, in that order, into one prefix, `/opt/umbriel-deps`.
 `parallax/tools/test_umbriel_pack.py` checks the lock against these floors, so a new Umbriel that raises
 one is not packed by accident (the workflow also reads the floors from the tag's own `meson.build`:
 `scripts/check-umbriel-libs.py`). Only the `.so` files Umbriel needs, directly or through each other
 (read from the files' own `NEEDED` entries), go into `lib/`: `libwayland-server`, `libwayland-client`,
-`libwlroots-0.20`, `libxkbcommon`, `libinput`, `libdrm`, `libdisplay-info`.
+`libwlroots-0.20`, `libxkbcommon`, `libinput`, `libdrm`, `libdisplay-info`, `libpixman-1`.
 
 glibc, libstdc++ and every other library are **the system's**: the build is on Debian 13, so the
 tarball needs a glibc and a libstdc++ at least as new as Debian 13's. `libc_min` in the manifest is the
@@ -60,7 +61,7 @@ which libstdc++ version is asked. What the system must provide at run time (Debi
 from what the build links and has **not** been checked with `ldd` on a real tarball, the first release
 does that in the workflow's check step and in the updater's smoke test):
 
-    libstdc++6 libgcc-s1 libc6 libudev1 libevdev2 libmtdev1t64 libwacom9 libseat1 libliftoff0 libpixman-1-0
+    libstdc++6 libgcc-s1 libc6 libudev1 libevdev2 libmtdev1t64 libwacom9 libseat1 libliftoff0
     libeis1 libcairo2 libpangocairo-1.0-0 libpango-1.0-0 liblcms2-2 libjemalloc2 libgbm1 libegl1 libgles2
     libxcb1 libxcb-icccm4 libxcb-ewmh2 libxcb-shape0 libxcb-randr0 libxcb-render0 libxcb-xfixes0
     libxcb-composite0 libxcb-res0 xwayland xkb-data
@@ -147,7 +148,7 @@ Order of things, from nothing:
    2. (build, in the pinned `debian:trixie` container, no secrets, read-only token) installs the build
       tools, runs the packaging self-tests, fetches the tag and checks it is signed by one of Umbriel's
       two maintainers (fingerprints pinned in the workflow, from its `MAINTAINERS.md`) and that `VERSION`
-      matches, builds the seven libraries from `packaging/umbriel-deps.lock`, checks every version
+      matches, builds the eight libraries from `packaging/umbriel-deps.lock`, checks every version
       floor of the tag's `meson.build` against what pkg-config sees, builds Umbriel (`-Dinit=none`, tests
       off, jemalloc and lcms2 on), packs the tarball and checks it as in section 2;
    3. (publish, on the runner, write token and the key) writes the next manifest from the last published
