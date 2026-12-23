@@ -3,15 +3,17 @@
 #   cleanup.sh status        one line per check that applies here: id<TAB>title<TAB>what it found
 #   cleanup.sh run ID        the cleaning itself (run inside a terminal; every step asks first)
 # Checks: depclean, distfiles, world (Portage); orphans, pkgcache, aurcache (pacman); orphans,
-# pkgcache (dnf); orphans, pkgcache (apt); pkgcache (zypper); flatunused, flatdata (Flatpak).
+# pkgcache (dnf); orphans, pkgcache (forge, SingularitySYS's, or apt); pkgcache (zypper); flatunused, flatdata (Flatpak).
 size() { du -sh "$1" 2>/dev/null | cut -f1; }
 
-# apt or zypper is this system's own (either can be installed on another distro, for containers)
+# forge, apt or zypper is this system's own (either can be installed on another distro, for containers).
+# forge (SingularitySYS) has no apt next to it; if both are there, forge is the one
 native() {
     for o in emerge pacman dnf; do command -v $o >/dev/null && return 1; done
     case "$1" in
-        apt) command -v apt-get >/dev/null && [ -s /var/lib/dpkg/status ] ;;
-        *) command -v zypper >/dev/null && ! native apt ;;
+        forge) command -v forge >/dev/null && [ -s /var/lib/dpkg/status ] ;;
+        apt) command -v apt-get >/dev/null && [ -s /var/lib/dpkg/status ] && ! native forge ;;
+        *) command -v zypper >/dev/null && ! native apt && ! native forge ;;
     esac
 }
 
@@ -32,6 +34,11 @@ status() {
         printf 'orphans\tUnneeded dependencies\t%s packages nothing needs\n' "$(dnf -q repoquery --unneeded 2>/dev/null | grep -c .)"
         c=/var/cache/libdnf5; [ -d "$c" ] || c=/var/cache/dnf
         printf 'pkgcache\tDownloaded packages\t%s in %s\n' "$(size "$c")" "$c"
+    fi
+    if native forge; then
+        # (a dry run needs no root: "Will be removed (3):" is the plan's line)
+        printf 'orphans\tUnneeded dependencies\t%s packages nothing needs\n' "$(LC_ALL=C forge --dry-run autoremove 2>/dev/null | sed -n 's/^Will be removed (\([0-9]*\)).*/\1/p' | head -n 1 | grep . || echo 0)"
+        printf 'pkgcache\tDownloaded packages\t%s in /var/cache/forge/archives\n' "$(size /var/cache/forge/archives)"
     fi
     if native apt; then
         printf 'orphans\tUnneeded dependencies\t%s packages nothing needs\n' "$(LC_ALL=C apt-get -s autoremove 2>/dev/null | grep -c '^Remv ')"
@@ -88,11 +95,13 @@ run() {
             if command -v pacman >/dev/null; then
                 o=$(pacman -Qdtq)
                 if [ -n "$o" ]; then root pacman -Rns $o; else echo "Nothing to remove."; fi
+            elif native forge; then root forge autoremove
             elif native apt; then root apt-get autoremove
             else root dnf autoremove; fi ;;
         pkgcache)
             if command -v pacman >/dev/null; then
                 if command -v paccache >/dev/null; then root paccache -rk2; else root pacman -Sc; fi
+            elif native forge; then ask "Delete the downloaded packages?" && root forge clean
             elif native apt; then ask "Delete the downloaded packages?" && root apt-get clean
             elif native zypper; then ask "Delete the downloaded packages?" && root zypper clean
             else ask "Delete the downloaded packages?" && root dnf clean packages; fi ;;

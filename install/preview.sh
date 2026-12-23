@@ -34,7 +34,7 @@ TARGET_VERSION="$(cat "$PROJECT_ROOT/parallax/version.txt" 2>/dev/null || echo 0
 OLD_VERSION=""; INSTALL_STATE=new
 [ "$KIND" = current ] && { INSTALL_STATE=current; OLD_VERSION="7.4.0"; }
 USER_NAME=you; OS_NAME="Example Linux"; CPU_INFO="Example CPU 8-Core"; GPU_INFO="Example Graphics"
-PM_NAME=apt
+PM_NAME=forge
 pm_has_pkg() { return 0; }; APP_AVAIL=(); apps_load
 DESKTOP=umbriel; UMB_KEYS=parallax
 OPT_SDDM=true; REPLACE_DM=""; SDDM_LOOK=wallpaper; SDDM_ANIM=true; SDDM_WAYLAND=true
@@ -45,7 +45,7 @@ current_login_manager() { :; }
 update_plan() { IS_REINSTALL=false; if [ "$1" = on ]; then OPT_SDDM=false; else OPT_SDDM=true; fi; }
 compositor_present() { return 1; }   # (Umbriel isn't installed: its note is shown)
 umb_present() { return 1; }
-apt_spec() { :; }   # (the real one reads apt-map.txt)
+deb_spec() { :; }   # (the real one reads deb-map.txt)
 gpu_node_here() { return 0; }; vm_here() { return 1; }
 compositor_name() { echo Umbriel; }
 compositor_packages() { echo "xdg-desktop-portal-wlr xwayland "; }

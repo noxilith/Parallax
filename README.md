@@ -18,11 +18,14 @@ not been run on Umbriel yet from this tree, and the Umbriel updater is designed,
 
 - The shell is **not** a window manager: windows are Umbriel's. Parallax sets up Umbriel's config
   (`~/.config/umbriel/config.toml`, made from yours and Parallax's keys) and starts at login from it.
-- Umbriel is **not an apt package** and is not built by the installer. Parallax will install,
+- Umbriel is **not a distro package** and is not built by the installer. Parallax will install,
   check, update and roll it back itself from prebuilt tarballs (`parallax umbriel
   check|update|rollback|status`, not written yet).
-- Only Debian-based systems (apt) are supported. The installer accepts `ID=debian` or an
-  `ID_LIKE` containing `debian`; `PARALLAX_FORCE_APT=1` skips the version check.
+- The target is **SingularitySYS V2** (`ID=singularity`), a Debian 13 base whose package manager is
+  forge (`sudo forge install|remove|update`; it unpacks with
+  dpkg; there is **no apt**). The installer uses forge there. It still runs on a Debian or a distro
+  made from it (`ID=debian` or `ID_LIKE` containing `debian`) that has apt, with the same package
+  list; no Debian version is checked. `PARALLAX_PM=forge|apt` picks the tool when both are there.
 - The shell's code still carries run-time backends for niri, Hyprland, sway, mango, DriftWM and
   Bedrock. They are never selected on Umbriel and are to be removed in phase 2.
 
@@ -58,7 +61,7 @@ nice -n 19 cargo test -j2
 - The default `reader` feature (the capture menu's text reader, PaddleOCR through `rten`) needs
   **1.94**. With an older Rust build with `--no-default-features`; tesseract then reads text (the
   installer does this by itself).
-- Libraries on Debian: `libxkbcommon-dev libpam0g-dev pkg-config gcc`.
+- Libraries on Debian and SingularitySYS: `libxkbcommon-dev libpam0g-dev pkg-config gcc` (`sudo forge install ...`).
 - Tests: 6 of the 516 (44 more are ignored) fail in a debug build on the machine this was checked on, and fail the same
   way on the untouched Monolith 8.1.0 source: two speed limits (`aqua`, `finish`), three that need
   an ffmpeg with the webp encoder and a given `ffmpeg` version (`ff`, `wconvert` x2), and

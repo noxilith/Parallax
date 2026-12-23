@@ -47,7 +47,7 @@ native_build() {
     if declare -f pm_rust_ready >/dev/null && ! pm_rust_ready; then return 1; fi
     # (the libraries it links, xkbcommon and PAM: Debian keeps their headers in packages of their
     # own, with the C compiler for the build scripts. No clang: PAM is called directly)
-    apt_install gcc pkgconf libpam0g-dev libxkbcommon-dev >/dev/null || return 1
+    deb_install gcc pkgconf libpam0g-dev libxkbcommon-dev >/dev/null || return 1
     target="${XDG_CACHE_HOME:-$HOME/.cache}/parallax-native-build"
     echo "  native shell: building it (a few minutes on a recent PC, longer on an older one)..."
     # (pipefail: the build's own result, not tail's; an older binary left in the target folder

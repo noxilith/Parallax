@@ -14,7 +14,7 @@ APP_PICKS_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/parallax/app-picks"
 APP_NEXT_JSON="$HOME/.config/parallax/next.json"
 APP_DEFAULTS_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/parallax/app-defaults"
 
-# group;option;name;package (an Arch name, pm/apt-map.txt turns it into Debian's; "a|b" the first
+# group;option;name;package (an Arch name, pm/deb-map.txt turns it into Debian's; "a|b" the first
 # the repos have; "-" none);.desktop ids (the first one there);
 # what Settings → Search → Terminal app gets (terminals: the command a program is run in)
 APP_CATALOG=(
@@ -66,7 +66,7 @@ apps_parse
 app_field() { [[ -v APP_F["$1;$2;$3"] ]] || return 1; printf '%s' "${APP_F[$1;$2;$3]}"; }
 app_name() { [ "$2" = none ] && { echo "None"; return; }; app_field "$1" "$2" 3; }
 
-# can it be installed here? (the apt map has to know it)
+# can it be installed here? (the package map, pm/deb-map.txt, has to know it)
 declare -gA APP_AVAIL=()
 app_available() {
     local key="$1;$2" pkg ok=1

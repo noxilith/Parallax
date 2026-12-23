@@ -486,7 +486,7 @@ sddm_switch_on() {
         fi
     fi
     if [ "$on" = true ]; then
-        if [ "${PM_NAME:-}" = apt ]; then
+        if [[ "${PM_NAME:-}" == @(apt|forge) ]]; then
             local prog was
             prog="$(find_sddm_binary sddm)"; was="$(dm_debian_default)"
             if [ -n "$prog" ] && [ "$was" != "$prog" ]; then
@@ -501,7 +501,7 @@ sddm_switch_on() {
         # the one that was, back as it was
         disable_system_service sddm "$init" later
         for dm in $OTHER_DMS; do enable_system_service "$(dm_unit "$dm")" "$init" later; done
-        [ "${PM_NAME:-}" = apt ] && [ -n "$(dm_debian_default)" ] && dm_debian_set "$CURRENT_DM" "$(dm_debian_default)"
+        [[ "${PM_NAME:-}" == @(apt|forge) ]] && [ -n "$(dm_debian_default)" ] && dm_debian_set "$CURRENT_DM" "$(dm_debian_default)"
         [ -n "$conf_dm" ] && [ "$(cat /etc/conf.d/display-manager)" != "$conf_dm" ] && printf '%s\n' "$conf_dm" | sddm_put_file /etc/conf.d/display-manager
         install_warn "$(T "SDDM couldn't be set to start at boot: {} stays your login screen." "$(other_dms_named)")"
     else
