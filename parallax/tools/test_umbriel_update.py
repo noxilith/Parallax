@@ -580,6 +580,18 @@ class UpdateFlowTests(Base):
         self.assertEqual(self.update(version="1.1.0", yes=True), U.EX_OK)
         self.assertEqual(self.cur(), "1.1.0")
 
+    def test_installed_but_not_active_is_ready(self):
+        self.site.add("1.1.0")
+        self.site.publish()
+        self.update(yes=True)
+        self.site.add("1.2.0")
+        self.site.serial = 2
+        self.site.publish()
+        self.assertEqual(self.update(no_switch=True), U.EX_OK)
+        self.assertEqual(self.cur(), "1.1.0")
+        s = jload(self.paths.status_file)
+        self.assertEqual((s["state"], s["available"], s["installed"]), ("ready", "1.2.0", "1.1.0"))
+
     def test_revoked_and_unfitting_releases(self):
         self.site.add("1.1.0")
         self.site.add("1.2.0", revoked=True)

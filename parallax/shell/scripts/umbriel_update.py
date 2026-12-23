@@ -763,6 +763,8 @@ def compute_status(p, st, state=None, notes="", problem=None, channel=None, extr
             state = st["last_result"]
         elif running and running != installed:
             state = "restart-needed"
+        elif st.get("last_result") == "ready" and available and newer(available, installed) and os.path.isdir(os.path.join(p.versions, available)):
+            state = "ready"
         elif available and newer(available, installed):
             state = "update-available"
         else:
