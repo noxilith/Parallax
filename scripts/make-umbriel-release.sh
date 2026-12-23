@@ -39,7 +39,7 @@ set -eu
 # (umbriel_update.py: PLACEHOLDER; tools/test_umbriel_update.py checks they are the same).
 PLACEHOLDER="/parallax-umbriel-prefix-_______________________________________________________________________________________________________________________________________________________________________________________________________________________"
 
-stage= version= source= source_url= commit= out= format=xz libc_min= patch=1 licence_dir=
+stage='' version='' source='' source_url='' commit='' out='' format=xz libc_min='' patch=1 licence_dir=''
 bundles="" needed_dirs="" licences="" datas="" forbids=""
 while [ $# -gt 0 ]; do
     case "$1" in
