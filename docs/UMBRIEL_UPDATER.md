@@ -150,8 +150,12 @@ Rules:
   and the portal file are rewritten at install only where they must name a path.
 - No setuid/setgid bits, no device nodes, no hard links outside the tree, no absolute or `..` symlink
   targets. The extractor enforces this (4.3); the build is expected to produce it.
-- A release build script (`tools/make_umbriel_release.py`, not written) produces the tarballs, the
-  manifest and the signature, so the owner's CI and the updater agree by construction.
+- The release scripts (`scripts/make-umbriel-release.sh`, `scripts/make-umbriel-manifest.sh`, driven by
+  `.github/workflows/umbriel-release.yml`; see `UMBRIEL_RELEASES.md`) produce the tarballs, the manifest and
+  the signature, and use the updater's own code to read what they wrote, so the owner's CI and the updater
+  agree by construction. The packer refuses a tree whose libraries are not found through `$ORIGIN`-relative
+  `RUNPATH` entries, and `parallax/tools/check_umbriel_tarball.py` unpacks, relocates and runs a tarball
+  with the updater's own functions.
 
 ## 4. Verification
 
@@ -380,7 +384,8 @@ Shell side (Rust, new `native/bar/src/umbriel_update.rs`, small, modelled on `up
    (`docs/UMBRIEL_RELEASES.md` says how to make it and where its public half goes).
 2. Whether Umbriel's compiled-in data directory can really be rewritten after the build (item
    above); the alternative is to ask upstream for a runtime override.
-3. Debian trixie's libraries are older than Umbriel 1.1 asks for (wayland-protocols 1.47, libinput
-   1.29, libxkbcommon 1.10 ...); the workflow checks and says which, and builds wlroots 0.20.1
-   itself. Either build those too (and bundle them with `--bundle`) or build on a newer Debian.
+3. Debian trixie's libraries are older than Umbriel 1.1 asks for. Answered: the workflow builds seven of
+   them (wayland, wayland-protocols, libdrm, libxkbcommon, libinput, libdisplay-info, wlroots 0.20.1) from
+   pinned archives and bundles the ones Umbriel needs (`UMBRIEL_RELEASES.md` section 2). Still open: the
+   workflow has not run, and the tarball has not been seen on a real machine.
 4. The old questions 3 to 8 of section 10 are unchanged.

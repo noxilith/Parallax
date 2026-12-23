@@ -6,14 +6,26 @@
 # Run by hand (Actions -> Umbriel release -> Run workflow) with the Umbriel tag to build. Nothing
 # here runs on its own.
 #
-# Needs, in this repository's settings:
+# Debian 13 has older libraries than Umbriel 1.1 asks for (wayland 1.24, wayland-protocols 1.47,
+# wlroots 0.20.1, libxkbcommon 1.10, libinput 1.29, libdrm 2.4.129, libdisplay-info 0.3): the build job
+# builds those from pinned source archives (packaging/umbriel-deps.lock, scripts/build-umbriel-deps.sh)
+# into /opt/umbriel-deps, builds Umbriel against them, and bundles the .so files it needs in the
+# tarball's lib/ with their licences. glibc, libstdc++ and everything else stay the system's, so the
+# tarball runs where Debian 13's glibc does.
+#
+# Three jobs: `preflight` (the signing key works), `build`, `publish`. `build` has no secrets and a
+# read-only token; `publish` has the signing key and the write token and runs no code from Umbriel
+# or from the libraries.
+#
+# Needs, in this repository's settings (docs/UMBRIEL_RELEASES.md has the details):
 #   secret   UMBRIEL_RELEASE_GPG_KEY         the release signing key, `gpg --armor --export-secret-keys KEYID`
 #   secret   UMBRIEL_RELEASE_GPG_PASSPHRASE  its passphrase (leave empty for a key without one)
-#   variable UMBRIEL_BUILD_IMAGE             the container image, pinned by digest:
-#                                            debian@sha256:<digest of debian:trixie>
-#   variable UMBRIEL_WLROOTS_SHA256          the sha256 of the wlroots tarball below
-# The public half of the signing key goes to Parallax's package (/usr/share/parallax/keyrings/
-# umbriel-release.gpg), not to the updater's download.
+#   variable UMBRIEL_BUILD_IMAGE             optional: another build image, pinned by digest
+#                                            (default: the debian:trixie digest written below)
+# The public half of the signing key is packaging/keyrings/umbriel-release.gpg (committed; it goes to
+# Parallax's package as /usr/share/parallax/keyrings/umbriel-release.gpg). A first job checks that the
+# secret is that key and signs with it (a test file) before anything is built; the publish job refuses
+# to upload a list that this keyring does not verify.
 name: Umbriel release
 
 on:
@@ -35,7 +47,7 @@ on:
         type: string
 
 permissions:
-  contents: write        # the release `umbriel-releases` is created and its files replaced
+  contents: read
 
 concurrency:
   group: umbriel-release
@@ -45,46 +57,91 @@ env:
   UMBRIEL_REPO: https://github.com/noctalia-dev/umbriel
   # Umbriel's trusted release signers (its MAINTAINERS.md). A tag signed by anyone else is not built.
   UMBRIEL_SIGNER_FPRS: "5ED4FA03AA76CA17D2D50CEC19AE90196D0BA986 4F5283A4B2B96ED8FE4E3E38C07C158BA51C22AA"
-  # Umbriel needs wlroots 0.20.1 or newer and below 0.21 (its meson.build): Debian trixie has an older one
-  WLROOTS_VERSION: "0.20.1"
-  WLROOTS_URL: "https://gitlab.freedesktop.org/wlroots/wlroots/-/releases/0.20.1/downloads/wlroots-0.20.1.tar.gz"
   RELEASE_TAG: umbriel-releases
+  DEPS_PREFIX: /opt/umbriel-deps
 
 jobs:
-  build:
-    name: Build, pack, sign, upload (amd64)
+  preflight:
+    name: "Is the signing key usable?"
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Check out this repository (the helper script and the public keyring)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # A wrong secret, a wrong passphrase or a key that is not the committed one is found here, in the
+      # first minute, and not after the build. The key is imported into a private GNUPGHOME of this job.
+      - name: Check the signing key against the committed keyring
+        env:
+          KEY: ${{ secrets.UMBRIEL_RELEASE_GPG_KEY }}
+          PASS: ${{ secrets.UMBRIEL_RELEASE_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEY" ] || { echo "::error::the secret UMBRIEL_RELEASE_GPG_KEY is not set (docs/UMBRIEL_RELEASES.md)"; exit 1; }
+          bash scripts/ci-gpg-setup.sh packaging/keyrings/umbriel-release.gpg
+          bash scripts/ci-gpg-setup.sh --clean
+
+  build:
+    name: "Build and pack (amd64, Debian 13)"
+    needs: preflight
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    permissions:
+      contents: read
     container:
-      image: ${{ vars.UMBRIEL_BUILD_IMAGE || 'debian:trixie' }}
+      # debian:trixie as of 2026-12-20 (the multi-arch index digest). Bump it on purpose, or set the
+      # repository variable UMBRIEL_BUILD_IMAGE.
+      image: ${{ vars.UMBRIEL_BUILD_IMAGE || 'debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c' }}
     defaults:
       run:
         shell: bash
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
     steps:
-      - name: Build tools and Umbriel's libraries (Debian trixie)
+      - name: Build tools and the libraries Debian has recent enough
         env:
           DEBIAN_FRONTEND: noninteractive
         run: |
           set -euo pipefail
           apt-get update
-          # (compilers and tools; then what Umbriel's PACKAGING.md lists, and what wlroots needs)
+          # tools
           apt-get install -y --no-install-recommends \
-            ca-certificates curl git gnupg xz-utils zstd patchelf python3 jq gh \
-            build-essential meson ninja-build pkg-config cmake \
-            libwayland-dev wayland-protocols libxkbcommon-dev libinput-dev libei-dev libudev-dev \
-            libpixman-1-dev libdrm-dev libdisplay-info-dev libcairo2-dev libpango1.0-dev libpng-dev \
-            libtomlplusplus-dev nlohmann-json3-dev libegl-dev libgles-dev libgbm-dev liblcms2-dev libjemalloc-dev \
+            ca-certificates curl git gnupg xz-utils zstd patchelf python3 binutils \
+            build-essential meson ninja-build pkgconf bison flex
+          # headers for what the libraries built from source need (wayland, libinput, wlroots) and what
+          # Umbriel needs that trixie has new enough; NOT libwayland-dev, wayland-protocols, libinput-dev,
+          # libxkbcommon-dev or libdrm-dev: those are the old ones, and the ones built here must win.
+          # (libgbm-dev, libegl-dev, libwacom-dev ... may pull some in as dependencies: the version check
+          # below, which asks pkg-config, is what says which copy is seen.)
+          apt-get install -y --no-install-recommends \
+            libffi-dev libexpat1-dev libxml2-dev \
+            libevdev-dev libmtdev-dev libwacom-dev libudev-dev \
+            hwdata libseat-dev libliftoff-dev libpixman-1-dev liblcms2-dev libegl-dev libgles-dev libgbm-dev \
+            libei-dev libcairo2-dev libpango1.0-dev libtomlplusplus-dev nlohmann-json3-dev libjemalloc-dev \
             libxcb1-dev libxcb-icccm4-dev libxcb-ewmh-dev libxcb-shape0-dev libxcb-randr0-dev libxcb-render0-dev \
-            libxcb-xfixes0-dev libxcb-composite0-dev libxcb-res0-dev libxcb-util-dev libxcb-errors-dev libxcb-xinput-dev \
-            libxcb-xkb-dev libxcb-dri3-dev libxcb-present-dev libxcb-render-util0-dev libx11-xcb-dev libxkbcommon-x11-dev \
-            libseat-dev libvulkan-dev glslang-tools hwdata libsystemd-dev xwayland
+            libxcb-xfixes0-dev libxcb-composite0-dev libxcb-res0-dev \
+            xwayland
 
       - name: Check out this repository (the packaging scripts)
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           path: parallax-repo
           persist-credentials: false
 
+      - name: Self-tests of the packaging scripts
+        run: |
+          set -euo pipefail
+          cd parallax-repo
+          python3 -I parallax/tools/test_umbriel_pack.py
+          python3 -I parallax/tools/test_umbriel_update.py
+          bash scripts/build-umbriel-deps.sh --dry-run >/dev/null
+
       - name: Get the Umbriel tag and check who signed it
+        id: tag
         env:
           REF: ${{ inputs.umbriel_ref }}
         run: |
@@ -102,84 +159,115 @@ jobs:
           for k in .github/release_keys/*.asc; do gpg --batch --quiet --import "$k"; done
           out=$(git verify-tag --raw "$REF" 2>&1) || { echo "$out"; echo "the tag $REF is not signed by a key in the project's release keys" >&2; exit 1; }
           fpr=$(printf '%s\n' "$out" | awk '/VALIDSIG/ { print $NF; exit }')
+          found=0
           for ok in $UMBRIEL_SIGNER_FPRS; do [ "$fpr" = "$ok" ] && found=1; done
-          [ "${found:-0}" = 1 ] || { echo "signed by $fpr, who is not one of: $UMBRIEL_SIGNER_FPRS" >&2; exit 1; }
+          [ "$found" = 1 ] || { echo "signed by $fpr, who is not one of: $UMBRIEL_SIGNER_FPRS" >&2; exit 1; }
           echo "tag $REF signed by $fpr"
           version=$(tr -d '[:space:]' < VERSION)
           [ "v$version" = "$REF" ] || { echo "VERSION says $version, the tag says $REF" >&2; exit 1; }
+          echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "UMBRIEL_VERSION=$version" >> "$GITHUB_ENV"
           echo "UMBRIEL_COMMIT=$(git rev-parse HEAD)" >> "$GITHUB_ENV"
+          # (the files in the tarball get the commit's own time: the same source packs to the same bytes)
+          echo "SOURCE_DATE_EPOCH=$(git log -1 --format=%ct HEAD)" >> "$GITHUB_ENV"
 
-      - name: Check the libraries Umbriel needs (versions from its PACKAGING.md)
-        run: |
-          set -uo pipefail
-          bad=0
-          need() { # pkg-config name, minimum
-            if v=$(pkg-config --modversion "$1" 2>/dev/null); then
-              if pkg-config --atleast-version="$2" "$1"; then echo "ok      $1 $v (>= $2)"; else echo "TOO OLD $1 $v (needs >= $2)"; bad=1; fi
-            else echo "MISSING $1 (needs >= $2)"; bad=1; fi
-          }
-          need wayland-server 1.24; need wayland-protocols 1.47; need xkbcommon 1.10.0; need libinput 1.29
-          need libeis-1.0 1.3; need pixman-1 0.43.0; need libdrm 2.4.129; need libdisplay-info 0.3.0
-          need cairo 1.0; need pangocairo 1.0; need libpng 1.0; need tomlplusplus 3.0; need nlohmann_json 3.0
-          if [ "$bad" = 1 ]; then
-            echo "::error::trixie's packages are too old for this Umbriel. Build the ones listed as TOO OLD or MISSING in a step before this one (and bundle them with --bundle), or run on a newer Debian image (UMBRIEL_BUILD_IMAGE)."
-            exit 1
-          fi
-
-      - name: Build wlroots (Debian has no 0.20), from the pinned tarball
-        env:
-          WLROOTS_SHA256: ${{ vars.UMBRIEL_WLROOTS_SHA256 }}
+      - name: Build the libraries Debian 13 has too old (pinned source archives, sha256 checked)
         run: |
           set -euo pipefail
-          [ -n "$WLROOTS_SHA256" ] || { echo "::error::set the repository variable UMBRIEL_WLROOTS_SHA256 to the sha256 of $WLROOTS_URL (check it against wlroots' own signed release)"; exit 1; }
-          curl --fail --location --proto '=https' --proto-redir '=https' -o wlroots.tar.gz "$WLROOTS_URL"
-          echo "$WLROOTS_SHA256  wlroots.tar.gz" | sha256sum -c -
-          mkdir wlroots-src && tar -xzf wlroots.tar.gz -C wlroots-src --strip-components=1
-          meson setup wlroots-build wlroots-src --buildtype=release --prefix=/opt/umbriel-deps -Dexamples=false -Dwerror=false \
-            -Dbackends=drm,libinput -Dxwayland=enabled -Drenderers=gles2 -Dallocators=gbm
-          meson compile -C wlroots-build
-          meson install -C wlroots-build
-          cp wlroots-src/LICENSE "$RUNNER_TEMP/wlroots-LICENSE"
-          pkg-config --modversion wlroots-0.20 || PKG_CONFIG_PATH=/opt/umbriel-deps/lib/x86_64-linux-gnu/pkgconfig pkg-config --modversion wlroots-0.20
+          bash parallax-repo/scripts/build-umbriel-deps.sh --prefix "$DEPS_PREFIX" \
+            --work "$RUNNER_TEMP/deps-work" --licences "$RUNNER_TEMP/deps-licences"
+          ls "$DEPS_PREFIX/lib" "$DEPS_PREFIX/bundled-data" "$RUNNER_TEMP/deps-licences"
 
-      - name: Build Umbriel (prefix is the placeholder the updater replaces at install)
+      - name: Check the libraries against Umbriel's meson.build
         run: |
           set -euo pipefail
-          export PKG_CONFIG_PATH=/opt/umbriel-deps/lib/x86_64-linux-gnu/pkgconfig:/opt/umbriel-deps/lib/pkgconfig
-          export LD_LIBRARY_PATH=/opt/umbriel-deps/lib/x86_64-linux-gnu:/opt/umbriel-deps/lib
+          export PKG_CONFIG_PATH="$DEPS_PREFIX/lib/pkgconfig:$DEPS_PREFIX/share/pkgconfig"
+          # (every version floor is read from the tag's own meson.build files; the list shows which copy pkg-config sees)
+          python3 -I parallax-repo/scripts/check-umbriel-libs.py src/meson.build src/umbrielfx/meson.build
+
+      - name: Build Umbriel (the prefix is the placeholder the updater replaces at install)
+        run: |
+          set -euo pipefail
+          export PKG_CONFIG_PATH="$DEPS_PREFIX/lib/pkgconfig:$DEPS_PREFIX/share/pkgconfig"
+          export PATH="$DEPS_PREFIX/bin:$PATH"
+          export LD_LIBRARY_PATH="$DEPS_PREFIX/lib"
           PREFIX=$(sh parallax-repo/scripts/make-umbriel-release.sh --print-placeholder)
           cd src
-          meson setup build --buildtype=release --prefix="$PREFIX" -Dtests=disabled -Dharness=disabled -Dinit=none \
-            -Dcpp_link_args='-Wl,-rpath,$ORIGIN/../lib'
+          # (no rpath here: the packer sets $ORIGIN-relative ones with patchelf and checks them)
+          meson setup build --buildtype=release --prefix="$PREFIX" --wrap-mode=nofallback \
+            -Dtests=disabled -Dharness=disabled -Dinit=none -Djemalloc=enabled -Dlcms2=enabled
           meson compile -C build
           DESTDIR="$GITHUB_WORKSPACE/stage" meson install -C build
 
-      - name: Pack the tarball (Umbriel's MIT licence and a source note inside)
+      - name: Pack the tarball (Umbriel's MIT licence, the libraries' licences and a source note inside)
         run: |
           set -euo pipefail
-          deps=/opt/umbriel-deps/lib/x86_64-linux-gnu; [ -d "$deps" ] || deps=/opt/umbriel-deps/lib
           sh parallax-repo/scripts/make-umbriel-release.sh \
             --stage "$GITHUB_WORKSPACE/stage" --version "$UMBRIEL_VERSION" --source src \
             --source-url "$UMBRIEL_REPO" --commit "$UMBRIEL_COMMIT" --out dist \
-            --bundle "$deps" --licence "$RUNNER_TEMP/wlroots-LICENSE=wlroots-MIT.txt"
+            --bundle-needed "$DEPS_PREFIX/lib" \
+            --bundle-data "$DEPS_PREFIX/bundled-data/share/libinput=share/libinput" \
+            --licence-dir "$RUNNER_TEMP/deps-licences" \
+            --forbid "$DEPS_PREFIX"
+          ls -l dist
+          cat dist/*.json
+
+      - name: Check the tarball as the updater will meet it (the libraries' build folder moved away first)
+        run: |
+          set -euo pipefail
+          # (libinput's quirks files and Umbriel's own data are found through the relocated placeholder;
+          # a library found through a build path instead of the tarball's lib/ cannot be found now)
+          mv "$DEPS_PREFIX" "$DEPS_PREFIX.moved"
+          python3 -I parallax-repo/parallax/tools/check_umbriel_tarball.py \
+            "dist/umbriel-$UMBRIEL_VERSION-$(uname -m).tar.xz" "$UMBRIEL_VERSION" --forbid "$DEPS_PREFIX"
+          mv "$DEPS_PREFIX.moved" "$DEPS_PREFIX"
+
+      - name: Keep the tarball for the publish job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: umbriel-dist
+          path: |
+            dist/umbriel-*.tar.xz
+            dist/umbriel-*.json
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: "Sign and publish"
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write        # the release `umbriel-releases` is created and its files replaced
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Check out this repository (the manifest script and the public keyring)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get the tarball the build job made
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: umbriel-dist
+          path: dist
+
+      - name: Check the tools this job uses
+        run: |
+          set -euo pipefail
+          for t in python3 gpg gpgv gh sha256sum; do command -v "$t" >/dev/null || { echo "::error::$t is missing on this runner"; exit 1; }; done
           ls -l dist
 
-      - name: Import the signing key
+      - name: Set up the signing key (checked against the committed keyring)
         env:
           KEY: ${{ secrets.UMBRIEL_RELEASE_GPG_KEY }}
           PASS: ${{ secrets.UMBRIEL_RELEASE_GPG_PASSPHRASE }}
         run: |
           set -euo pipefail
           [ -n "$KEY" ] || { echo "::error::the secret UMBRIEL_RELEASE_GPG_KEY is not set (docs/UMBRIEL_RELEASES.md)"; exit 1; }
-          export GNUPGHOME="$RUNNER_TEMP/release-gnupg"; mkdir -m 700 "$GNUPGHOME"
-          echo "allow-loopback-pinentry" > "$GNUPGHOME/gpg-agent.conf"
-          printf 'pinentry-mode loopback\n' > "$GNUPGHOME/gpg.conf"
-          printf '%s\n' "$KEY" | gpg --batch --quiet --import
-          gpg --batch --list-secret-keys --with-colons | awk -F: '$1=="fpr" { print $10; exit }' > "$RUNNER_TEMP/keyid"
-          # (the passphrase kept for the one signing call below, in a file only this job's user can read)
-          umask 077; printf '%s' "$PASS" > "$RUNNER_TEMP/pass"
-          echo "GNUPGHOME=$GNUPGHOME" >> "$GITHUB_ENV"
+          bash scripts/ci-gpg-setup.sh packaging/keyrings/umbriel-release.gpg
 
       - name: Write and sign the release list
         env:
@@ -188,23 +276,32 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          # (the list published last time: its releases stay, the serial goes up)
-          gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern manifest.json --dir previous 2>/dev/null || mkdir -p previous
+          # (the list published last time: its releases stay, the serial goes up. A release that does not
+          # exist yet is the first time; any other failure stops here, so a serial is never started over.)
+          mkdir -p previous
+          if gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/assets" 2> "$RUNNER_TEMP/err"; then
+            if grep -qx manifest.json "$RUNNER_TEMP/assets"; then
+              gh release download "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --pattern manifest.json --dir previous
+            else
+              echo "the release $RELEASE_TAG has no manifest.json yet: this is the first list"
+            fi
+          elif grep -qi 'release not found' "$RUNNER_TEMP/err"; then
+            echo "no release $RELEASE_TAG yet: this is the first list"
+          else
+            cat "$RUNNER_TEMP/err" >&2; exit 1
+          fi
           prev=""; [ -f previous/manifest.json ] && prev=previous/manifest.json
-          # (gpg asked for the passphrase through a wrapper, never on a command line)
-          printf 'passphrase-file %s\n' "$RUNNER_TEMP/pass" >> "$GNUPGHOME/gpg.conf"
-          sh parallax-repo/scripts/make-umbriel-manifest.sh --dir dist ${prev:+--previous "$prev"} \
-            --notes "$NOTES" --requires-parallax "$REQUIRES" --key "$(cat "$RUNNER_TEMP/keyid")"
-          # (checked as a user would: gpgv against the public key alone)
-          gpg --batch --export "$(cat "$RUNNER_TEMP/keyid")" > "$RUNNER_TEMP/release.gpg"
-          gpgv --keyring "$RUNNER_TEMP/release.gpg" dist/manifest.json.sig dist/manifest.json
-          rm -f "$RUNNER_TEMP/pass"
+          sh scripts/make-umbriel-manifest.sh --dir dist ${prev:+--previous "$prev"} \
+            --notes "$NOTES" --requires-parallax "$REQUIRES" --key "$SIGN_KEYID"
+          bash scripts/ci-gpg-setup.sh --clean
+          # (checked as a user's computer does: gpgv against the keyring Parallax ships, which is the
+          # committed public key. A secret that is not the key of that keyring stops the release here.)
+          gpgv --keyring packaging/keyrings/umbriel-release.gpg dist/manifest.json.sig dist/manifest.json
           cat dist/manifest.json
 
-      - name: Upload (the tarball first, the list last: it never names a file that isn't there)
+      - name: "Upload (the tarball first, the list last, so it never names a file that is not there)"
         env:
           GH_TOKEN: ${{ github.token }}
-          NOTES: ${{ inputs.notes }}
         run: |
           set -euo pipefail
           gh release view "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1 \
