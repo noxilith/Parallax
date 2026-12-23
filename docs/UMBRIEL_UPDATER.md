@@ -1,7 +1,11 @@
 # Umbriel updater: design
 
-Status: **design only, not implemented** (phase 1). The `parallax umbriel check|update|rollback|status`
-subcommands exist in `parallax/bin/parallax` as stubs that print "not written yet" and exit 2.
+Status: **implemented** (phase 2B). `parallax umbriel check|update|rollback|status` run
+`parallax/shell/scripts/umbriel_update.py`; the shell side is `native/bar/src/umbriel_update.rs`; the
+release side is `scripts/make-umbriel-release.sh`, `scripts/make-umbriel-manifest.sh` and
+`.github/workflows/umbriel-release.yml` (how to run it: `docs/UMBRIEL_RELEASES.md`). Tests:
+`python3 parallax/tools/test_umbriel_update.py` (41, temp folders and a fake release site, no network)
+and `cargo test umbriel_update`. What differs from the design below is in "As built" at the end.
 
 Parallax installs, checks, updates and rolls back the Umbriel compositor itself. Umbriel is not an
 apt package and is not built by the installer. Updates are prebuilt tarballs from the distro owner's
@@ -334,3 +338,49 @@ Shell side (Rust, new `native/bar/src/umbriel_update.rs`, small, modelled on `up
    package's dependencies.
 8. Whether `requires_parallax` / `umbriel_compat` ranges are enough, or Umbriel's IPC needs an explicit
    protocol number in `umbriel --version --json`.
+
+## 11. As built (differences from the design above)
+
+- **Where the release site is.** `DEFAULT_RELEASE_URL` at the top of `umbriel_update.py` is a constant,
+  empty until the owner sets it (the owner's GitHub name wasn't known); `release_url` in
+  `/etc/parallax/umbriel.conf`, `~/.config/parallax/umbriel.conf` or `PARALLAX_UMBRIEL_RELEASE_URL`
+  overrides it. Empty: `check`/`update` say so and exit 2 (state `no-release-url`). With GitHub
+  releases it is `https://github.com/<owner>/<repo>/releases/download/umbriel-releases`: the workflow
+  keeps every Umbriel build and the manifest as assets of that one release.
+- **Archive format.** `tar.xz` by default (Python reads it with no helper); `tar.zst` is read too
+  (through `zstd -dc`). `make-umbriel-release.sh --format zst` makes one.
+- **Relocation.** Umbriel compiles its data directory (`<prefix>/share`) into the binary and
+  `start-umbriel` names the program by absolute path (its PACKAGING.md: "do not relocate"). The release
+  is built with the fixed 240-character placeholder prefix `PLACEHOLDER`; at install the updater
+  replaces it by the version's real folder (text files: a replace; programs: the NUL-padded C string is
+  rewritten in place, so the real path must be shorter than 240 characters). The binary patch is
+  covered by tests with a fake program; it has **not** been tried on a real Umbriel build (open
+  question 11 below).
+- **Smoke tests** run the program at its final place (it is moved into `versions/` first, and removed
+  again if a test fails). `umbriel config validate -c ~/.config/umbriel/config.toml --json` is the
+  config check (what `umbriel_conf.py` uses).
+- **Signature.** `gpgv --keyring /usr/share/parallax/keyrings/umbriel-release.gpg` (`PARALLAX_UMBRIEL_KEYRING`
+  overrides it); where gpgv is missing, `gpg` with a private empty home and the same keyring does the
+  same check. A key not in the keyring is never trusted.
+- **Probation** is `session-pick` / `session-record` of the same script, called by `parallax session`
+  (it runs `current/bin/start-umbriel` as a child instead of `exec`, and records its exit code and
+  lifetime): two non-zero exits within 20 s in a row make the next start use `previous`.
+- **Shell.** Settings -> General -> Updates & about has the Umbriel card and three rows
+  (`umbriel.update.check`, `.interval` in hours, `.channel`); the bar's update icon lights for
+  `update-available`, `restart-needed`, `ready`. The card's Check and Update are not offered while
+  Internet lookups are off (`net::off()`), and the background check does not run then. New strings
+  are not in the translation catalogues yet (they fall back to English).
+- `umbriel_compat` is the constant `UMBRIEL_COMPAT` (`>=1.1,<2`) in the script.
+- `status --verify` re-hashes `current` against `FILES.sha256`; `rollback` marks the version it left as
+  failed; pruning keeps current, previous, pinned and the running one.
+
+### Open questions that are still open
+
+1. The release site address, the channel names (`stable`, `beta`) and who holds the signing key
+   (`docs/UMBRIEL_RELEASES.md` says how to make it and where its public half goes).
+2. Whether Umbriel's compiled-in data directory can really be rewritten after the build (item
+   above); the alternative is to ask upstream for a runtime override.
+3. Debian trixie's libraries are older than Umbriel 1.1 asks for (wayland-protocols 1.47, libinput
+   1.29, libxkbcommon 1.10 ...); the workflow checks and says which, and builds wlroots 0.20.1
+   itself. Either build those too (and bundle them with `--bundle`) or build on a newer Debian.
+4. The old questions 3 to 8 of section 10 are unchanged.
