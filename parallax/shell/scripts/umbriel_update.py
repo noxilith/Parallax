@@ -43,7 +43,7 @@ import urllib.parse
 # /etc/parallax/umbriel.conf, ~/.config/parallax/umbriel.conf or PARALLAX_UMBRIEL_RELEASE_URL),
 # `check` and `update` say how to set it and call nobody's server. For GitHub releases it looks like
 # https://github.com/<owner>/<repo>/releases/download/umbriel-releases
-DEFAULT_RELEASE_URL = ""
+DEFAULT_RELEASE_URL = "https://github.com/noxilith/Parallax/releases/download/umbriel-releases"
 DEFAULT_CHANNEL = "stable"
 # The pinned public keyring the manifest's signature is checked against (shipped by Parallax's
 # package, never downloaded). PARALLAX_UMBRIEL_KEYRING overrides it (development).

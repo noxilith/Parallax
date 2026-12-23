@@ -8,7 +8,7 @@
 #
 # Settings, by environment:
 #   PARALLAX_NATIVE_BIN=/path    a shell binary built elsewhere: no cargo here at all
-#   PARALLAX_RELEASE_URL=https://github.com/OWNER/REPO/releases/latest/download
+#   PARALLAX_RELEASE_URL=https://github.com/noxilith/Parallax/releases/latest/download
 #                                where Parallax looks for its own releases (written into
 #                                /etc/parallax/update.conf of the package; empty: nothing is fetched)
 #   CARGO_TARGET_DIR             default ~/.cache/parallax_target_release
@@ -96,7 +96,7 @@ fi
 version="$(tr -d '[:space:]' < parallax/version.txt)"
 say "the package: parallax $version"
 export PARALLAX_NATIVE_BIN="$BIN"
-export PARALLAX_RELEASE_URL="${PARALLAX_RELEASE_URL:-}"
+export PARALLAX_RELEASE_URL="${PARALLAX_RELEASE_URL:-https://github.com/noxilith/Parallax/releases/latest/download}"
 [ -n "$PARALLAX_RELEASE_URL" ] || say "PARALLAX_RELEASE_URL is not set: the package will not know where its own updates are"
 # (-d: the build dependencies are for building the shell, which was done above; -b: the binary package only)
 dpkg-buildpackage -b -us -uc -d >/dev/null || die "dpkg-buildpackage failed (run it without >/dev/null to see why)"

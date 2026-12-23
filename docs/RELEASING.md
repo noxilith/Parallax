@@ -31,7 +31,7 @@ Nothing in the source names a repository. Where Parallax looks for its own relea
 repository that is
 
 ```
-https://github.com/<owner>/<repo>/releases/latest/download
+https://github.com/noxilith/Parallax/releases/latest/download
 ```
 
 (GitHub serves `.../releases/latest/download/<file>` from the newest release that is neither a draft nor
@@ -46,10 +46,10 @@ Empty everywhere: nothing is fetched from anywhere (as `docs/UMBRIEL_UPDATER.md`
 address). To build the package for a given repository:
 
 ```sh
-PARALLAX_RELEASE_URL=https://github.com/OWNER/REPO/releases/latest/download scripts/build-deb.sh
+PARALLAX_RELEASE_URL=https://github.com/noxilith/Parallax/releases/latest/download scripts/build-deb.sh
 ```
 
-`OWNER/REPO` is the owner's to fill in: this repository has no GitHub remote of its own yet.
+The repository is `noxilith/Parallax`.
 
 ## 3. One-time setup
 
@@ -88,7 +88,7 @@ The same shape as Umbriel's, so one client can read both.
       "channel": "stable",
       "requires_distro": "singularity",
       "notes": "What changed, one line.",
-      "notes_url": "https://github.com/OWNER/REPO/releases/tag/v0.2.0",
+      "notes_url": "https://github.com/noxilith/Parallax/releases/tag/v0.2.0",
       "revoked": false,
       "artifacts": [
         { "arch": "amd64", "format": "deb", "url": "parallax_0.2.0_amd64.deb",
@@ -127,7 +127,7 @@ git commit -am "Parallax 0.2.0"
 
 # 2. static checks (anywhere), then the build (a Debian-like machine with the tools of section 3, item 3)
 scripts/build-deb.sh --check
-PARALLAX_RELEASE_URL=https://github.com/OWNER/REPO/releases/latest/download scripts/build-deb.sh
+PARALLAX_RELEASE_URL=https://github.com/noxilith/Parallax/releases/latest/download scripts/build-deb.sh
 #    -> dist/parallax_0.2.0_amd64.deb
 
 # 3. try it, in a VM or a throw-away SingularitySYS, never on the machine you work on first
@@ -135,9 +135,9 @@ sudo forge --yes install ./dist/parallax_0.2.0_amd64.deb
 #    log in to the "Parallax" session; parallax version; parallax umbriel status
 
 # 4. the release files. The last manifest comes from the last release's assets
-curl -fLO https://github.com/OWNER/REPO/releases/latest/download/parallax-manifest.json
+curl -fLO https://github.com/noxilith/Parallax/releases/latest/download/parallax-manifest.json
 scripts/make-release.sh --previous parallax-manifest.json --notes "One line." \
-    --notes-url https://github.com/OWNER/REPO/releases/tag/v0.2.0 --sign KEYID
+    --notes-url https://github.com/noxilith/Parallax/releases/tag/v0.2.0 --sign KEYID
 #    -> release/0.2.0/{parallax_0.2.0_amd64.deb, parallax-manifest.json, .sig, SHA256SUMS}
 
 # 5. check the signature with the key the package will carry, as a client does
@@ -212,7 +212,7 @@ how `forge install ./file.deb` works, and the package was checked against it:
 ## 8. Open
 
 - The GitHub repository and its address (section 2), the signing key (3.2), and the maintainer line in
-  `debian/control` and `debian/changelog` (`parallax@singularitysys.invalid` is a placeholder).
+  `debian/control` and `debian/changelog` (maintainer: noxilith <noxilith@proton.me>).
 - The release build has not been run: fat LTO, one codegen unit, so one core and several GB for a long
   stretch of the link. The debug build took 3 min 14 s at `-j1`; plan on a good half hour for the release
   one and run it when nothing else builds.

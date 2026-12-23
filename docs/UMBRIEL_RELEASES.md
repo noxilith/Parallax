@@ -12,7 +12,7 @@ One GitHub release of this repository, tagged `umbriel-releases`, holds every fi
     umbriel-1.1.0-x86_64.tar.xz    one tarball per version and CPU
     umbriel-1.1.0-x86_64.json      (the packer's note on it; the manifest has the same facts)
 
-The updater's `release_url` is `https://github.com/<owner>/<repo>/releases/download/umbriel-releases`.
+The updater's `release_url` is `https://github.com/noxilith/Parallax/releases/download/umbriel-releases`.
 Set it in `DEFAULT_RELEASE_URL` (`parallax/shell/scripts/umbriel_update.py`) before releasing Parallax, or
 in the package's `/etc/parallax/umbriel.conf`.
 

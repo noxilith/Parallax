@@ -345,7 +345,7 @@ Shell side (Rust, new `native/bar/src/umbriel_update.rs`, small, modelled on `up
   empty until the owner sets it (the owner's GitHub name wasn't known); `release_url` in
   `/etc/parallax/umbriel.conf`, `~/.config/parallax/umbriel.conf` or `PARALLAX_UMBRIEL_RELEASE_URL`
   overrides it. Empty: `check`/`update` say so and exit 2 (state `no-release-url`). With GitHub
-  releases it is `https://github.com/<owner>/<repo>/releases/download/umbriel-releases`: the workflow
+  releases it is `https://github.com/noxilith/Parallax/releases/download/umbriel-releases`: the workflow
   keeps every Umbriel build and the manifest as assets of that one release.
 - **Archive format.** `tar.xz` by default (Python reads it with no helper); `tar.zst` is read too
   (through `zstd -dc`). `make-umbriel-release.sh --format zst` makes one.

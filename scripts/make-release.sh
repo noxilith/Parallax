@@ -110,5 +110,5 @@ person who owns it (tag first; the tag is the version):
   gh release create v$version $out/* --title "Parallax $version" --notes-file RELEASE_NOTES.md
 
 The address clients fetch from is then (PARALLAX_RELEASE_URL, /etc/parallax/update.conf):
-  https://github.com/<owner>/<repo>/releases/latest/download
+  https://github.com/noxilith/Parallax/releases/latest/download
 MSG

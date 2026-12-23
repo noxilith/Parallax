@@ -1,7 +1,7 @@
 Source: parallax
 Section: x11
 Priority: optional
-Maintainer: Parallax packagers <parallax@singularitysys.invalid>
+Maintainer: noxilith <noxilith@proton.me>
 Rules-Requires-Root: no
 Standards-Version: 4.7.0
 # Rust 1.89 or newer is needed (Cargo.lock; the shell is built with 1.100.1, see docs/BUILD.md).
