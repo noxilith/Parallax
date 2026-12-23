@@ -153,10 +153,11 @@ jobs:
           git fetch --depth 1 origin "refs/tags/$REF:refs/tags/$REF"
           # (the project's signing keys, from its own repository, trusted only if they are the fingerprints listed above)
           git fetch --depth 1 origin HEAD
-          git archive FETCH_HEAD .github/release_keys | tar -x
+          keys="$RUNNER_TEMP/umbriel-release-keys"; mkdir -p "$keys"
+          git archive FETCH_HEAD .github/release_keys | tar -x -C "$keys"
           git checkout -q "$REF"
           export GNUPGHOME="$RUNNER_TEMP/umbriel-signers"; mkdir -p -m 700 "$GNUPGHOME"
-          for k in .github/release_keys/*.asc; do gpg --batch --quiet --import "$k"; done
+          for k in "$keys"/.github/release_keys/*.asc; do gpg --batch --quiet --import "$k"; done
           out=$(git verify-tag --raw "$REF" 2>&1) || { echo "$out"; echo "the tag $REF is not signed by a key in the project's release keys" >&2; exit 1; }
           fpr=$(printf '%s\n' "$out" | awk '/VALIDSIG/ { print $NF; exit }')
           found=0
