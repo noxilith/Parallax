@@ -12,3 +12,9 @@
 # (scripts/build-deb.sh, PARALLAX_RELEASE_URL=...).
 release_url=@RELEASE_URL@
 channel=stable
+#
+# Where the Parallax Store's curated list comes from (featured apps, collections, the hide list; docs/STORE.md
+# section 6): the folder that serves store-curated.json and store-curated.json.sig, signed with the same release
+# key as the manifest. Not built into any program; ~/.config/parallax/update.conf and PARALLAX_STORE_URL win.
+# Empty: nothing is fetched, the list the package carries is used.
+store_url=@STORE_URL@

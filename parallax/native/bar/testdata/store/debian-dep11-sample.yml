@@ -1,0 +1,582 @@
+---
+File: DEP-11
+Version: '1.0'
+Origin: debian-trixie-main
+MediaBaseUrl: https://appstream.debian.org/media/trixie
+Time: 20250808T201448
+---
+Type: desktop-application
+ID: org.gnome.World.Secrets
+Package: secrets
+ProjectLicense: GPL-3.0-only
+Name:
+  de: Secrets
+  pt: Segredos
+  fr: Secrets
+  C: Secrets
+  pt-BR: Secrets
+  id: Secrets
+Summary:
+  de: Verwalten Sie Ihre Passwörter
+  pt: Gerir as suas palavras-passe
+  fr: Gérez vos mots de passe
+  C: Manage your passwords
+  pt-BR: Gerencie suas senhas
+  id: Kelola kata sandi Anda
+Description:
+  de: >-
+    <p>Secrets ist eine Passwortverwaltung, die das KeePass-Format in Version 4 nutzt. Die Anwendung integriert sich perfekt
+    in die GNOME-Arbeitsumgebung und stellt eine einfache und übersichtliche Schnittstelle für die Verwaltung von Passwortdatenbanken
+    bereit.</p>
+  pt: >-
+    <p>O Segredos é um gestor de palavras-passe que faz uso dos formatos Keepass v.4. Integra-se perfeitamente com o ambiente
+    gráfico GNOME e fornece uma interface fácil e acessível para a gestão de bases de dados de palavras-passe.</p>
+  pt-BR: >-
+    <p>Secrets é um gerenciador de senhas que faz uso do formato Keepass v.4. Ele se integra perfeitamente ao ambiente GNOME
+    e fornece um interface fácil e organizada para gerenciar os bancos de dados de senha.</p>
+  fr: >-
+    <p>Secrets est un gestionnaire de mots de passe utilisant le format KeePass v. 4. Il s’intègre parfaitement au bureau
+    GNOME et fournit une interface simple et épurée pour la gestion des bases de données de mots de passe.</p>
+  C: >-
+    <p>Secrets is a password manager which makes use of the KeePass v.4 format. It integrates perfectly with the GNOME desktop
+    and provides an easy and uncluttered interface for the management of password databases.</p>
+  id: >-
+    <p>Secrets adalah manajer kata sandi yang memanfaatkan format KeePass v.4. Ini terintegrasi sempurna dengan desktop GNOME
+    dan menyediakan sebuah antarmuka yang mudah dan rapi untuk manajemen basis data kata sandi.</p>
+Developer:
+  id: de.falsei
+  name:
+    C: Falk Alexander Seidl
+Categories:
+- Utility
+Keywords:
+  de:
+  - keepass
+  - verschlüsseln
+  - sicher
+  pt:
+  - keepass
+  - encriptar
+  - assegurar
+  - cifrar
+  pt-BR:
+  - keepass
+  - criptografia
+  - seguro
+  - proteger
+  - cofre
+  - chave de acesso
+  - senha
+  - passphrase
+  - frase secreta
+  fr:
+  - keepass
+  - chiffrement
+  - sécurisé
+  C:
+  - keepass
+  - encrypt
+  - secure
+  id:
+  - keepass
+  - enkripsi
+  - aman
+Url:
+  contact: https://matrix.to/#/#secrets:gnome.org
+  homepage: https://apps.gnome.org/Secrets/
+  contribute: https://welcome.gnome.org/app/Secrets/
+  translate: https://l10n.gnome.org/module/Secrets/
+  bugtracker: https://gitlab.gnome.org/World/secrets/-/issues
+Icon:
+  cached:
+  - name: secrets_org.gnome.World.Secrets.png
+    width: 48
+    height: 48
+  - name: secrets_org.gnome.World.Secrets.png
+    width: 64
+    height: 64
+  - name: secrets_org.gnome.World.Secrets.png
+    width: 128
+    height: 128
+  remote:
+  - url: org/gnome/World.Secrets/d0219eab8105cd2dc2a87d959427423b/icons/128x128/secrets_org.gnome.World.Secrets.png
+    width: 128
+    height: 128
+  stock: org.gnome.World.Secrets
+Launchable:
+  desktop-id:
+  - org.gnome.World.Secrets.desktop
+Requires:
+- display_length: 360
+Recommends:
+- control: keyboard
+- control: pointing
+- control: touch
+Provides:
+  mediatypes:
+  - application/x-keepass2
+Screenshots:
+- default: true
+  caption:
+    fr: Gestion de mot de passe
+    de: Passwort-Verwaltung
+    C: Password management
+    pt-BR: Gerenciamento da senha
+  thumbnails:
+  - url: org/gnome/World.Secrets/d0219eab8105cd2dc2a87d959427423b/screenshots/image-1_752x568@1.png
+    width: 752
+    height: 568
+  - url: org/gnome/World.Secrets/d0219eab8105cd2dc2a87d959427423b/screenshots/image-1_624x471@1.png
+    width: 624
+    height: 471
+  - url: org/gnome/World.Secrets/d0219eab8105cd2dc2a87d959427423b/screenshots/image-1_224x169@1.png
+    width: 224
+    height: 169
+  source-image:
+    url: org/gnome/World.Secrets/d0219eab8105cd2dc2a87d959427423b/screenshots/image-1_orig.png
+    width: 1046
+    height: 791
+- caption:
+    fr: Déverrouillage du coffre-fort
+    de: Safe-Entsperrung
+    C: Safe unlocking
+    pt-BR: Desbloqueando cofre
+  thumbnails:
+  - url: org/gnome/World.Secrets/d0219eab8105cd2dc2a87d959427423b/screenshots/image-2_752x569@1.png
+    width: 752
+    height: 569
+  - url: org/gnome/World.Secrets/d0219eab8105cd2dc2a87d959427423b/screenshots/image-2_624x472@1.png
+    width: 624
+    height: 472
+  - url: org/gnome/World.Secrets/d0219eab8105cd2dc2a87d959427423b/screenshots/image-2_224x169@1.png
+    width: 224
+    height: 169
+  source-image:
+    url: org/gnome/World.Secrets/d0219eab8105cd2dc2a87d959427423b/screenshots/image-2_orig.png
+    width: 1048
+    height: 793
+- caption:
+    fr: Création du coffre-fort
+    de: Safe-Erstellung
+    C: Safe creation
+    pt-BR: Criação do cofre
+  thumbnails:
+  - url: org/gnome/World.Secrets/d0219eab8105cd2dc2a87d959427423b/screenshots/image-3_752x569@1.png
+    width: 752
+    height: 569
+  - url: org/gnome/World.Secrets/d0219eab8105cd2dc2a87d959427423b/screenshots/image-3_624x472@1.png
+    width: 624
+    height: 472
+  - url: org/gnome/World.Secrets/d0219eab8105cd2dc2a87d959427423b/screenshots/image-3_224x169@1.png
+    width: 224
+    height: 169
+  source-image:
+    url: org/gnome/World.Secrets/d0219eab8105cd2dc2a87d959427423b/screenshots/image-3_orig.png
+    width: 1048
+    height: 793
+Languages:
+- locale: bg
+  percentage: 100
+- locale: ca
+  percentage: 80
+- locale: cs
+  percentage: 76
+- locale: da
+  percentage: 94
+- locale: de
+  percentage: 100
+- locale: en_GB
+  percentage: 100
+- locale: en_US
+  percentage: 100
+- locale: es
+  percentage: 96
+- locale: eu
+  percentage: 94
+- locale: fa
+  percentage: 100
+- locale: fi
+  percentage: 97
+- locale: fr
+  percentage: 95
+- locale: gl
+  percentage: 87
+- locale: he
+  percentage: 100
+- locale: hi
+  percentage: 94
+- locale: hr
+  percentage: 88
+- locale: hu
+  percentage: 97
+- locale: id
+  percentage: 95
+- locale: ie
+  percentage: 66
+- locale: is
+  percentage: 88
+- locale: it
+  percentage: 76
+- locale: ka
+  percentage: 100
+- locale: ko
+  percentage: 88
+- locale: nb
+  percentage: 97
+- locale: nl
+  percentage: 91
+- locale: nn
+  percentage: 76
+- locale: oc
+  percentage: 43
+- locale: pa
+  percentage: 71
+- locale: pl
+  percentage: 93
+- locale: pt
+  percentage: 91
+- locale: pt_BR
+  percentage: 100
+- locale: ro
+  percentage: 94
+- locale: ru
+  percentage: 100
+- locale: sl
+  percentage: 100
+- locale: sr
+  percentage: 88
+- locale: sv
+  percentage: 100
+- locale: tr
+  percentage: 100
+- locale: uk
+  percentage: 100
+- locale: vi
+  percentage: 90
+- locale: zh_CN
+  percentage: 100
+Branding:
+  colors:
+  - type: primary
+    scheme-preference: light
+    value: '#dc8add'
+  - type: primary
+    scheme-preference: dark
+    value: '#443583'
+Releases:
+- version: '11.0'
+  type: stable
+  unix-timestamp: 1743811200
+  description:
+    C: >-
+      <p>Use newer widgets from libadwaita 1.7. and update to the GNOME 48 SDK.</p>
+
+      <ul>
+        <li>Show real database path</li>
+        <li>Update to pykeepass 4.1.1.post1</li>
+        <li>Add quick unlock setting</li>
+        <li>Add fingerprint reader support</li>
+        <li>Improve sidebar's width</li>
+        <li>Various bug fixes</li>
+        <li>Updated translations</li>
+      </ul>
+- version: '10.4'
+  type: stable
+  unix-timestamp: 1735171200
+  description:
+    C: >-
+      <p>Minor release.</p>
+
+      <ul>
+        <li>Fix crash when closing a dialog when the db is locked</li>
+        <li>Fix crash when using zxcvbn-rs 0.2</li>
+        <li>Various bug fixes</li>
+      </ul>
+- version: '10.3'
+  type: stable
+  unix-timestamp: 1731283200
+  description:
+    C: >-
+      <p>Minor release.</p>
+
+      <ul>
+        <li>Do not allow multiple preferences dialogs simultaneously</li>
+        <li>Fix crash when deleting trash bin</li>
+      </ul>
+- version: '10.2'
+  type: stable
+  unix-timestamp: 1729123200
+  description:
+    C: >-
+      <p>Minor release.</p>
+
+      <ul>
+        <li>Correctly select element after creating it</li>
+        <li>Prevents data corruption when saving on certain virtual filesystems</li>
+        <li>Prevents a crash when deleting elements in trash</li>
+      </ul>
+ContentRating:
+  oars-1.1: {}
+---
+Type: desktop-application
+ID: homebank.desktop
+Package: homebank
+Name:
+  ja: HomeBank
+  de: HomeBank
+  pt: HomeBank
+  C: HomeBank
+  fr: HomeBank
+  pt-BR: HomeBank
+  id: HomeBank
+Summary:
+  ja: 無料で使いやすい、みんなの家計簿
+  de: Kostenlose und einfache Kontenverwaltung für alle
+  pt-BR: Contabilidade pessoal fácil e gratuita para todos
+  pt: Contabilidade pessoal gratuita e fácil para toda a gente
+  C: Free, easy, personal accounting for everyone
+  fr: Comptabilité personnelle, gratuite et facile pour tous
+  id: Akuntasi pribadi yang mudah dan gratis untuk semua orang
+Description:
+  fr: >-
+    <p>HomeBank est un logiciel rapide, simple et facile d’utilisation de gestion personnelle de comptes bancaires. Il possède
+    un grand nombre de fonctionnalités comme des outils simples d&apos;analyse avec graphiques (statistiques, budget, découvert,
+    coûts de la voiture), des rapports utiles (comment est dépensé l’argent, l’évolution en fonction du temps), la gestion
+    de plusieurs comptes bancaires, la gestion du budget, des alertes de rappels, l&apos;importation à partir des fichiers
+    OFX/QFX-CSV ou un état visuel des opérations. HomeBank est basé sur GTK2.</p>
+  C: >-
+    <p>HomeBank is a fast, simple and easy to use program to manage your personal accounting. It has a lot of features such
+    as easy analysis with  graphical charts (statistics, budget, overdrawn, car cost), useful reports (&quot;Where your money
+    goes&quot;, &quot;Trend Time Report&quot; ), multi-accounts  support, budget management, reminder, import from  OFX/QFX-CSV
+    files, visual status of operations. It is based on GTK2.</p>
+Categories:
+- Office
+- Finance
+Keywords:
+  ja:
+  - ファイナンス
+  - 会計
+  - 家計簿
+  - 予算
+  - 個人向け
+  - お金
+  de:
+  - Finanzen
+  - Buchungen
+  - Budget
+  - Persönliches
+  - Geld
+  pt-BR:
+  - finanças
+  - contabilidade
+  - orçamento
+  - pessoal
+  - dinheiro
+  pt:
+  - finanças
+  - contabilidade
+  - orçamento
+  - pessoal
+  - dinheiro
+  C:
+  - finance
+  - accounting
+  - budget
+  - personal
+  - money
+  fr:
+  - finances
+  - comptabilité
+  - budget
+  - personnel
+  - 'argent '
+  id:
+  - keuangan
+  - akuntansi
+  - anggaran
+  - pribadi
+  - uang
+Icon:
+  cached:
+  - name: homebank_homebank.png
+    width: 48
+    height: 48
+  - name: homebank_homebank.png
+    width: 64
+    height: 64
+  - name: homebank_homebank.png
+    width: 128
+    height: 128
+  remote:
+  - url: h/ho/homebank.desktop/1e14410a37bff35e94d255c831c0c290/icons/128x128/homebank_homebank.png
+    width: 128
+    height: 128
+  stock: homebank
+Launchable:
+  desktop-id:
+  - homebank.desktop
+Provides:
+  mediatypes:
+  - application/x-homebank
+---
+Type: console-application
+ID: au.org.zap.trader
+Package: trader
+Name:
+  de: Star Traders
+  fr: Star Traders
+  C: Star Traders
+Summary:
+  de: Spielen Sie Star Trader, ein einfaches Spiel um interstellaren Handel
+  fr: Jouer à Star Traders, un simple jeu de commerce interstellaire
+  C: Play Star Traders, a simple game of interstellar trading
+Description:
+  de: >-
+    <p>Star Traders ist ein einfaches interstellares Handelsspiel, bei dem es darum geht, Unternehmen zu gründen, Aktien zu
+    kaufen und zu verkaufen, Geld zu leihen und zurückzuzahlen, um der reichste Spieler (der Gewinner) zu werden.</p>
+  fr: >-
+    <p>Star Traders est un simple jeu de commerce interstellaire où l'objectif consiste à créer des sociétés, acheter et vendre
+    des actions, emprunter et rembourser de l'argent afin de devenir le joueur le plus riche (le gagnant).</p>
+  C: >-
+    <p>
+          Star Traders is a simple game of interstellar trading, where the
+          objective is to create companies, buy and sell shares, borrow and
+          repay money, in order to become the wealthiest player (the winner).
+        </p>
+DeveloperName:
+  de: John Zaitseff
+  fr: John Zaitseff
+  C: John Zaitseff
+ProjectLicense: GPL-3.0+
+Categories:
+- Game
+- StrategyGame
+Url:
+  homepage: https://www.zap.org.au/projects/trader/
+Launchable:
+  desktop-id:
+  - trader.desktop
+Provides:
+  binaries:
+  - trader
+Screenshots:
+- default: true
+  thumbnails:
+  - url: au/org/zap.trader/81a4f3949dc772790f915e4dc208599b/screenshots/image-1_752x435.png
+    width: 752
+    height: 435
+  - url: au/org/zap.trader/81a4f3949dc772790f915e4dc208599b/screenshots/image-1_624x361.png
+    width: 624
+    height: 361
+  - url: au/org/zap.trader/81a4f3949dc772790f915e4dc208599b/screenshots/image-1_224x129.png
+    width: 224
+    height: 129
+  source-image:
+    url: au/org/zap.trader/81a4f3949dc772790f915e4dc208599b/screenshots/image-1_orig.png
+    width: 1044
+    height: 604
+ContentRating:
+  oars-1.0: {}
+---
+Type: addon
+ID: org.fcitx.Fcitx5.Addon.Chewing
+Package: fcitx5-chewing
+Extends:
+- org.fcitx.Fcitx5
+ProjectLicense: LGPL-2.1+
+Name:
+  ja: Chewing for Fcitx 5
+  C: Chewing for Fcitx 5
+Summary:
+  ja: Chewing入力メソッド
+  C: Chewing input method
+ProjectGroup: Fcitx
+Developer:
+  id: org.fcitx-im
+  name:
+    C: The Fcitx Team
+Url:
+  homepage: https://fcitx-im.org
+  bugtracker: https://github.com/fcitx/fcitx5-chewing/issues
+Releases:
+- version: 5.1.7
+  type: stable
+  unix-timestamp: 1737504000
+- version: 5.1.6
+  type: stable
+  unix-timestamp: 1728345600
+- version: 5.1.5
+  type: stable
+  unix-timestamp: 1718150400
+- version: 5.1.4
+  type: stable
+  unix-timestamp: 1717027200
+ContentRating:
+  oars-1.1: {}
+---
+Type: font
+ID: io.pagure.lohit.tamil.classicalfont
+Package: fonts-lohit-taml-classical
+ProjectLicense: OFL-1.1
+Name:
+  C: Lohit Tamil Classical
+Summary:
+  C: Lohit family font for the Tamil language
+Description:
+  C: "<p>\n\t    This package provides a free Tamil classical script TrueType font.\n    </p>\n<p>\n\t    This font is part
+    of the Lohit font family, a set of fonts for\n\t    Indic languages originally created by Modular Infotech and\n\t    now
+    maintained by Red Hat. Lohit means “red” in Sanskrit.\n    </p>"
+Url:
+  homepage: https://pagure.io/lohit
+  bugtracker: https://github.com/pravins/lohit/issues
+Icon:
+  cached:
+  - name: fonts-lohit-taml-classical_lohittamilclassical-regular.png
+    width: 48
+    height: 48
+  - name: fonts-lohit-taml-classical_lohittamilclassical-regular.png
+    width: 48
+    height: 48
+    scale: 2
+  - name: fonts-lohit-taml-classical_lohittamilclassical-regular.png
+    width: 64
+    height: 64
+  - name: fonts-lohit-taml-classical_lohittamilclassical-regular.png
+    width: 64
+    height: 64
+    scale: 2
+  - name: fonts-lohit-taml-classical_lohittamilclassical-regular.png
+    width: 128
+    height: 128
+  - name: fonts-lohit-taml-classical_lohittamilclassical-regular.png
+    width: 128
+    height: 128
+    scale: 2
+  remote:
+  - url: io/pagure/lohit.tamil.classicalfont/a4da64007e4cdfa7097438ff64a6c260/icons/128x128/fonts-lohit-taml-classical_lohittamilclassical-regular.png
+    width: 128
+    height: 128
+  - url: io/pagure/lohit.tamil.classicalfont/a4da64007e4cdfa7097438ff64a6c260/icons/128x128@2/fonts-lohit-taml-classical_lohittamilclassical-regular.png
+    width: 128
+    height: 128
+    scale: 2
+Provides:
+  fonts:
+  - name: Lohit Tamil Classical
+Screenshots:
+- default: true
+  caption:
+    C: Lohit Tamil Classical Regular
+  thumbnails:
+  - url: io/pagure/lohit.tamil.classicalfont/a4da64007e4cdfa7097438ff64a6c260/screenshots/image-lohittamilclassical-regular_1560.png
+    width: 1560
+    height: 388
+  - url: io/pagure/lohit.tamil.classicalfont/a4da64007e4cdfa7097438ff64a6c260/screenshots/image-lohittamilclassical-regular_752.png
+    width: 752
+    height: 206
+  - url: io/pagure/lohit.tamil.classicalfont/a4da64007e4cdfa7097438ff64a6c260/screenshots/image-lohittamilclassical-regular_624.png
+    width: 624
+    height: 171
+Languages:
+- locale: ta
+  percentage: 100

@@ -45,6 +45,10 @@ Depends:
  pulseaudio-utils,
 # the shell is a polkit agent and a user D-Bus client
  polkitd,
+ pkexec,
+# the Store checks its curated list and Debian's app metadata with gpgv, installs Debian packages with forge (not named
+# here: it is the distro's package manager) through its helper
+ gpgv,
  dbus-user-session,
 Recommends:
  libmpv2,
@@ -87,13 +91,14 @@ Recommends:
  lsp-plugins-lv2,
  wf-recorder,
  foot | kitty,
+# the Store installs apps from Flathub with it, per user (docs/STORE.md); without it only Debian packages are offered
+ flatpak,
 Suggests:
  sddm,
  qml6-module-qtquick,
  qml6-module-qtquick-window,
  qt6-svg-plugins,
  weston,
- flatpak,
 Description: desktop shell for the Umbriel Wayland compositor
  Parallax draws the bar, the dock, the menus, Settings, the desktop widgets,
  the notifications, the lock screen and the wallpaper, in one program

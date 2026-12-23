@@ -166,6 +166,59 @@ if not os.path.isfile("parallax/shell/scripts/niri_conf.py"):
 else:
     ok("the data folder's marker (scripts/niri_conf.py) is there")
 
+# --- the Store (docs/STORE.md section 8): its polkit action, root helper and curated list --------------------
+HELPER_PATH = "/usr/libexec/parallax/parallax-store-helper"
+POLICY = "packaging/polkit/org.parallax.store.policy"
+if not os.path.isfile(POLICY):
+    fail(POLICY + " is missing")
+else:
+    import xml.etree.ElementTree as ET
+    try:
+        acts = ET.parse(POLICY).getroot().findall("action")
+        ids = [a.get("id") for a in acts]
+        if ids != ["org.parallax.store.run"]:
+            fail("the policy must hold exactly the action org.parallax.store.run, it has " + repr(ids))
+        for a in acts:
+            ann = {n.get("key"): (n.text or "").strip() for n in a.findall("annotate")}
+            if ann.get("org.freedesktop.policykit.exec.path") != HELPER_PATH:
+                fail("the policy's exec.path must be " + HELPER_PATH)
+            d = {n.tag: (n.text or "").strip() for n in a.find("defaults")}
+            if d.get("allow_any") != "auth_admin" or d.get("allow_inactive") != "auth_admin" or d.get("allow_active") not in ("auth_admin", "auth_admin_keep"):
+                fail("the policy's defaults must ask for an administrator (auth_admin / auth_admin_keep): " + repr(d))
+        ok("polkit action org.parallax.store.run -> " + HELPER_PATH + ", administrator needed")
+    except ET.ParseError as e:
+        fail(POLICY + " is not XML: %s" % e)
+rules = open("debian/rules").read()
+if "usr/libexec/parallax/parallax-store-helper" not in rules:
+    fail("debian/rules doesn't install the Store's helper to " + HELPER_PATH)
+else:
+    ok("debian/rules installs " + HELPER_PATH + " (0755)")
+if not re.search(r"install -Dm755 .*parallax-store-helper", rules):
+    fail("the helper must be installed 0755, root-owned (install -Dm755)")
+toml = open("parallax/native/store-helper/Cargo.toml").read()
+deps = re.search(r"^\[dependencies\]\s*\n((?:[^\[\n].*\n)*)", toml, re.M)
+if deps and [l for l in deps.group(1).splitlines() if l.strip() and not l.strip().startswith("#")]:
+    fail("the root helper must have no dependencies (it runs as root): " + deps.group(1).strip())
+else:
+    ok("the root helper has no dependencies")
+if "store_url=" not in open("debian/conf/update.conf.in").read():
+    fail("debian/conf/update.conf.in has no store_url=")
+depends_names = {alt for f, alt in named if f == "Depends"}
+recommends_names = {alt for f, alt in named if f == "Recommends"}
+for need in ("pkexec", "polkitd", "gpgv", "curl"):
+    if need not in depends_names:
+        fail("the Store needs %s in Depends" % need)
+if "flatpak" not in recommends_names:
+    fail("the Store wants flatpak in Recommends")
+else:
+    ok("Depends has pkexec, polkitd, gpgv, curl; Recommends has flatpak")
+for f in ("store/curated.json",):
+    if not os.path.isfile(f):
+        fail(f + " (the curated list) is missing")
+# (a signed list is shipped as a pair; one without the other is a mistake)
+if os.path.isfile("store/curated.json.sig") and not os.path.isfile("store/curated.json"):
+    fail("store/curated.json.sig without store/curated.json")
+
 # --- sizes ---------------------------------------------------------------------------------------------
 by = {}
 total = 0

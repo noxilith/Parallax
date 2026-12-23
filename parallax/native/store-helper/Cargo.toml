@@ -1,0 +1,24 @@
+[package]
+name = "parallax-store-helper"
+version = "0.1.0"
+edition = "2024"
+description = "The root helper of the Parallax Store: run by pkexec, it asks forge to install, remove or upgrade validated Debian packages (docs/STORE.md section 8)"
+license = "GPL-3.0-only"
+
+# No dependencies on purpose: this program runs as root. Everything it needs is in the standard library.
+[dependencies]
+
+[lib]
+name = "store_helper"
+path = "src/lib.rs"
+
+[[bin]]
+name = "parallax-store-helper"
+path = "src/main.rs"
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
