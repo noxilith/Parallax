@@ -44,7 +44,7 @@
     {
       "id": "work",
       "title": "Work",
-      "icon": "work",
+      "icon": "folder_open",
       "apps": [
         "org.libreoffice.LibreOffice",
         "org.mozilla.Thunderbird",

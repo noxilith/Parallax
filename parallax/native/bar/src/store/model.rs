@@ -119,11 +119,11 @@ pub fn cap_chars(s: &str, n: usize) -> String {
 
 /// which XDG main category an app belongs to on the Home screen: (id, English title, icon)
 pub const MAIN_CATEGORIES: &[(&str, &str, &str, &[&str])] = &[
-    ("internet", "Internet", "public", &["Network", "WebBrowser", "Email", "Chat", "InstantMessaging", "FileTransfer", "P2P", "RemoteAccess", "Feed"]),
+    ("internet", "Internet", "language", &["Network", "WebBrowser", "Email", "Chat", "InstantMessaging", "FileTransfer", "P2P", "RemoteAccess", "Feed"]),
     ("media", "Sound and video", "play_circle", &["AudioVideo", "Audio", "Video", "Player", "Music", "Recorder", "Midi", "Mixer", "Sequencer", "Tuner", "TV"]),
     ("graphics", "Graphics", "palette", &["Graphics", "2DGraphics", "3DGraphics", "RasterGraphics", "VectorGraphics", "Photography", "Scanning", "OCR", "Viewer"]),
     ("games", "Games", "sports_esports", &["Game", "ArcadeGame", "BoardGame", "CardGame", "LogicGame", "RolePlaying", "Simulation", "SportsGame", "StrategyGame", "Emulator", "KidsGame", "ActionGame", "AdventureGame", "BlocksGame"]),
-    ("office", "Office", "description", &["Office", "WordProcessor", "Spreadsheet", "Presentation", "Calendar", "ContactManagement", "Finance", "ProjectManagement", "Publishing", "Dictionary"]),
+    ("office", "Office", "edit_note", &["Office", "WordProcessor", "Spreadsheet", "Presentation", "Calendar", "ContactManagement", "Finance", "ProjectManagement", "Publishing", "Dictionary"]),
     ("develop", "Development", "code", &["Development", "IDE", "Debugger", "WebDevelopment", "RevisionControl", "GUIDesigner", "Building", "Profiling", "Translation"]),
     ("education", "Education", "school", &["Education", "Science", "Math", "Astronomy", "Biology", "Chemistry", "Geography", "Physics", "Languages", "Maps", "Electronics", "Engineering", "DataVisualization", "ArtificialIntelligence"]),
     ("system", "System", "settings", &["System", "Settings", "Monitor", "PackageManager", "Security", "Accessibility", "TerminalEmulator", "FileManager", "Filesystem", "HardwareSettings"]),

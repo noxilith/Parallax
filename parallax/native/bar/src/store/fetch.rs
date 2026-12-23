@@ -91,6 +91,28 @@ pub fn sources_base(text: &str) -> Option<(String, String)> {
     None
 }
 
+/// the same from a deb822 `.sources` text (Debian 13's `debian.sources`): the first stanza with `Types: deb`, an https
+/// address and a plain release among its suites
+pub fn sources_base_822(text: &str) -> Option<(String, String)> {
+    for stanza in text.split("\n\n") {
+        let get = |k: &str| stanza.lines().find_map(|l| l.strip_prefix(k).and_then(|r| r.strip_prefix(':'))).map(|v| v.trim().to_string());
+        if get("Enabled").is_some_and(|e| e.eq_ignore_ascii_case("no")) { continue; }
+        if !get("Types").unwrap_or_default().split_whitespace().any(|t| t == "deb") { continue; }
+        let Some(uris) = get("URIs") else { continue };
+        let Some(suites) = get("Suites") else { continue };
+        let uri = uris.split_whitespace().find(|u| https_ok(u));
+        let suite = suites.split_whitespace().find(|s| !s.contains('-') && !s.contains('/') && s.chars().all(|c| c.is_ascii_alphanumeric()));
+        if let (Some(u), Some(s)) = (uri, suite) { return Some((u.trim_end_matches('/').to_string(), s.to_string())); }
+    }
+    None
+}
+
+/// the archive the Store reads Debian's app data from: the first of the sources texts (the one-line and the deb822 form)
+/// that names one
+pub fn archive_of(texts: &[String]) -> Option<(String, String)> {
+    texts.iter().find_map(|t| if t.contains("URIs:") { sources_base_822(t) } else { sources_base(t) })
+}
+
 /// `VERSION_CODENAME` of an os-release text
 pub fn os_codename(text: &str) -> Option<String> {
     text.lines().find_map(|l| l.strip_prefix("VERSION_CODENAME=")).map(|v| v.trim().trim_matches('"').to_string()).filter(|v| !v.is_empty() && v.chars().all(|c| c.is_ascii_alphanumeric()))
@@ -179,6 +201,17 @@ mod tests {
         assert_eq!(sha256(&ok, Path::new("f")).unwrap(), "ab".repeat(32));
         let bad = Fake(|_: &str, _: &[String]| Ok(Out { code: 0, stdout: "nonsense".into(), stderr: String::new() }));
         assert!(sha256(&bad, Path::new("f")).is_err());
+    }
+
+    #[test]
+    fn debian_13s_deb822_sources() {
+        let s = "Types: deb\nURIs: https://deb.debian.org/debian\nSuites: trixie trixie-updates\nComponents: main\nSigned-By: /usr/share/keyrings/debian-archive-keyring.gpg\n\nTypes: deb\nURIs: https://security.debian.org/debian-security\nSuites: trixie-security\nComponents: main\n";
+        assert_eq!(sources_base_822(s), Some(("https://deb.debian.org/debian".to_string(), "trixie".to_string())));
+        assert_eq!(sources_base_822("Types: deb-src\nURIs: https://x.y/z\nSuites: trixie\n"), None);
+        assert_eq!(sources_base_822("Enabled: no\nTypes: deb\nURIs: https://x.y/z\nSuites: trixie\n"), None);
+        assert_eq!(sources_base_822("Types: deb\nURIs: http://x.y/z\nSuites: trixie\n"), None);
+        assert_eq!(archive_of(&["deb http://x.y/z trixie main".to_string(), s.to_string()]), Some(("https://deb.debian.org/debian".to_string(), "trixie".to_string())));
+        assert_eq!(archive_of(&[]), None);
     }
 
     #[test]

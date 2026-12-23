@@ -27,6 +27,7 @@ mod fall;
 mod menutabs;
 mod shadow;
 mod appimages;
+mod store;
 mod appmatch;
 mod awake;
 mod net;

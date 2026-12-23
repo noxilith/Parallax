@@ -253,7 +253,7 @@ impl Sys<'_> {
 
     /// everything installed and every update waiting, from both sources (a source that fails to answer is left out
     /// and named in the second part)
-    pub fn installed_state(&self, deb_on: bool, flatpak_on: bool) -> (Installed, Vec<String>) {
+    pub fn installed_state(&self, deb_on: bool, flatpak_on: bool, online: bool) -> (Installed, Vec<String>) {
         let mut st = Installed::default();
         let mut problems = Vec::new();
         if deb_on {
@@ -266,7 +266,7 @@ impl Sys<'_> {
                 Err(e) => problems.push(e),
             }
             // (the updates only matter for what is installed: asked of the user installation)
-            if !st.flatpak.is_empty() {
+            if online && !st.flatpak.is_empty() {
                 match self.flatpak_updates() { Ok(ids) => { for id in ids { if let Some(i) = st.flatpak.get_mut(&id) { i.update_to = Some("newer".into()); } } } Err(e) => problems.push(e) }
             }
         }
@@ -404,7 +404,7 @@ mod tests {
     fn the_installed_state_combines_both_sources() {
         let f = fake("flathub\n");
         let s = Sys { r: &f };
-        let (st, problems) = s.installed_state(true, true);
+        let (st, problems) = s.installed_state(true, true, true);
         assert!(problems.is_empty(), "{problems:?}");
         assert_eq!(st.deb["vlc"].update_to.as_deref(), Some("3.0.21-3"));
         assert_eq!(st.deb["gimp"].update_to.as_deref(), Some("3.0.4-4"));
@@ -419,9 +419,20 @@ mod tests {
     }
 
     #[test]
+    fn offline_the_flatpak_updates_are_not_asked() {
+        let f = Fake(|prog: &str, a: &[String]| {
+            assert!(!a.contains(&"remote-ls".to_string()), "no network question offline");
+            Ok(Out { code: 0, stdout: if prog == "flatpak" { FPLIST.into() } else { INST.into() }, stderr: String::new() })
+        });
+        let (st, problems) = Sys { r: &f }.installed_state(true, true, false);
+        assert!(problems.is_empty(), "{problems:?}");
+        assert!(st.flatpak["org.mozilla.firefox"].update_to.is_none());
+    }
+
+    #[test]
     fn a_failing_source_is_named_not_fatal() {
         let f = Fake(|prog: &str, a: &[String]| if prog == "flatpak" { Err("flatpak: not found".to_string()) } else { Ok(Out { code: 0, stdout: if a.contains(&"--installed".to_string()) { INST.into() } else { String::new() }, stderr: String::new() }) });
-        let (st, problems) = Sys { r: &f }.installed_state(true, true);
+        let (st, problems) = Sys { r: &f }.installed_state(true, true, true);
         assert!(st.deb.contains_key("gimp"));
         assert_eq!(problems.len(), 1);
         assert!(problems[0].contains("flatpak"));
