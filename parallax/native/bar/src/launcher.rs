@@ -390,26 +390,35 @@ pub fn exec_argv(exec: &str) -> Vec<String> {
     out
 }
 
-/// the terminal command (Settings → Search's, else the old launcher's, else kitty), as words
+/// the terminal Parallax starts when none was chosen: foot (the one the package depends on)
+pub const DEFAULT_TERMINAL: &str = "foot";
+
+/// the terminals tried, in order, when the chosen one (or foot) isn't installed
+const KNOWN_TERMINALS: &[&[&str]] = &[&["foot"], &["kitty", "-e"], &["alacritty", "-e"], &["ghostty", "-e"], &["wezterm", "start", "--"], &["konsole", "-e"],
+    &["gnome-terminal", "--"], &["ptyxis", "--"], &["kgx", "-e"], &["xfce4-terminal", "-x"], &["xterm", "-e"]];
+
+/// the terminal command (Settings → Search's, else the old launcher's, else foot), as words
 pub fn terminal_argv() -> Vec<String> {
     let home = std::env::var("HOME").unwrap_or_default();
     let read = |f: &str| std::fs::read_to_string(format!("{home}/.config/parallax/{f}")).ok().and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok()).unwrap_or_default();
     let t = read("next.json")["search"]["terminal"].as_str().filter(|s| !s.is_empty()).map(String::from)
-        .or_else(|| read("settings.json")["launcher"]["terminalCommand"].as_str().filter(|s| !s.is_empty()).map(String::from))
-        .unwrap_or_else(|| "kitty -e".into());
-    let mut v = exec_argv(&t);
+        .or_else(|| read("settings.json")["launcher"]["terminalCommand"].as_str().filter(|s| !s.is_empty()).map(String::from));
+    terminal_for(t.as_deref(), on_path)
+}
+
+/// the terminal to run, given what was chosen (None: nothing) and what is installed
+pub fn terminal_for(chosen: Option<&str>, there: impl Fn(&str) -> bool) -> Vec<String> {
+    let mut v = exec_argv(chosen.unwrap_or(DEFAULT_TERMINAL));
     // (a terminal named alone: the word it needs before the program, else "alacritty sh -c …"
     // fails with "unrecognized subcommand")
     if v.len() == 1 {
         let name = std::path::Path::new(&v[0]).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
         v.extend(run_flag(&name).iter().map(|x| x.to_string()));
     }
-    // (that terminal isn't installed, kitty when none was chosen: the first one that is. A button
+    // (that terminal isn't installed, foot when none was chosen: the first one that is. A button
     // that opens a terminal did nothing at all without it)
-    if v.first().is_none_or(|c| !on_path(c)) {
-        const KNOWN: &[&[&str]] = &[&["kitty", "-e"], &["foot"], &["alacritty", "-e"], &["ghostty", "-e"], &["wezterm", "start", "--"], &["konsole", "-e"],
-            &["gnome-terminal", "--"], &["ptyxis", "--"], &["kgx", "-e"], &["xfce4-terminal", "-x"], &["xterm", "-e"]];
-        if let Some(k) = KNOWN.iter().find(|k| on_path(k[0])) { v = k.iter().map(|x| x.to_string()).collect(); }
+    if v.first().is_none_or(|c| !there(c)) {
+        if let Some(k) = KNOWN_TERMINALS.iter().find(|k| there(k[0])) { v = k.iter().map(|x| x.to_string()).collect(); }
     }
     v
 }
@@ -1167,5 +1176,21 @@ mod terminal_tests {
         assert_eq!(super::run_flag("alacritty"), ["-e"]);
         assert_eq!(super::run_flag("wezterm"), ["start", "--"]);
         assert!(super::run_flag("foot").is_empty());
+    }
+
+    fn w(a: &[&str]) -> Vec<String> { a.iter().map(|x| x.to_string()).collect() }
+
+    #[test]
+    fn foot_is_the_default_terminal() {
+        assert_eq!(super::DEFAULT_TERMINAL, "foot");
+        // (nothing chosen: foot, with no "-e": it takes the program as it is)
+        assert_eq!(super::terminal_for(None, |c| c == "foot" || c == "kitty"), w(&["foot"]));
+        // (the old default, "kitty -e", chosen on purpose: kitty)
+        assert_eq!(super::terminal_for(Some("kitty -e"), |c| c == "foot" || c == "kitty"), w(&["kitty", "-e"]));
+        // (kitty chosen and gone: foot, not nothing)
+        assert_eq!(super::terminal_for(Some("kitty -e"), |c| c == "foot"), w(&["foot"]));
+        // (foot missing too: the next that is there, with the flag it needs)
+        assert_eq!(super::terminal_for(None, |c| c == "alacritty"), w(&["alacritty", "-e"]));
+        assert_eq!(super::terminal_for(Some("alacritty"), |c| c == "alacritty"), w(&["alacritty", "-e"]));
     }
 }

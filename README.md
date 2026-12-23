@@ -68,6 +68,19 @@ the user (not written yet). It switches no login manager on. How a release is bu
 [docs/RELEASING.md](docs/RELEASING.md). `scripts/build-deb.sh --check` looks at the packaging
 without building anything.
 
+The terminal is **foot** (the package depends on it): Mod+C, Umbriel's Mod+Return and every "run in a
+terminal" button open it, unless Settings → Search → Terminal app says another. The shell writes
+foot's config when you have none (`~/.config/foot/foot.ini`: JetBrains Mono 14) and the wallpaper's
+colours into `~/.config/foot/colors.ini` (Settings → Colours → Terminal, on by default; a foot.ini of
+your own just gets one `include=` line at its top). kitty works as before where you have it.
+
+The colours from your wallpaper are made by [matugen](https://github.com/InioX/matugen) when it is
+installed. Debian 13 has no package of it, and a package-only install has no installer to build it, so
+without it Parallax makes the colours itself from the picture (PNG and JPEG are read by the shell, no
+ffmpeg needed; WebP, GIF and videos still go through ffmpeg): plainer, but the bar, menus and
+terminal follow the wallpaper. Settings → Colours says when matugen is missing or no colours could be
+made, and `~/.local/state/parallax/shell.log` says why.
+
 ## Build the shell only
 
 ```sh
@@ -84,10 +97,10 @@ nice -n 19 cargo test -j2
   **1.94**. With an older Rust build with `--no-default-features`; tesseract then reads text (the
   installer does this by itself).
 - Libraries on Debian and SingularitySYS: `libxkbcommon-dev libpam0g-dev pkg-config gcc` (`sudo forge install ...`).
-- Tests: 6 of the 516 (44 more are ignored) fail in a debug build on the machine this was checked on, and fail the same
-  way on the untouched Monolith 8.1.0 source: two speed limits (`aqua`, `finish`), three that need
-  an ffmpeg with the webp encoder and a given `ffmpeg` version (`ff`, `wconvert` x2), and
-  `prefs::bedrock_anim_roundtrip`, which passes alone and fails when run with the whole suite.
+- Tests: 5 of the 507 (39 more are ignored) fail in a debug build on the machine this was checked on, and fail the same
+  way on the untouched Monolith 8.1.0 source: two speed limits (`aqua`, `finish`) and three that need
+  an ffmpeg with the webp encoder and a given `ffmpeg` version (`ff`, `wconvert` x2). The Python ones:
+  `python3 parallax/tools/test_terminal.py` (and the other `parallax/tools/test_*.py`).
 
 ## The command
 

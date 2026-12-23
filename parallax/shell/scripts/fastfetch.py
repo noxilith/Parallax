@@ -9,7 +9,7 @@ shell's colour (as the shell shows it: the wallpaper's or a colour theme's). The
     fastfetch.py new               a new preset (from fastfetch's defaults); prints its name
     fastfetch.py duplicate NAME    a copy; prints its name
     fastfetch.py delete NAME
-    fastfetch.py picture NAME FILE [small|medium|large]   a picture as NAME's logo (kitty)
+    fastfetch.py picture NAME FILE [small|medium|large]   a picture as NAME's logo (kitty's graphics protocol)
     fastfetch.py picsize NAME small|medium|large          the picture's size
     fastfetch.py ascii NAME FILE   a text file (ASCII art) as NAME's logo: $1…$9 colour codes as
                                    fastfetch reads them, or the file's own colours (ANSI escapes).
@@ -904,7 +904,15 @@ def span(key, text):
 
 
 def terminal_font():
-    """kitty's font, so a preview looks like the terminal it greets (fixed width lines up)."""
+    """the terminal's font (foot's, the default terminal; else kitty's), so a preview looks like the
+    terminal it greets (fixed width lines up)."""
+    try:
+        for line in open(CONF + "/foot/foot.ini", encoding="utf-8"):
+            m = re.match(r"\s*font\s*=\s*([^:,\n]+)", line)
+            if m:
+                return m.group(1).strip()
+    except OSError:
+        pass
     try:
         for line in open(CONF + "/kitty/kitty.conf", encoding="utf-8"):
             m = re.match(r"\s*font_family\s+(.+)", line)
@@ -926,7 +934,7 @@ def terminal_name():
                 return os.path.basename(v.split()[0])
         except (OSError, ValueError, AttributeError):
             pass
-    return "kitty"
+    return "foot"
 
 
 def preview(name):

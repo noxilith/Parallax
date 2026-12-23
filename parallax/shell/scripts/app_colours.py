@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """App colours (Settings -> App colours): apps take the shell's colours (as the shell shows them).
 
-    app_colours.py apply TARGET...   write the colours for these targets: kitty gtk qt
+    app_colours.py apply TARGET...   write the colours for these targets: kitty gtk qt (the target
+                                     "kitty" is the terminal's: foot first, kitty too where it is)
     app_colours.py off TARGET...     take them away again (your own settings stay); `off mode`
                                      puts your dark/light settings back (see mode)
     app_colours.py mode dark|light [--palette-qt]
@@ -12,8 +13,11 @@
                                      the accent for selections). --palette-qt: Qt has the shell's
                                      colours already (the qt target), so it's left alone.
 
-kitty: ~/.config/kitty/colors.conf (kitty.conf includes it), reloaded in open windows; foot
-       (where kitty can't run) the same in ~/.config/foot/colors.ini, when its foot.ini includes it.
+foot:  the default terminal. ~/.config/foot/colors.ini, read as each window opens. Without a
+       foot.ini one is made (Parallax's: font, size, the include); one of yours gets the include
+       line at its top, which is where foot reads settings that aren't in a section.
+kitty: where it is installed (or has a folder): ~/.config/kitty/colors.conf (kitty.conf includes
+       it), reloaded in open windows. Nothing is written for a terminal that isn't there.
 gtk:   GTK 3 (Thunar, …): a theme of our own, adw-gtk3 in the shell's colours, in
        ~/.local/share/themes/Parallax-a and Parallax-b. Each change goes into the one not in use and
        the GTK theme is switched to it: GTK 3 apps re-read their theme when its name changes (they
@@ -29,6 +33,7 @@ import configparser
 import json
 import os
 import re
+import shutil
 import subprocess
 import sys
 
@@ -81,9 +86,10 @@ def readable(col, bg, ratio=4.5):
     return out
 
 
-def kitty(c, mode):
+def terminal_colours(c, mode):
+    """the terminal's background, text and 16 colours, tinted towards the palette and readable on
+    its background: (bg, fg, the 8 normal, the 8 bright)"""
     bg, fg = c["surface"], c["on_surface"]
-    # the 16 terminal colours: tinted towards the palette, readable on its background
     base = ["#000000", "#e06c75", "#98c379", "#e5c07b", "#61afef", "#c678dd", "#56b6c2", "#dcdfe4"]
     norm = [mix(b, c["primary"], 0.25) for b in base]
     norm[0], norm[7] = c.get("surface_container_highest", bg), c.get("on_surface_variant", fg)
@@ -100,6 +106,20 @@ def kitty(c, mode):
         # prompt at 2.3:1; each is darkened just until it reads)
         for i in range(1, 7):
             norm[i], bright[i] = readable(norm[i], bg), readable(bright[i], bg)
+    return bg, fg, norm, bright
+
+
+def have_kitty():
+    """kitty is here: on the PATH, or with a folder of its own in the config"""
+    return shutil.which("kitty") is not None or os.path.isdir(CONF + "/kitty")
+
+
+def kitty(c, mode):
+    """the terminal's colours: foot's (the default), and kitty's where kitty is"""
+    bg, fg, norm, bright = terminal_colours(c, mode)
+    foot(bg, fg, c, norm, bright)
+    if not have_kitty():
+        return
     lines = ["# Parallax: the shell's colours (Settings -> App colours). Rewritten on every change.",
              "background " + bg, "foreground " + fg, "cursor " + c["primary"], "cursor_text_color " + bg,
              "selection_background " + c["primary_container"], "selection_foreground " + c["on_primary_container"],
@@ -114,7 +134,6 @@ def kitty(c, mode):
     if os.path.exists(conf) and not re.search(r"^[ \t]*include[ \t]+(\./|~/\.config/kitty/|%s/kitty/)?colors\.conf[ \t\r]*$" % re.escape(CONF), open(conf).read(), re.M):
         open(conf, "a").write("\n# Parallax's colours (Settings -> App colours)\ninclude colors.conf\n")
     subprocess.run(["pkill", "-USR1", "-x", "kitty"], stderr=subprocess.DEVNULL)
-    foot(bg, fg, c, norm, bright)
 
 
 def foot_section():
@@ -127,12 +146,75 @@ def foot_section():
         return "colors"
 
 
+def foot_template():
+    """Parallax's own foot.ini (config/foot/foot.ini): from the checkout this script is in, the
+    package's data folder, or its examples; None when none is there"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for p in (os.path.join(here, "..", "..", "..", "config", "foot", "foot.ini"), "/usr/share/parallax/config/foot/foot.ini",
+              "/usr/share/doc/parallax/examples/foot.ini"):
+        try:
+            return open(p, encoding="utf-8").read()
+        except OSError:
+            pass
+    return None
+
+
+# (what a foot.ini made here starts with when no template is found: the same settings)
+FOOT_FALLBACK = """# foot config from Parallax. Made when you had no foot.ini; updates never overwrite it, so change
+# anything you like. foot reads it as each window opens.
+
+[main]
+font=JetBrains Mono:size=14
+pad=4x4
+include=~/.config/foot/colors.ini
+
+[scrollback]
+lines=10000
+
+[bell]
+urgent=no
+notify=no
+"""
+FOOT_INCLUDE_MARK = "# Added by Parallax: colours from your wallpaper (Settings -> App colours)"
+
+
+def foot_here():
+    """foot is installed (on the PATH) or has a folder in the config"""
+    return shutil.which("foot") is not None or os.path.isdir(CONF + "/foot")
+
+
+def foot_config():
+    """foot.ini ready for the colours file: made when there is none, one of yours given the include
+    line at its top (where foot reads settings that are in no section yet). True when foot.ini
+    includes colors.ini now"""
+    d = CONF + "/foot"
+    conf, colours = d + "/foot.ini", d + "/colors.ini"
+    os.makedirs(d, exist_ok=True)
+    try:
+        text = open(conf, encoding="utf-8").read()
+    except FileNotFoundError:
+        text = None
+    except OSError:
+        return False
+    # (foot warns in every window about an include that isn't there)
+    if not os.path.exists(colours):
+        open(colours, "w").write("")
+    # (the folder foot.ini's own template says, unless the config is somewhere else)
+    line = "include=~/.config/foot/colors.ini" if CONF == HOME + "/.config" else "include=" + colours
+    if text is None:
+        text = (foot_template() or FOOT_FALLBACK).replace("include=~/.config/foot/colors.ini", line)
+        open(conf, "w", encoding="utf-8").write(text)
+        return True
+    if re.search(r"^[ \t]*include[ \t]*=[ \t]*(~/\.config/foot/|%s/foot/|\./)?colors\.ini[ \t]*$" % re.escape(CONF), text, re.M):
+        return True
+    open(conf, "w", encoding="utf-8").write(FOOT_INCLUDE_MARK + "\n" + line + "\n\n" + text)
+    return True
+
+
 def foot(bg, fg, c, norm, bright):
-    """foot (OpenBSD's and FreeBSD's terminal: their kitty can't run on Wayland): the same colours
-    as kitty, in ~/.config/foot/colors.ini (Parallax's foot.ini includes it). Read as a window opens.
-    Only where foot is installed and its config is Parallax's or includes the file"""
-    conf = CONF + "/foot/foot.ini"
-    if not os.path.exists(conf) or "colors.ini" not in open(conf).read():
+    """foot, the default terminal: the same colours as kitty, in ~/.config/foot/colors.ini
+    (foot.ini includes it). Read as a window opens. Only where foot is installed"""
+    if not foot_here() or not foot_config():
         return
     h = lambda v: v.lstrip("#")[:6]
     lines = ["# Parallax: the shell's colours (Settings -> App colours). Rewritten on every change.",

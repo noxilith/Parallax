@@ -164,25 +164,27 @@ install_icon_packs() {
     done
 }
 
-# extras next to the shell: the bundled icon packs, ~/.local/bin on the PATH, kitty's fastfetch
+# extras next to the shell: the bundled icon packs, ~/.local/bin on the PATH, the terminal's config and fastfetch
 deploy_dotfiles_extras() {
     local project_root="$1"
     mkdir -p "$BIN_DIR" "$HOME/.config"
     install_icon_packs "$project_root"
     ensure_bin_on_path
-    setup_kitty_config "$project_root"
     setup_foot_config "$project_root"
-    setup_kitty_fastfetch
+    setup_kitty_config "$project_root"
+    setup_terminal_fastfetch
     # the Fastfetchlings presets (Settings -> Appearance): the bundled ones that are missing, and
     # the Parallax one in use when you have no fastfetch config of your own
     command -v python3 >/dev/null && python3 "$SHELL_HOME/shell/scripts/fastfetch.py" seed >/dev/null 2>&1 || true
 }
 
-# kitty: Parallax's matugen writes ~/.config/kitty/colors.conf, but kitty only reads kitty.conf.
-# No kitty.conf: install Parallax's (font, size, colours). One of your own: kept, and only the
-# include line for the colours is added when it's missing.
+# kitty (not Parallax's default terminal: only where you have it): the shell writes
+# ~/.config/kitty/colors.conf, but kitty only reads kitty.conf. No kitty.conf: install Parallax's
+# (font, size, colours). One of your own: kept, and only the include line for the colours is added
+# when it's missing.
 setup_kitty_config() {
     local project_root="$1"
+    command -v kitty &>/dev/null || [ -d "${XDG_CONFIG_HOME:-$HOME/.config}/kitty" ] || return 0
     local dir="${XDG_CONFIG_HOME:-$HOME/.config}/kitty"
     local conf="$dir/kitty.conf" src="$project_root/config/kitty/kitty.conf" rx
     mkdir -p "$dir"
@@ -200,10 +202,10 @@ setup_kitty_config() {
     fi
 }
 
-# foot: the terminal where kitty can't run (a VM without OpenGL, say). Without a foot.ini it opened at
-# foot's own 8 pt, tiny next to everything else: Parallax's, as kitty's (JetBrains Mono 14,
-# scaled with the screen), and the wallpaper's colours (app_colours.py writes colors.ini). One of
-# your own: kept as it is.
+# foot, Parallax's default terminal. Without a foot.ini it opens at foot's own 8 pt, tiny next to
+# everything else: Parallax's (JetBrains Mono 14, scaled with the screen), and the wallpaper's
+# colours (the shell writes colors.ini through app_colours.py, which also makes this file the
+# first time when nobody ran the installer, as with the package). One of your own: kept as it is.
 setup_foot_config() {
     local project_root="$1"
     command -v foot &>/dev/null || return 0
@@ -245,11 +247,12 @@ runs_fastfetch() { cat "$@" 2>/dev/null | sed -e 's/^[[:space:]]*#.*//' -e 's/[[
 FF_START='# >>> parallax fastfetch'
 FF_END='# <<< parallax fastfetch <<<'
 
-# kitty greets you with Parallax's fastfetch: your login shell runs it when it starts inside kitty.
+# foot (and kitty) greet you with Parallax's fastfetch: your login shell runs it when it starts
+# inside foot or kitty.
 # fish gets its own conf.d file; bash and zsh a marked block at the end of their rc. Done once for
 # each shell: if you take it out again, updates leave it out. Skipped while your shell already runs
 # fastfetch (that isn't "done": it's looked at again next time).
-setup_kitty_fastfetch() {
+setup_terminal_fastfetch() {
     local flag="$STATE_DIR/kitty_fastfetch.done" fresh=true
     command -v fastfetch &>/dev/null || return 0
     local login_shell rc
@@ -280,7 +283,7 @@ setup_kitty_fastfetch() {
             if [ -e "$ff" ] && { [ "$kept" = 1 ] || ! grep -qs '^# Added by the Parallax installer' "$ff"; }; then :
             elif [ -e "$ff" ] || { [ "$fresh" = true ] && ! runs_fastfetch "$fish_dir/config.fish" "$fish_dir"/conf.d/*.fish; }; then
                 mkdir -p "$fish_dir/conf.d"
-                printf '%s\n' "# Added by the Parallax installer: fastfetch when kitty opens (delete this file to stop it)" \
+                printf '%s\n' "# Added by the Parallax installer: fastfetch when foot or kitty opens (delete this file to stop it)" \
                     "# (sized to the terminal: the preset, with a small logo, or without one)" \
                     "function fastfetch --wraps fastfetch" \
                     "    if test (count \$argv) -eq 0; and test -x ~/.local/bin/parallax" \
@@ -289,21 +292,21 @@ setup_kitty_fastfetch() {
                     "        command fastfetch \$argv" \
                     "    end" \
                     "end" \
-                    "if status is-interactive; and begin; set -q KITTY_WINDOW_ID; or string match -q 'foot*' -- \$TERM; end" "    fastfetch" "end" \
+                    "if status is-interactive; and begin; string match -q 'foot*' -- \$TERM; or set -q KITTY_WINDOW_ID; end" "    fastfetch" "end" \
                     | file_write "$ff" || return 0
                 made_note "$ff"
-                echo -e "  ${C_GREEN}kitty:${RESET} fastfetch shows when kitty opens, sized to the terminal ($ff)"
+                echo -e "  ${C_GREEN}terminal:${RESET} fastfetch shows when foot opens, sized to the terminal ($ff)"
             else return 0
             fi
             ;;
         bash|zsh)
             rc="$HOME/.${login_shell}rc"
-            fastfetch_block "$rc" "$fresh" "# >>> parallax fastfetch (added by the Parallax installer: fastfetch when kitty opens) >>>
-if [[ \$- == *i* && ( -n \"\$KITTY_WINDOW_ID\" || \$TERM == foot* ) ]]; then
+            fastfetch_block "$rc" "$fresh" "# >>> parallax fastfetch (added by the Parallax installer: fastfetch when foot or kitty opens) >>>
+if [[ \$- == *i* && ( \$TERM == foot* || -n \"\$KITTY_WINDOW_ID\" ) ]]; then
     if [ -x ~/.local/bin/parallax ]; then ~/.local/bin/parallax fastfetch; else fastfetch; fi
 fi
 # <<< parallax fastfetch <<<" || return 0
-            echo -e "  ${C_GREEN}kitty:${RESET} fastfetch shows when kitty opens (end of $rc)"
+            echo -e "  ${C_GREEN}terminal:${RESET} fastfetch shows when foot opens (end of $rc)"
             ;;
        *) return 0 ;;
     esac

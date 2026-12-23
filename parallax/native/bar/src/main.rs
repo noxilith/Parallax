@@ -1846,13 +1846,26 @@ fn bar_settings() -> (Vec<(String, String)>, Vec<String>) {
 }
 
 /// the dock's apps when none are pinned yet (a fresh install): the ones the installer picked, in
-/// settings.json's dock.apps, as the shell's dock took them
+/// settings.json's dock.apps, as the shell's dock took them. With no settings.json (the package
+/// puts none in the home) the built-in ones, foot first
 fn default_pinned() -> Vec<serde_json::Value> {
     let v: serde_json::Value = std::fs::read_to_string(format!("{}/.config/parallax/settings.json", std::env::var("HOME").unwrap_or_default())).ok().and_then(|s| serde_json::from_str(&s).ok()).unwrap_or_default();
-    // (only apps that are installed: the repo's defaults (kitty, Thunar, LibreWolf) were pinned
+    // (only apps that are installed: the repo's defaults (foot, Thunar, LibreWolf) were pinned
     // whenever the installer didn't put your picks there, LibreWolf on a PC without it)
     let have: std::collections::HashSet<String> = launcher::apps().into_iter().map(|e| e.id).collect();
-    v["dock"]["apps"].as_array().into_iter().flatten().filter_map(|a| {
+    default_pinned_from(&v, &have)
+}
+
+/// the apps settings.json's dock.apps names that are installed (`have`: their desktop ids), or,
+/// when that file has no list, the built-in ones
+fn default_pinned_from(v: &serde_json::Value, have: &std::collections::HashSet<String>) -> Vec<serde_json::Value> {
+    let builtin = serde_json::json!([
+        { "name": "Foot", "desktop_id": "foot", "icon": "foot" },
+        { "name": "Thunar", "desktop_id": "thunar", "icon": "org.xfce.thunar" },
+        { "name": "LibreWolf", "desktop_id": "librewolf", "icon": "librewolf" },
+    ]);
+    let list = if v["dock"]["apps"].is_array() { &v["dock"]["apps"] } else { &builtin };
+    list.as_array().into_iter().flatten().filter_map(|a| {
         let id = a["desktop_id"].as_str().filter(|x| !x.is_empty())?;
         if !have.contains(id.trim_end_matches(".desktop")) { return None; }
         Some(serde_json::json!({ "id": id, "name": a["name"].as_str().unwrap_or(id), "icon": a["icon"].as_str().unwrap_or("") }))
@@ -2299,7 +2312,9 @@ fn main() {
     ev.handle().insert_source(wh_rx, |e, _, app: &mut App| {
         if let channel::Event::Msg(()) = e {
             if let Some(pk) = &mut app.picker {
-                if pk.st.online { let l = wallpick::list(); if l.len() != pk.st.list.len() { pk.st.relist(l); } }
+                // (a picture downloaded while Wallhaven is shown: the grid behind it lists the folder again,
+                // its cards asked for again (kept as asked, a new card stayed blank), its colours and sizes read)
+                if pk.st.online { let l = wallpick::list(); if l != pk.st.list { pk.st.relist(l.clone()); pk.asked.clear(); wallinfo::scan(&l, false); wallpick::make_stills(l); } }
                 // (Wallpaper Engine's list changed in Steam: read again, the new ones' stills made)
                 if wallpick::LISTED.swap(false, std::sync::atomic::Ordering::SeqCst) {
                     // (one opened in Steam from the Workshop view downloaded: put on)
@@ -20406,4 +20421,37 @@ fn keep_reading(conn: &Connection, main: calloop::LoopSignal) {
             }
         }
     });
+}
+
+#[cfg(test)]
+mod default_dock_tests {
+    use super::default_pinned_from;
+    use serde_json::json;
+
+    fn ids(v: Vec<serde_json::Value>) -> Vec<String> { v.iter().map(|a| a["id"].as_str().unwrap_or("").to_string()).collect() }
+    fn have(l: &[&str]) -> std::collections::HashSet<String> { l.iter().map(|x| x.to_string()).collect() }
+
+    /// the package puts no settings.json in the home: the dock still starts with foot (the default
+    /// terminal), and only with what is installed
+    #[test]
+    fn with_no_settings_file_the_dock_starts_with_foot() {
+        assert_eq!(ids(default_pinned_from(&json!(null), &have(&["foot", "thunar", "kitty"]))), ["foot", "thunar"]);
+        assert!(default_pinned_from(&json!({}), &have(&["kitty"])).is_empty());
+    }
+
+    /// a settings.json with its own list is followed, whatever the built-in one says
+    #[test]
+    fn a_list_in_settings_json_wins() {
+        let v = json!({ "dock": { "apps": [{ "name": "Kitty", "desktop_id": "kitty.desktop", "icon": "kitty" }, { "name": "Gone", "desktop_id": "gone" }] } });
+        assert_eq!(ids(default_pinned_from(&v, &have(&["kitty", "foot"]))), ["kitty.desktop"]);
+    }
+
+    /// the default settings.json of the repository pins foot first, and sets foot as the terminal
+    #[test]
+    fn the_repositorys_settings_json_is_foots() {
+        let v: serde_json::Value = serde_json::from_str(include_str!("../../../../config/parallax/settings.json")).unwrap();
+        assert_eq!(v["launcher"]["terminalCommand"], "foot");
+        assert_eq!(v["dock"]["apps"][0]["desktop_id"], "foot");
+        assert!(!v.to_string().contains("kitty"));
+    }
 }

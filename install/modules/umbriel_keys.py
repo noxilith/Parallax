@@ -13,10 +13,15 @@ do the same thing as on niri. A key in your own config always wins.
             Settings, screenshots…) on keys Umbriel and you leave free, and takes over Umbriel's keys
             that start Noctalia (the shell Umbriel comes set up for): its launcher, volume,
             brightness and media keys do Parallax's instead.
+The terminal: Umbriel's packaged Mod+Return opens kitty. Parallax's terminal is foot, so in both
+modes that key runs `parallax terminal` (Settings -> Search -> Terminal app, else foot) when it is
+Umbriel's own as packaged; "own" leaves it alone where kitty is installed. A Mod+Return of your own
+stays.
 """
 import json
 import os
 import re
+import shutil
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -267,6 +272,12 @@ def translate(path, parallax, mode, mine=None):
         sig = norm("Mod", mod_key)
         if sig not in taken and sig not in seen:
             out["Mod"] = "spawn " + parallax + " msg toggle launcher"
+    # Mod+Return: Umbriel's packaged one opens kitty, which Parallax doesn't install: the terminal
+    # Settings picks (foot by default). In "own", where kitty is installed, it stays as it is
+    sig = norm("Mod+Return", mod_key)
+    if sig is not None and sig not in taken and sig not in seen and not (mode == "own" and shutil.which("kitty")):
+        seen.add(sig)
+        out["Mod+Return"] = {"action": "spawn %s terminal" % parallax, "repeat": False}
     # Alt+Tab: Umbriel has no window switcher, so Parallax's (the card Hyprland has: every window,
     # most recent first; letting go of Alt goes to the one picked). A key of yours there stays
     for chord, word in (("Alt+Tab", "alttab"), ("Alt+Shift+Tab", "alttab back")):

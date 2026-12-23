@@ -472,7 +472,9 @@ pub fn is_video(path: &str) -> bool {
 /// Never nothing: a video by a picture from it (one that shows it, not a black first frame); an
 /// older matugen without --source-color-index asked without it; matugen 2's layout turned into
 /// this one; and with no matugen at all (or it failing), colours made here from the picture's own,
-/// dark and light both, so Dark or light works for everyone
+/// dark and light both, so Dark or light works for everyone. The picture is read by this program
+/// (PNG, JPEG) before ffmpeg is asked: a package that brings neither matugen nor ffmpeg (both are
+/// only recommended) still has colours. What went wrong is in the shell's log and in Settings
 fn matugen_to(path: &str, mode: &str, out: &str) -> bool {
     if let Some(d) = Path::new(out).parent() { let _ = std::fs::create_dir_all(d); }
     // (a video: its still if there's one, else a picture from it; anything else ffmpeg can read,
@@ -488,15 +490,14 @@ fn matugen_to(path: &str, mode: &str, out: &str) -> bool {
         else if frame(path, &small, false) { src = small.clone(); }
     }
     let tmp = format!("{out}.tmp");
+    // (the picture as a few thousand pixels: for a black-and-white one, and for the colours made here)
+    let px = small_pixels(&src, &format!("{out}.px.png"));
+    let sample = px.as_ref().map(sample_of);
     // (a black-and-white picture: its colours grey too. Matugen's usual scheme gives every picture
     // a colour, a grey one a made-up green or blue; its monochrome one keeps it grey)
-    let grey = {
-        let png = if src.ends_with(".png") && src == small { Some(small.clone()) } else if frame(&src, &format!("{out}.grey.png"), true) { Some(format!("{out}.grey.png")) } else { None };
-        let g = png.as_deref().and_then(|f| std::fs::read(f).ok()).and_then(|b| tiny_skia::Pixmap::decode_png(&b).ok()).is_some_and(|px| seed(px.data()).1 < 0.1);
-        let _ = std::fs::remove_file(format!("{out}.grey.png"));
-        g
-    };
+    let grey = sample.as_ref().is_some_and(|s| seed(s).1 < 0.1);
     let kind: &[&str] = if grey { &["-t", "scheme-monochrome"] } else { &[] };
+    let have_matugen = matugen_here();
     let try_matugen = |extra: &[&str]| -> Option<Value> {
         let o = Command::new("matugen").args(["image", &src, "--dry-run", "-j", "hex", "-m", mode]).args(kind).args(extra).stdin(Stdio::null()).stderr(Stdio::null()).output().ok()?;
         if !o.status.success() { return None; }
@@ -505,13 +506,10 @@ fn matugen_to(path: &str, mode: &str, out: &str) -> bool {
         let ok = v["colors"].as_object().is_some_and(|c| c.contains_key("primary") && c.contains_key("surface"));
         ok.then_some(v)
     };
-    let made = try_matugen(&["--source-color-index", "0"]).or_else(|| try_matugen(&[])).or_else(|| {
-        if src == path && !frame(path, &small, true) { return None; }
-        let png = if src == path || src == small { small.clone() } else { src.clone() };
-        let png = if png.ends_with(".png") { png } else if frame(&png, &small, true) { small.clone() } else { return None };
-        let px = std::fs::read(&png).ok().and_then(|b| tiny_skia::Pixmap::decode_png(&b).ok())?;
-        Some(own_palette(seed(px.data()), mode))
-    });
+    let by_matugen = if have_matugen { try_matugen(&["--source-color-index", "0"]).or_else(|| try_matugen(&[])) } else { None };
+    let matugen_failed = have_matugen && by_matugen.is_none();
+    let made = by_matugen.or_else(|| sample.as_ref().map(|s| own_palette(seed(s), mode)));
+    wallpaper_colours_said(path, made.is_some(), have_matugen, matugen_failed, px.is_some());
     let Some(mut v) = made else { return false };
     // (matugen's monochrome scheme turns its containers over: the accent's light in dark mode and
     // dark in light, where the shell's text, made for a tint of the background, can't be read on
@@ -525,6 +523,66 @@ fn matugen_to(path: &str, mode: &str, out: &str) -> bool {
     }
     let text = serde_json::to_string_pretty(&v).unwrap_or_default();
     std::fs::write(&tmp, text).is_ok() && std::fs::rename(&tmp, out).is_ok()
+}
+
+/// matugen can be started (on the PATH of this program)
+pub fn matugen_here() -> bool { crate::launcher::on_path("matugen") }
+
+/// The picture as a small picture: read by this program when it's a PNG or a JPEG (no ffmpeg
+/// needed), else, and for a video, one ffmpeg makes into `scratch`
+fn small_pixels(src: &str, scratch: &str) -> Option<tiny_skia::Pixmap> {
+    if !is_video(src) { if let Some(p) = crate::wall::decode_for(&PathBuf::from(src), 96, 60) { return Some(p); } }
+    let made = frame(src, scratch, true);
+    let p = if made { std::fs::read(scratch).ok().and_then(|b| tiny_skia::Pixmap::decode_png(&b).ok()) } else { None };
+    let _ = std::fs::remove_file(scratch);
+    p
+}
+
+/// at most some 60 000 of a picture's pixels, as RGBA bytes: what its colours are made from (a
+/// 4K picture read whole was seconds of work for a hue)
+fn sample_of(p: &tiny_skia::Pixmap) -> Vec<u8> {
+    let n = (p.width() as usize) * (p.height() as usize);
+    let step = (n / 60_000).max(1);
+    let d = p.data();
+    (0..n).step_by(step).flat_map(|i| d[i * 4..i * 4 + 4].iter().copied()).collect()
+}
+
+/// why the wallpaper's colours are plain or missing, for Settings: set by the last try
+static NO_COLOURS: AtomicBool = AtomicBool::new(false);
+/// what was said in the log about it already: each thing once (the colours are made for each
+/// picture and dark or light, over and over)
+static SAID: Mutex<Vec<String>> = Mutex::new(Vec::new());
+
+/// a line in the shell's log (stderr), once
+pub fn say_once(line: String) {
+    let mut said = SAID.lock().unwrap_or_else(|e| e.into_inner());
+    if said.contains(&line) { return; }
+    eprintln!("parallax: {line}");
+    said.push(line);
+}
+
+/// Settings → Colours: the colours from the wallpaper couldn't be made at all
+pub fn colours_missing(_: &Value) -> bool { NO_COLOURS.load(Ordering::Relaxed) }
+/// Settings → Colours: matugen isn't there (the colours are Parallax's own, plainer ones)
+pub fn matugen_missing(_: &Value) -> bool { !matugen_here() }
+
+/// what happened making the wallpaper's colours: in the shell's log (once for each different
+/// thing), and kept for Settings
+fn wallpaper_colours_said(path: &str, made: bool, have_matugen: bool, matugen_failed: bool, read: bool) {
+    NO_COLOURS.store(!made, Ordering::Relaxed);
+    if let Some(line) = colours_line(path, made, have_matugen, matugen_failed, read) { say_once(line); }
+}
+
+/// the log's line for how making the wallpaper's colours went; None when all went as it should
+fn colours_line(path: &str, made: bool, have_matugen: bool, matugen_failed: bool, read: bool) -> Option<String> {
+    Some(if !made {
+        format!("the colours of the wallpaper {path} couldn't be made: {}{}", if have_matugen { "matugen failed on it" } else { "matugen isn't installed" },
+            if read { ", and Parallax's own colours were not made either" } else { ", and Parallax couldn't read the picture itself (a WebP, a GIF or a video needs ffmpeg: is it installed?)" })
+    } else if !have_matugen {
+        "matugen isn't installed: the wallpaper's colours are made by Parallax itself, a plainer set than matugen's (install matugen to have its own)".to_string()
+    } else if matugen_failed {
+        format!("matugen couldn't make the colours of {path}: Parallax's own were used instead")
+    } else { return None })
 }
 
 /// a small picture (`out`, PNG) from a video or picture: for a video a frame that shows it
@@ -650,15 +708,29 @@ impl MakePal {
     }
 }
 
+/// whether an app's colours are on (Settings → Colours): the terminal's ("kitty": foot's, and
+/// kitty's where it is) is on until it is switched off, the others only when switched on
+pub fn app_on(v: &Value, target: &str) -> bool { v["apps"][target].as_bool().unwrap_or(target == "kitty") }
+
 fn run(last: &Mutex<Last>, wake: Option<&calloop::ping::Ping>) {
-    let Some(dir) = shell_dir() else { return };
-    let v = read_json(format!("{}/.config/parallax/next.json", home()));
-    if !v.is_object() { return; }
+    let Some(dir) = shell_dir() else {
+        say_once("the shell's data folder wasn't found (a folder with scripts/niri_conf.py: PARALLAX_DATA, <prefix>/share/parallax/shell next to the program, or ~/.local/share/parallax/shell), so no colours are made".into());
+        return;
+    };
+    let file = format!("{}/.config/parallax/next.json", home());
+    let v = read_json(&file);
+    // (a file that can't be read just now: left alone. No file at all, as after installing the
+    // package: the settings are the defaults, and the terminal gets its config and colours, the
+    // shell its palette, without waiting for a first wallpaper or setting to make the file)
+    let v = if v.is_object() { v } else if !Path::new(&file).exists() { json!({}) } else { return };
     let mut l = last.lock().unwrap_or_else(|e| e.into_inner());
     if FORCE.swap(false, Ordering::SeqCst) { l.apps_mode.clear(); l.written.clear(); }
     if LOGIN_AGAIN.swap(false, Ordering::SeqCst) { l.login.clear(); }
     let path = v["wallpaper"]["path"].as_str().unwrap_or("").to_string();
     let mode = v["theme"]["mode"].as_str().unwrap_or("dark").to_string();
+    if path.is_empty() {
+        say_once(format!("no wallpaper is picked yet, so there are no colours from one: put pictures in {} or download one in the wallpaper picker (Wallhaven)", crate::wallpick::dir().display()));
+    }
     // the wallpaper's colours: a new picture or dark/light (at the start, only if there are none)
     // (the picture's time and size in it too: a picture changed in place, the same name, made again)
     let key = if path.is_empty() { format!("|{mode}") } else { kept(&path, &mode) };
@@ -681,7 +753,7 @@ fn run(last: &Mutex<Last>, wake: Option<&calloop::ping::Ping>) {
     let text = serde_json::to_string_pretty(&made.palette).unwrap_or_default() + "\n";
     let file = format!("{}/shell-palette.json", state_dir());
     let on_disk = read_json(&file);
-    let targets: Vec<&str> = ["kitty", "gtk", "qt"].into_iter().filter(|t| v["apps"][*t].as_bool() == Some(true)).collect();
+    let targets: Vec<&str> = ["kitty", "gtk", "qt"].into_iter().filter(|t| app_on(&v, t)).collect();
     // (Grey selections switched: written again too)
     let tkey = format!("{}{}", targets.join(","), if v["apps"]["greySelection"].as_bool() == Some(true) { " grey" } else { "" });
     let scripts = dir.join("scripts");
@@ -829,6 +901,63 @@ mod own_colours {
         assert_eq!(C::parse("#abc"), C::parse("#aabbcc"));
         assert_eq!(flip_one("#\u{20ac}"), "#\u{20ac}");
     }
+    /// a picture is read by this program: no ffmpeg and no matugen are needed for the colours of a
+    /// PNG or a JPEG (a package that has neither, both being only recommended, had none)
+    #[test]
+    fn a_png_gives_colours_without_ffmpeg_or_matugen() {
+        let d = std::env::temp_dir().join(format!("parallax-makepal-test-{}", std::process::id()));
+        std::fs::create_dir_all(&d).unwrap();
+        // (a blue picture with a few dark pixels)
+        let mut px = tiny_skia::Pixmap::new(200, 120).unwrap();
+        px.fill(tiny_skia::Color::from_rgba8(30, 90, 220, 255));
+        for i in 0..40 { px.pixels_mut()[i] = tiny_skia::PremultipliedColorU8::from_rgba(10, 10, 10, 255).unwrap(); }
+        let f = d.join("blue.png");
+        std::fs::write(&f, px.encode_png().unwrap()).unwrap();
+        let got = small_pixels(f.to_str().unwrap(), d.join("scratch.png").to_str().unwrap()).expect("the PNG is read here");
+        let (hue, s) = seed(&sample_of(&got));
+        assert!((200.0..240.0).contains(&hue), "hue {hue}");
+        assert!(s > 0.5, "sat {s}");
+        let v = own_palette((hue, s), "dark");
+        assert!(v["colors"]["primary"]["dark"]["color"].is_string() && v["colors"]["surface"]["default"]["color"].is_string());
+        // (no scratch file left behind, nothing asked of ffmpeg)
+        assert!(!d.join("scratch.png").exists());
+        // (not a picture, not a file: nothing, said as a failure rather than a panic)
+        assert!(small_pixels(d.join("missing.png").to_str().unwrap(), d.join("scratch.png").to_str().unwrap()).is_none() || crate::launcher::on_path("ffmpeg"));
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// a big picture is sampled, not walked through whole
+    #[test]
+    fn a_big_picture_is_sampled() {
+        let px = tiny_skia::Pixmap::new(4000, 2000).unwrap();
+        let s = sample_of(&px);
+        assert!(s.len() / 4 <= 65_000 && s.len() / 4 >= 30_000, "{}", s.len() / 4);
+        assert_eq!(sample_of(&tiny_skia::Pixmap::new(10, 10).unwrap()).len(), 400);
+    }
+
+    /// the terminal's colours are on until switched off; GTK's and Qt's only when switched on
+    #[test]
+    fn the_terminals_colours_are_on_by_default() {
+        assert!(app_on(&json!({}), "kitty"));
+        assert!(app_on(&json!({ "apps": {} }), "kitty"));
+        assert!(app_on(&json!({ "apps": { "kitty": true } }), "kitty"));
+        assert!(!app_on(&json!({ "apps": { "kitty": false } }), "kitty"));
+        assert!(!app_on(&json!({}), "gtk") && !app_on(&json!({}), "qt"));
+        assert!(app_on(&json!({ "apps": { "gtk": true } }), "gtk"));
+    }
+
+    /// what is said in the log when the wallpaper's colours can't be made as matugen makes them
+    #[test]
+    fn the_log_says_why_the_colours_are_plain_or_missing() {
+        let said = |made, have, failed, read| colours_line("/w/a.png", made, have, failed, read);
+        assert_eq!(said(true, true, false, true), None);
+        assert!(said(true, false, false, true).unwrap().contains("matugen isn't installed"));
+        assert!(said(true, true, true, true).unwrap().contains("matugen couldn't make"));
+        let none = said(false, false, false, false).unwrap();
+        assert!(none.contains("/w/a.png") && none.contains("matugen isn't installed") && none.contains("ffmpeg"), "{none}");
+        assert!(said(false, true, true, true).unwrap().contains("matugen failed on it"));
+    }
+
     #[test]
     fn seed_and_palette() {
         // (an orange picture: its hue near 30 degrees; light and dark both made, the default the mode's)

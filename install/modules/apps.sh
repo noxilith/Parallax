@@ -18,8 +18,8 @@ APP_DEFAULTS_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/parallax/app-defaults"
 # the repos have; "-" none);.desktop ids (the first one there);
 # what Settings → Search → Terminal app gets (terminals: the command a program is run in)
 APP_CATALOG=(
+    "terminal;foot;foot;foot;foot.desktop org.codeberg.dnkl.foot.desktop;foot"
     "terminal;kitty;kitty;kitty;kitty.desktop;kitty -e"
-    "terminal;foot;foot;foot;org.codeberg.dnkl.foot.desktop foot.desktop;foot"
     "terminal;alacritty;Alacritty;alacritty;Alacritty.desktop org.alacritty.Alacritty.desktop;alacritty -e"
     "terminal;ghostty;Ghostty;ghostty;com.mitchellh.ghostty.desktop;ghostty -e"
     "terminal;wezterm;WezTerm;wezterm;org.wezfurlong.wezterm.desktop;wezterm start --"
@@ -95,7 +95,7 @@ app_first() {
 
 app_default() {
     case "$1" in
-        terminal) app_first terminal kitty foot alacritty konsole ;;
+        terminal) app_first terminal foot kitty alacritty konsole ;;
         browser) app_first browser librewolf firefox chromium ;;
         files) app_first files thunar nautilus dolphin nemo pcmanfm-qt ;;
         tasks) app_first tasks mission-center gnome-system-monitor btop ;;

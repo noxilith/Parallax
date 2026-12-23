@@ -135,7 +135,7 @@ terminal_cmd() {
         xfce4-terminal|terminator) t="$t -x" ;;
     esac
     if [ -n "$t" ] && command -v "${t%% *}" >/dev/null 2>&1; then echo "$t"; return 0; fi
-    for t in "kitty -e" "foot" "alacritty -e" "ghostty -e" "wezterm start --" "konsole -e" "gnome-terminal --" "ptyxis --" "kgx -e" "xfce4-terminal -x" "xterm -e"; do
+    for t in "foot" "kitty -e" "alacritty -e" "ghostty -e" "wezterm start --" "konsole -e" "gnome-terminal --" "ptyxis --" "kgx -e" "xfce4-terminal -x" "xterm -e"; do
         command -v "${t%% *}" >/dev/null 2>&1 && { echo "$t"; return 0; }
     done
     return 1
@@ -196,10 +196,12 @@ $2"
 
 The end of its log ($log):
 $(tail -n 15 "$log")"
-    for t in "${TERMINAL:-}" kitty foot alacritty wezterm ghostty konsole gnome-terminal xfce4-terminal xterm; do
+    for t in "${TERMINAL:-}" foot kitty alacritty wezterm ghostty konsole gnome-terminal xfce4-terminal xterm; do
         [ -n "$t" ] && command -v "$t" >/dev/null 2>&1 || continue
         case "$t" in
             gnome-terminal) set -- "$t" -- ;;
+            # (foot takes the program as it is)
+            foot) set -- "$t" ;;
             *) set -- "$t" -e ;;
         esac
         # (started by the compositor, so it's a window there whatever started this)

@@ -2,7 +2,7 @@
 # Parallax's uninstaller (`parallax remove`): takes Parallax off this computer after asking.
 #
 # Gone: the shell and the `parallax` command, its state, caches, fonts, icon packs and launcher
-# entries, the lines it added to your shell's startup files, its colours in GTK, Qt and kitty, and
+# entries, the lines it added to your shell's startup files, its colours in GTK, Qt, foot and kitty, and
 # (with your password) its login screen theme and lock screen PAM file.
 # Kept: your Umbriel config as it was before Parallax (it comes back as config.toml), your
 # wallpapers, your AppImages, the packages it installed (they're yours to remove), Umbriel itself,
@@ -81,12 +81,12 @@ echo
 echo "This takes Parallax off this computer:"
 echo "  • the shell and the ${B}parallax${X} command (~/.local/bin, ~/.local/share/parallax)"
 echo "  • its state, caches, fonts, icon packs and launcher entries"
-echo "  • the lines it added to your shell's startup files (PATH, fastfetch in kitty)"
-echo "  • its colours in GTK, Qt and kitty (and fastfetch's config from before it, when there is one)"
+echo "  • the lines it added to your shell's startup files (PATH, fastfetch in foot)"
+echo "  • its colours in GTK, Qt, foot and kitty (and fastfetch's config from before it, when there is one)"
 [ "$login_theme" = true ] && echo "  • its login screen theme and lock screen sign-in file (asks for your password)"
 [ "$umb_on" = true ] && echo "  • Umbriel: your own config (parallax/my-config.toml) becomes config.toml again"
 echo
-echo "Kept: your wallpapers, your AppImages, Umbriel and the packages Parallax installed (kitty, …)."
+echo "Kept: your wallpapers, your AppImages, Umbriel and the packages Parallax installed (foot, …)."
 echo "Your settings (~/.config/parallax) are kept unless you say otherwise below."
 if [ -n "${UMBRIEL_SOCKET:-}" ]; then
     if pgrep -u "$(id -u)" -f 'quickshell -p [^ ]*/shell/shell\.qml' >/dev/null 2>&1 || pgrep -u "$(id -u)" -x parallax-bar >/dev/null 2>&1; then
@@ -338,8 +338,18 @@ done_ "its lines taken out of your shell's startup files"
 # stays, with the colours it takes in)
 if grep -qs '^# foot config from Parallax' "$CONF/foot/foot.ini"; then
     # (one from before the record was kept: the one version there was)
-    if ! made_same "$CONF/foot/foot.ini" && [ "$(cksum < "$CONF/foot/foot.ini")" = "2322968640 509" ]; then rm -f "$CONF/foot/foot.ini"; fi
+    # (or the one the shell made itself the first time it wrote foot's colours: config/foot/foot.ini as it is)
+    if ! made_same "$CONF/foot/foot.ini" && { [ "$(cksum < "$CONF/foot/foot.ini")" = "2322968640 509" ] || [ "$(cksum < "$CONF/foot/foot.ini")" = "1257084285 563" ]; }; then rm -f "$CONF/foot/foot.ini"; fi
     drop_made "$CONF/foot/foot.ini" ""
+fi
+# (the line the shell put at the top of a foot.ini of yours, with its comment: taken out again)
+if grep -qs '^# Added by Parallax: colours from your wallpaper' "$CONF/foot/foot.ini"; then
+    file_through "$CONF/foot/foot.ini" awk '
+        skip == 1 && /^include=/ { skip = 2; next }
+        skip == 2 && /^$/ { skip = 0; next }
+        { skip = 0 }
+        /^# Added by Parallax: colours from your wallpaper/ { skip = 1; next }
+        { print }' || warn "$CONF/foot/foot.ini couldn't be written; the colours line Parallax added to it is still there"
 fi
 if [ -f "$CONF/foot/colors.ini" ] && { [ ! -s "$CONF/foot/colors.ini" ] || grep -q '^# Parallax' "$CONF/foot/colors.ini"; }; then
     grep -qs 'colors.ini' "$CONF/foot/foot.ini" || rm -f "$CONF/foot/colors.ini"

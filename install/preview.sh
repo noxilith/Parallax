@@ -25,7 +25,7 @@ source "$INSTALL_DIR/modules/deps.sh"
 source "$INSTALL_DIR/modules/sddm.sh"
 APP_PICKS_FILE=/nonexistent/app-picks
 source "$INSTALL_DIR/modules/apps.sh"
-app_installed() { case "$2" in kitty | firefox | thunar) return 0 ;; esac; return 1; }
+app_installed() { case "$2" in foot | firefox | thunar) return 0 ;; esac; return 1; }
 trap 'wizard_stop' EXIT
 trap 'wizard_stop; exit 130' INT TERM
 
@@ -51,7 +51,7 @@ compositor_name() { echo Umbriel; }
 compositor_packages() { echo "xdg-desktop-portal-wlr xwayland "; }
 PKGS=(xwayland xdg-desktop-portal-wlr qt6-wayland python matugen jq git wl-clipboard pipewire wireplumber grim procps-ng
       slurp cliphist brightnessctl playerctl ffmpeg mpv imagemagick networkmanager bluez upower power-profiles-daemon
-      fontconfig noto-fonts noto-fonts-cjk noto-fonts-emoji kitty librewolf 7zip poppler udisks2 mission-center sddm qt6-svg
+      fontconfig noto-fonts noto-fonts-cjk noto-fonts-emoji foot librewolf 7zip poppler udisks2 mission-center sddm qt6-svg
       qt6-multimedia xdg-desktop-portal-gtk wf-recorder cava ddcutil libnotify polkit unzip curl)
 declare -A PKG_PICK=()
 all_target_packages() { printf '%s\n' $(compositor_packages) "${PKGS[@]:2}"; }

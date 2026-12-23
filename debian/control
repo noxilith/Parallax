@@ -19,6 +19,8 @@ Architecture: any
 Depends:
  ${shlibs:Depends},
  ${misc:Depends},
+# the default terminal: Mod+C and every "run in a terminal" button open foot
+ foot,
 # what the shell's helper scripts and widgets run (python, jq, the clipboard, sound, notifications)
  python3,
  python3-jeepney,
@@ -86,8 +88,8 @@ Recommends:
  easyeffects,
  lsp-plugins-lv2,
  wf-recorder,
- foot | kitty,
 Suggests:
+ kitty,
  sddm,
  qml6-module-qtquick,
  qml6-module-qtquick-window,

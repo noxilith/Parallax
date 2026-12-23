@@ -30,13 +30,27 @@ pub const BIG_KEY: usize = 1 << 40;
 
 fn settings() -> PathBuf { PathBuf::from(format!("{}/.config/parallax/next.json", std::env::var("HOME").unwrap_or_default())) }
 
-/// the wallpapers folder (Settings → Wallpaper, as the shell finds it)
+/// the wallpapers folder (Settings → Wallpaper, as the shell finds it). The picker's grid, the
+/// Wallhaven downloads and the playlist all ask this: one answer for all of them
 pub fn dir() -> PathBuf {
     let home = std::env::var("HOME").unwrap_or_default();
     let read = |p: String| std::fs::read_to_string(p).ok().and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok());
-    read(settings().to_string_lossy().to_string()).and_then(|v| v["wallpaper"]["dir"].as_str().filter(|d| !d.is_empty()).map(PathBuf::from))
-        .or_else(|| read(format!("{home}/.config/parallax/settings.json")).and_then(|v| v["wallpaperDir"].as_str().filter(|d| !d.is_empty()).map(PathBuf::from)))
-        .unwrap_or_else(|| PathBuf::from(format!("{home}/Pictures/Wallpapers")))
+    dir_of(&read(settings().to_string_lossy().to_string()).unwrap_or_default(), &read(format!("{home}/.config/parallax/settings.json")).unwrap_or_default(), &home)
+}
+
+/// the folder from the settings (`next`: next.json, `old`: settings.json) and the home folder:
+/// Settings' "Wallpaper folder", else settings.json's wallpaperDir, else ~/Pictures/Wallpapers.
+/// "~/x" and "$HOME/x" typed in Settings (its placeholder reads "~/Pictures/Wallpapers") are the
+/// home's, not a folder called "~" in whatever folder the shell was started in
+fn dir_of(next: &serde_json::Value, old: &serde_json::Value, home: &str) -> PathBuf {
+    let set = |v: &serde_json::Value| v.as_str().map(str::trim).filter(|d| !d.is_empty()).map(|d| home_path(d, home));
+    set(&next["wallpaper"]["dir"]).or_else(|| set(&old["wallpaperDir"])).unwrap_or_else(|| PathBuf::from(format!("{home}/Pictures/Wallpapers")))
+}
+
+/// a path as typed: a leading "~" or "$HOME" is the home folder
+fn home_path(d: &str, home: &str) -> PathBuf {
+    let rest = if d == "~" || d == "$HOME" { Some("") } else { d.strip_prefix("~/").or_else(|| d.strip_prefix("$HOME/")) };
+    match rest { Some(r) if !home.is_empty() => PathBuf::from(format!("{}/{}", home.trim_end_matches('/'), r)), _ => PathBuf::from(d) }
 }
 
 pub fn current() -> Option<String> {
@@ -51,6 +65,11 @@ pub fn current() -> Option<String> {
 /// video. True when it picked one.
 pub fn pick_first() -> bool {
     if current().is_some_and(|p| !p.is_empty()) { return false; }
+    // (the usual folder made when it isn't there: a package puts nothing in the home, and a folder
+    // that isn't there is a picker with nowhere to look and nowhere to say where)
+    let home = std::env::var("HOME").unwrap_or_default();
+    let d = dir();
+    if !d.exists() && d == Path::new(&format!("{home}/Pictures/Wallpapers")) { let _ = std::fs::create_dir_all(&d); }
     let all = list();
     let Some(p) = first_of(&all) else { return false };
     crate::settings::write("wallpaper.path", serde_json::Value::String(p.to_string_lossy().to_string()))
@@ -61,7 +80,20 @@ fn first_of(all: &[PathBuf]) -> Option<&PathBuf> { all.iter().find(|p| !moving(p
 
 /// the pictures, videos and GIFs in the folder and the folders in it (as the shell's `find -maxdepth 2`), by path
 pub fn list() -> Vec<PathBuf> {
-    let d = dir();
+    let mut out = list_in(&dir());
+    // (Wallpaper Engine's videos after your own, by their titles: wengine.rs)
+    for it in crate::wengine::found().items { if !out.contains(&it.video) { out.push(it.video); } }
+    out
+}
+
+/// whether a file is one the picker lists, by its name: a picture the shell reads, a video or a GIF
+fn listed_ext(p: &Path) -> bool {
+    let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
+    ["jpg", "jpeg", "png", "webp"].contains(&ext.as_str()) || VIDEO_EXTS.contains(&ext.as_str())
+}
+
+/// the folder's own pictures, videos and GIFs, and those one folder down, by path
+fn list_in(d: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
     let walk = |folder: &Path, deeper: bool, out: &mut Vec<PathBuf>, more: &mut Vec<PathBuf>| {
         let Ok(rd) = std::fs::read_dir(folder) else { return };
@@ -73,16 +105,13 @@ pub fn list() -> Vec<PathBuf> {
             if p.is_dir() { if deeper { more.push(p); } continue; }
             // (an empty file isn't a picture: a blank card, and a fresh install could pick it)
             if std::fs::metadata(&p).is_ok_and(|m| m.len() == 0) { continue; }
-            let ext = p.extension().map(|e| e.to_string_lossy().to_lowercase()).unwrap_or_default();
-            if p.is_file() && (["jpg", "jpeg", "png", "webp"].contains(&ext.as_str()) || VIDEO_EXTS.contains(&ext.as_str())) { out.push(p); }
+            if p.is_file() && listed_ext(&p) { out.push(p); }
         }
     };
     let mut subs = Vec::new();
-    walk(&d, true, &mut out, &mut subs);
+    walk(d, true, &mut out, &mut subs);
     for sd in subs { walk(&sd, false, &mut out, &mut Vec::new()); }
     out.sort_by_key(|p| p.to_string_lossy().to_lowercase());
-    // (Wallpaper Engine's videos after your own, by their titles: wengine.rs)
-    for it in crate::wengine::found().items { if !out.contains(&it.video) { out.push(it.video); } }
     out
 }
 
@@ -1258,6 +1287,15 @@ pub fn wh_load(fresh: bool, q: WhSearch) {
     });
 }
 
+/// where a Wallhaven picture goes: the file in the wallpapers folder (wallhaven-<id>.<its own
+/// extension>, a name `list` finds) and the part file it is downloaded into first
+fn wh_target(folder: &Path, id: &str, url: &str) -> (PathBuf, PathBuf) {
+    // (the address's own extension, not one from a query string; a name `list` doesn't read is jpg)
+    let name = url.split(['?', '#']).next().unwrap_or("");
+    let ext = name.rsplit('/').next().and_then(|f| f.rsplit_once('.')).map(|(_, e)| e.to_lowercase()).filter(|e| ["jpg", "jpeg", "png", "webp"].contains(&e.as_str())).unwrap_or_else(|| "jpg".into());
+    (folder.join(format!("wallhaven-{id}.{ext}")), folder.join(format!("wallhaven-{id}.{ext}.part")))
+}
+
 /// one downloaded into the wallpapers folder (as wallhaven-<id>) and put on
 pub fn wh_download(id: String, url: String) {
     if wh(|d| d.downloads.get(&id) == Some(&"loading")) { return; }
@@ -1268,17 +1306,24 @@ pub fn wh_download(id: String, url: String) {
     let profile = crate::settings::get("profile.current");
     redraw();
     std::thread::spawn(move || {
-        let ext = url.rsplit('.').next().map(|e| e.to_lowercase()).filter(|e| ["jpg", "jpeg", "png", "webp"].contains(&e.as_str())).unwrap_or_else(|| "jpg".into());
         let d = dir();
-        let _ = std::fs::create_dir_all(&d);
-        let f = d.join(format!("wallhaven-{id}.{ext}"));
-        let part = d.join(format!("wallhaven-{id}.{ext}.part"));
-        let ok = f.is_file() && std::fs::metadata(&f).is_ok_and(|m| m.len() > 0) || {
-            let r = crate::net::curl().args(["-fsSL", "--proto", "=https", "--max-time", "180", "-A", "Parallax", "-o"]).arg(&part).arg(&url).status().is_ok_and(|s| s.success());
-            if r { std::fs::rename(&part, &f).is_ok() } else { let _ = std::fs::remove_file(&part); false }
+        let (f, part) = wh_target(&d, &id, &url);
+        let ok = match std::fs::create_dir_all(&d) {
+            Err(e) => { eprintln!("parallax: wallpaper {id} can't be saved: the wallpaper folder {} can't be made: {e}", d.display()); false }
+            Ok(()) => f.is_file() && std::fs::metadata(&f).is_ok_and(|m| m.len() > 0) || {
+                let r = crate::net::curl().args(["-fsSL", "--proto", "=https", "--max-time", "180", "-A", "Parallax", "-o"]).arg(&part).arg(&url).output();
+                let done = match &r {
+                    Ok(o) if o.status.success() => true,
+                    Ok(o) => { eprintln!("parallax: wallpaper {id} wasn't downloaded: curl said {} ({})", o.status, String::from_utf8_lossy(&o.stderr).trim()); false }
+                    Err(e) => { eprintln!("parallax: wallpaper {id} wasn't downloaded: curl couldn't be started: {e}"); false }
+                };
+                if done { std::fs::rename(&part, &f).map_err(|e| eprintln!("parallax: wallpaper {id} downloaded but can't be put in {}: {e}", d.display())).is_ok() } else { let _ = std::fs::remove_file(&part); false }
+            },
         };
         if ok && ASKS.load(std::sync::atomic::Ordering::SeqCst) == n && crate::settings::raw()["profile"]["current"] == profile { set_to(&f, &aim); }
         wh(|w| { w.downloads.insert(id, if ok { "done" } else { "failed" }); });
+        // (the picker's grid lists the folder again, open or not: it's in it now)
+        if ok { LISTED.store(true, std::sync::atomic::Ordering::SeqCst); }
         redraw();
     });
 }
@@ -1851,6 +1896,84 @@ mod first_test {
         assert_eq!(first_of(&[p("/w/Live/a.mp4"), p("/w/b.gif"), p("/w/c.jpg"), p("/w/d.png")]), Some(&p("/w/c.jpg")));
         assert_eq!(first_of(&[p("/w/Live/a.mp4"), p("/w/Live/b.webm")]), Some(&p("/w/Live/a.mp4")));
         assert_eq!(first_of(&[]), None);
+    }
+}
+
+#[cfg(test)]
+mod folder_tests {
+    use super::*;
+    use serde_json::json;
+
+    fn temp(name: &str) -> PathBuf {
+        let d = std::env::temp_dir().join(format!("parallax-wallpick-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+
+    /// the folder the picker scans and the one Wallhaven downloads into are the same answer, and
+    /// it is the home's Pictures/Wallpapers unless Settings says otherwise
+    #[test]
+    fn the_wallpaper_folder_is_one_answer() {
+        let home = "/home/me";
+        assert_eq!(dir_of(&json!(null), &json!(null), home), PathBuf::from("/home/me/Pictures/Wallpapers"));
+        assert_eq!(dir_of(&json!({}), &json!({}), home), PathBuf::from("/home/me/Pictures/Wallpapers"));
+        // (Settings' folder first, then settings.json's, empty ones don't count)
+        assert_eq!(dir_of(&json!({ "wallpaper": { "dir": "/data/walls" } }), &json!({ "wallpaperDir": "/old" }), home), PathBuf::from("/data/walls"));
+        assert_eq!(dir_of(&json!({ "wallpaper": { "dir": "" } }), &json!({ "wallpaperDir": "/old" }), home), PathBuf::from("/old"));
+        assert_eq!(dir_of(&json!({ "wallpaper": { "dir": "  " } }), &json!({ "wallpaperDir": "" }), home), PathBuf::from("/home/me/Pictures/Wallpapers"));
+    }
+
+    /// "~/Pictures/Wallpapers" is what Settings' field shows as its example: typed in, it is the
+    /// home's, not a folder called "~" under wherever the shell was started
+    #[test]
+    fn a_tilde_in_the_folder_is_the_home() {
+        let home = "/home/me";
+        let typed = |d: &str| dir_of(&json!({ "wallpaper": { "dir": d } }), &json!(null), home);
+        assert_eq!(typed("~/Pictures/Wallpapers"), PathBuf::from("/home/me/Pictures/Wallpapers"));
+        assert_eq!(typed("$HOME/Walls"), PathBuf::from("/home/me/Walls"));
+        assert_eq!(typed("~"), PathBuf::from("/home/me/"));
+        assert_eq!(typed("/mnt/~/x"), PathBuf::from("/mnt/~/x"));
+        // (no home known: left as typed)
+        assert_eq!(dir_of(&json!({ "wallpaper": { "dir": "~/x" } }), &json!(null), ""), PathBuf::from("~/x"));
+    }
+
+    /// what Wallhaven saves is named so the grid lists it, whatever the address's extension or query
+    #[test]
+    fn a_downloaded_wallpaper_is_one_the_grid_lists() {
+        let d = temp("download");
+        let cases = [("https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.jpg", "wallhaven-ab12cd.jpg"), ("https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.png", "wallhaven-ab12cd.png"),
+            ("https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.JPEG", "wallhaven-ab12cd.jpeg"), ("https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.webp?x=1.gif", "wallhaven-ab12cd.webp"),
+            ("https://w.wallhaven.cc/full/ab/wallhaven-ab12cd", "wallhaven-ab12cd.jpg"), ("https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.avif", "wallhaven-ab12cd.jpg")];
+        for (url, name) in cases {
+            let (f, part) = wh_target(&d, "ab12cd", url);
+            assert_eq!(f, d.join(name), "{url}");
+            assert_eq!(part, d.join(format!("{name}.part")), "{url}");
+            assert!(listed_ext(&f), "{name} isn't listed");
+            assert!(!listed_ext(&part), "a part file is listed");
+        }
+        // (and the folder a download goes to is the folder that is listed, once it's there)
+        let (f, part) = wh_target(&d, "ab12cd", "https://w.wallhaven.cc/full/ab/wallhaven-ab12cd.jpg");
+        std::fs::write(&part, b"half").unwrap();
+        assert!(list_in(&d).is_empty(), "a part file shows up");
+        std::fs::rename(&part, &f).unwrap();
+        assert_eq!(list_in(&d), vec![f]);
+        let _ = std::fs::remove_dir_all(&d);
+    }
+
+    /// what the grid lists: pictures, videos and GIFs here and one folder down, not hidden,
+    /// empty or other files
+    #[test]
+    fn the_grid_lists_pictures_videos_and_gifs_one_folder_down() {
+        let d = temp("grid");
+        let w = |rel: &str, bytes: &[u8]| { let p = d.join(rel); std::fs::create_dir_all(p.parent().unwrap()).unwrap(); std::fs::write(p, bytes).unwrap(); };
+        for f in ["b.png", "A.JPG", "c.jpeg", "d.webp", "Live/e.mp4", "Live/f.gif", "Sub/g.png"] { w(f, b"x"); }
+        for f in ["notes.txt", ".hidden.png", "h.png.part", "empty.png", "Sub/Deeper/i.png"] { w(f, if f == "empty.png" { b"" } else { b"x" }); }
+        let got: Vec<String> = list_in(&d).iter().map(|p| p.strip_prefix(&d).unwrap().to_string_lossy().to_string()).collect();
+        assert_eq!(got, ["A.JPG", "b.png", "c.jpeg", "d.webp", "Live/e.mp4", "Live/f.gif", "Sub/g.png"]);
+        // (a folder that isn't there: nothing, not a failure)
+        assert!(list_in(&d.join("nowhere")).is_empty());
+        let _ = std::fs::remove_dir_all(&d);
     }
 }
 

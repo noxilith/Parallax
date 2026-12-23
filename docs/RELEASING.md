@@ -260,9 +260,12 @@ how `forge install ./file.deb` works, and the package was checked against it:
   `Depends` is a Debian 13 package the installer's own map (`install/modules/pm/deb-map.txt`, checked
   against trixie, testing and unstable) knows, and `scripts/check-deb-tree.py` says so. There is **no
   dependency on Umbriel** and none on a package outside Debian (matugen, satty, wl-clip-persist, ... are
-  built by the installer, not named by the package; the shell runs without them).
+  built by the installer, not named by the package; the shell runs without them: without matugen the
+  colours from the wallpaper are made by the shell itself, and PNG and JPEG pictures are read without
+  ffmpeg). The terminal, `foot`, **is** in `Depends`: it is the default one (`kitty` is only suggested).
   `Recommends` and `Suggests` are listed for people; forge installs them only with `--with-recommends`
-  (its default is off, as on the image).
+  (its default is off, as on the image): a machine that got the package from forge alone has no
+  matugen, ffmpeg, imagemagick, fastfetch or zenity, and the shell has to work that way.
 - The file is a repository of its own for that run, at priority 1000: it wins over the same name in a
   list, installs next to the packages it needs, and is unpacked and configured by the real `dpkg`
   (with `--yes`: `--force-confdef --force-confold`, `DEBIAN_FRONTEND=noninteractive`; without it dpkg

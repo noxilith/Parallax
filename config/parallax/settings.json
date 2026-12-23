@@ -170,12 +170,12 @@
       }
     }
   },
-  "wallpaperDir": "/home/user/Pictures/Wallpapers",
+  "wallpaperDir": "~/Pictures/Wallpapers",
   "launcher": {
     "position": "center",
     "width": 600,
     "itemCount": 6,
-    "terminalCommand": "kitty -e",
+    "terminalCommand": "foot",
     "smartRanking": true
   },
   "dock": {
@@ -192,10 +192,10 @@
     "editing": false,
     "apps": [
       {
-        "name": "Kitty",
-        "comment": "Fast, feature-rich, GPU based terminal",
-        "desktop_id": "kitty",
-        "icon": "kitty"
+        "name": "Foot",
+        "comment": "Fast, lightweight and minimalistic Wayland terminal emulator",
+        "desktop_id": "foot",
+        "icon": "foot"
       },
       {
         "name": "Thunar",

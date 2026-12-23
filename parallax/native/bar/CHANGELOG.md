@@ -11,6 +11,12 @@ are Monolith's own, kept unchanged as the history of the code Parallax started f
 - Renamed everywhere you see it: the `parallax` command, the `parallax-bar` program, `~/.config/parallax`, `~/.local/share/parallax`, the login screen theme and the lock screen's PAM service.
 - Gone: Bedrock, niri, Hyprland, sway, mango and DriftWM setup and their installers, the other distros' installers, Strata, Vessel, the Extras settings page, and the update check against upstream's GitHub. Only Umbriel and Debian (apt) are set up.
 - Umbriel is not an apt package: Parallax will install, update and roll it back itself (`parallax umbriel check|update|rollback|status`, not written yet).
+### Fixes after the first package
+- The default terminal is foot, not kitty: `terminalCommand`, the dock's first app, the launcher's and `parallax terminal`'s order, Umbriel's Mod+Return (`parallax terminal`), the installer's picks, and the package (`Depends: foot`, kitty only suggested). foot gets Parallax's `foot.ini` (made when you have none) and the wallpaper's colours in `colors.ini`; Settings → Colours → Terminal is on by default.
+- The colours from the wallpaper no longer need matugen and ffmpeg (both are only recommended by the package): the shell reads PNG and JPEG pictures itself and makes the colours from them when matugen isn't there. Before, a package without both made none, and the bar kept its default colours.
+- When the wallpaper's colours can't be made, or matugen is missing, the shell's log says why and Settings → Colours shows a note. The colours, the terminal's config and the palette are made at the first start too, before any wallpaper or setting has made `next.json`.
+- Wallpapers downloaded from Wallhaven in the picker now show in the wallpaper grid at once (the grid asked again for its pictures; it kept the old list of asked cards), the picker's folder is the one the download goes to (a `~/` typed in Settings → Wallpaper → Wallpaper folder is your home), the default folder is made when it isn't there, and a download that fails says why in the log.
+- The dock starts with foot, Thunar and LibreWolf (those installed) when there is no `settings.json` in your home, as after installing the package.
 
 ## 8.1.0 (22 December 2026)
 ### Looks and themes
