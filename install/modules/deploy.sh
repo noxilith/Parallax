@@ -420,6 +420,11 @@ install_desktop_entry() {
         "Comment=Drop an AppImage and it's set up like an installed app, with its own icon" \
         "Exec=\"$BIN_DIR/parallax\" appimages" "Icon=application-x-executable" "Categories=System;Utility;" \
         "Keywords=appimage;install;apps;" > "$apps_dir/parallax-appimages.desktop"
+    # "Parallax Store": the app installer (Debian packages and Flatpaks)
+    printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=Parallax Store" "GenericName=App installer" \
+        "Comment=Install, update and remove apps: Debian packages and Flatpaks from Flathub" \
+        "Exec=\"$BIN_DIR/parallax\" store" "Icon=system-software-install" "Categories=System;PackageManager;" \
+        "Keywords=store;apps;software;install;update;flatpak;flathub;forge;packages;" > "$apps_dir/parallax-store.desktop"
     printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=Parallax Settings" \
         "Comment=Appearance, displays, keyboard and mouse, startup apps and more" \
         "Exec=\"$BIN_DIR/parallax\" settings" "Icon=preferences-system" "Categories=Settings;" \

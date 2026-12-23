@@ -288,7 +288,7 @@ for d in "$DATA"/icons/*/; do
         warn "the icon pack $(basename "$d") is still set in GTK, Qt or KDE Plasma and couldn't be changed there: kept in $DATA/icons"
     else rm -rf "$d"; fi
 done
-rm -f "$DATA/applications/parallax-appimages.desktop" "$DATA/applications/parallax-settings.desktop" "$DATA/applications/monolith-theme.desktop" "$DATA/applications/parallax-phone.desktop"
+rm -f "$DATA/applications/parallax-appimages.desktop" "$DATA/applications/parallax-store.desktop" "$DATA/applications/parallax-settings.desktop" "$DATA/applications/monolith-theme.desktop" "$DATA/applications/parallax-phone.desktop"
 command -v update-desktop-database >/dev/null && update-desktop-database "$DATA/applications" >/dev/null 2>&1
 done_ "fonts, icon packs and launcher entries removed"
 # what it added to the shells' startup files: its own files, and only its own marked lines

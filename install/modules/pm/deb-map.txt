@@ -23,6 +23,10 @@ base-devel                build-essential pkgconf
 dbus                      dbus-user-session libpam-systemd   # your own D-Bus and login session
 polkit                    polkitd pkexec
 
+# --- the Parallax Store (docs/STORE.md): its curated list is checked with gpgv, Flatpaks come from Flathub ---
+gpgv                      gpgv
+flatpak                   flatpak
+
 # --- REQUIRED_PKGS ---
 mpv                       libmpv2              # libmpv alone: what plays live wallpapers
 kitty                     kitty

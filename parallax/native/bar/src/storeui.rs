@@ -423,7 +423,11 @@ impl State {
         let built = self.data.as_ref().and_then(|d| match (d.built_flatpak, d.built_deb) { (Some(a), Some(b)) => Some(a.min(b)), (a, b) => a.or(b) });
         match built { None => String::new(), Some(t) => {
             let age = cache::now_secs().saturating_sub(t);
-            if age < 3600 { tr("Catalogue updated just now").to_string() } else if age < 86_400 { trf("Catalogue from {} hours ago", &[&(age / 3600)]) } else { trf("Catalogue from {} days ago", &[&(age / 86_400)]) }
+            if age < 3600 { tr("Catalogue updated just now").to_string() }
+            else if age < 7200 { tr("Catalogue from 1 hour ago").to_string() }
+            else if age < 86_400 { trf("Catalogue from {} hours ago", &[&(age / 3600)]) }
+            else if age < 2 * 86_400 { tr("Catalogue from 1 day ago").to_string() }
+            else { trf("Catalogue from {} days ago", &[&(age / 86_400)]) }
         } }
     }
 }
@@ -740,7 +744,7 @@ fn paint_home(cv: &mut Cv, st: &mut State, x: f32, mut y: f32, w: f32) -> f32 {
                 cv.glyph("chevron_right", ax + 52.0, ay + 17.0, 24.0, if cv.hover == Some(Hit::FeatNext) { c.text } else { c.sub }, false);
                 cv.hit(ax + 38.0, ay, 34.0, 34.0, Hit::FeatNext);
                 cv.ring(ax + 38.0, ay, 34.0, 34.0, Hit::FeatNext, 10.0);
-                for j in 0..n { cv.pill(x + w - 24.0 - (n - j) as f32 * 12.0 + 4.0, y + 20.0, 8.0, 8.0, 4.0, if j == k { c.accent } else { alpha(c.sub, 0.5) }); }
+                for j in 0..n { cv.pill(x + w - 96.0 - (n - j) as f32 * 14.0, y + ch - 31.0, 8.0, 8.0, 4.0, if j == k { c.accent } else { alpha(c.sub, 0.5) }); }
             }
         }
         y += ch + 18.0;
@@ -806,7 +810,8 @@ fn paint_installed(cv: &mut Cv, st: &mut State, x: f32, y: f32, w: f32) -> f32 {
     let c = cv.c;
     let rows = installed_rows(st);
     let mut ry = y;
-    cv.text(&trf("{} apps installed", &[&rows.len()]), x + 2.0, ry + 10.0, 13.0, c.sub, 0);
+    let head = if rows.len() == 1 { tr("1 app installed").to_string() } else { trf("{} apps installed", &[&rows.len()]) };
+    cv.text(&head, x + 2.0, ry + 10.0, 13.0, c.sub, 0);
     ry += 28.0;
     if rows.is_empty() { cv.text(&tr("Nothing from the Store is installed yet."), x + 4.0, ry + 24.0, 13.5, c.sub, 0); }
     for i in rows { ry += app_row(cv, st, i, x, ry, w, true); }
@@ -833,7 +838,7 @@ fn paint_updates(cv: &mut Cv, st: &mut State, x: f32, y: f32, w: f32) -> f32 {
     let deb_waiting = st.installed.deb.values().filter(|i| i.update_to.is_some()).count();
     let fp_waiting = st.installed.flatpak.values().filter(|i| i.update_to.is_some()).count();
     let total = deb_waiting + fp_waiting;
-    let head = if total == 0 { tr("Everything is up to date.").to_string() } else { trf("{} updates waiting", &[&total]) };
+    let head = if total == 0 { tr("Everything is up to date.").to_string() } else if total == 1 { tr("1 update waiting").to_string() } else { trf("{} updates waiting", &[&total]) };
     cv.text(&head, x + 2.0, ry + 17.0, 14.0, c.text, 5);
     let mut r = x + w;
     r = cv.btn(r, ry, "Update all", "upgrade", Bk::Primary, Hit::UpdateAll, total > 0 && st.queue.jobs.iter().all(|j| j.kind != Kind::UpdateAll || j.state.finished()));
@@ -1305,6 +1310,48 @@ mod tests {
             assert!(hits.iter().any(|h| h.4 == Hit::Refresh) && hits.iter().any(|h| h.4 == Hit::ClearCache));
             let _ = std::fs::remove_dir_all(&st.paths.root);
         }
+    }
+
+    /// the screens as pictures, to look at: `PARALLAX_STORE_DUMP=/some/folder cargo test dump_screens -- --ignored`
+    #[test]
+    #[ignore]
+    fn dump_screens() {
+        let Some(dir) = std::env::var_os("PARALLAX_STORE_DUMP").map(PathBuf::from) else { return };
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut st = sample_state("dump");
+        st.queue.enqueue(Kind::Install, Source::Flatpak, vec!["ai.jan.Jan".into()], "Jan").unwrap();
+        let id = st.queue.jobs[0].id;
+        st.queue.mark_started(id);
+        st.queue.apply(&Event::Progress(id, Some(42), "Installing… 42%".into()));
+        let shot = |st: &mut State, name: &str| {
+            let mut p = Painter::new();
+            let (w, h) = (W, H);
+            let mut buf = vec![0u8; (w * h * 4) as usize];
+            paint(&mut p, &mut buf, w, h, 1.0, 1.0, st);
+            // (premultiplied B, G, R, A over a plain background, as PNG)
+            let mut rgba = Vec::with_capacity(buf.len());
+            for px in buf.chunks_exact(4) { let a = px[3] as u32; let bg = 30u32; rgba.extend_from_slice(&[(px[2] as u32 + bg * (255 - a) / 255) as u8, (px[1] as u32 + bg * (255 - a) / 255) as u8, (px[0] as u32 + bg * (255 - a) / 255) as u8, 255]); }
+            let f = std::fs::File::create(dir.join(format!("{name}.png"))).unwrap();
+            let mut enc = png::Encoder::new(std::io::BufWriter::new(f), w, h);
+            enc.set_color(png::ColorType::Rgba);
+            enc.set_depth(png::BitDepth::Eight);
+            enc.write_header().unwrap().write_image_data(&rgba).unwrap();
+        };
+        shot(&mut st, "home");
+        st.query = "e".into();
+        st.typed_changed();
+        shot(&mut st, "results");
+        let jan = st.data.as_ref().unwrap().cat.find("ai.jan.Jan").unwrap();
+        st.press(Hit::Open(jan));
+        let jd = cache::read_detail(&st.paths, st.app(jan).unwrap().flatpak.as_ref().unwrap());
+        st.page = Some(("ai.jan.jan".into(), Page { detail: jd, homepage: "https://jan.ai/".into(), sizes: [(Source::Flatpak, (112_400_000, 357_000_000))].into_iter().collect(), permissions: vec![crate::store::system::Perm { text: "Network access".into(), broad: false }, crate::store::system::Perm { text: "Can use your SSH keys".into(), broad: true }], problems: vec![] }));
+        shot(&mut st, "app");
+        st.press(Hit::Rail(1));
+        shot(&mut st, "installed");
+        st.press(Hit::Rail(2));
+        shot(&mut st, "updates");
+        st.press(Hit::Rail(3));
+        shot(&mut st, "settings");
     }
 
     #[test]
