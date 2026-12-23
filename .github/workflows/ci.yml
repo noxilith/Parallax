@@ -53,7 +53,7 @@ jobs:
             python3 "parallax/tools/$t.py" -v 2>&1 | tee "$RUNNER_TEMP/$t.log" | tail -n 40
             test "${PIPESTATUS[0]}" -eq 0
             # (the two tests that want a local umbriel-src checkout may skip: there is none here)
-            if grep "skipped" "$RUNNER_TEMP/$t.log" | grep -qv "umbriel-src checkout"; then echo "::error::$t skipped a test"; grep skipped "$RUNNER_TEMP/$t.log"; exit 1; fi
+            if grep -E "\.\.\. skipped" "$RUNNER_TEMP/$t.log" | grep -qv "umbriel-src checkout"; then echo "::error::$t skipped a test"; grep -E "\.\.\. skipped" "$RUNNER_TEMP/$t.log"; exit 1; fi
           done
 
       - name: Umbriel's libraries, as the release will build them (nothing is downloaded or built)
