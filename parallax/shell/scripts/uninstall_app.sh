@@ -2,7 +2,7 @@
 # An app uninstalled from the launcher (right-click → Uninstall), run in a terminal (#55).
 #   uninstall_app.sh DESKTOP-FILE NAME
 # Finds what brought the app in: a Flatpak, a Snap, an AppImage of yours, or the system's package
-# manager (pacman, apt, dnf/rpm, zypper, xbps, apk, Portage, pkg, pkg_add). It says what it'll
+# manager (pacman, forge or apt, dnf/rpm, zypper, xbps, apk, Portage, pkg, pkg_add). It says what it'll
 # remove and asks first. The package manager asks again (its own [Y/n]) and needs your password.
 # On NixOS nothing is removed here: it says where the app is set.
 file="$1"
@@ -63,7 +63,9 @@ elif command -v pacman >/dev/null 2>&1; then
     [ -n "$pkg" ] && { echo "Package: $pkg (pacman)"; ask "Uninstall it and what only it needed?" || done_wait 0; root pacman -Rns "$pkg"; done_wait $?; }
 elif command -v dpkg >/dev/null 2>&1; then
     pkg=$(dpkg -S "$real" 2>/dev/null | head -n 1 | cut -d: -f1)
-    [ -n "$pkg" ] && { echo "Package: $pkg (apt)"; ask "Uninstall it?" || done_wait 0; root apt remove "$pkg"; done_wait $?; }
+    # (SingularitySYS has forge and no apt; a Debian has apt)
+    if command -v forge >/dev/null 2>&1; then pm=forge; else pm=apt; fi
+    [ -n "$pkg" ] && { echo "Package: $pkg ($pm)"; ask "Uninstall it?" || done_wait 0; root "$pm" remove "$pkg"; done_wait $?; }
 elif command -v rpm >/dev/null 2>&1 && pkg=$(rpm -qf --qf '%{NAME}\n' "$real" 2>/dev/null | head -n 1) && [ -n "$pkg" ]; then
     echo "Package: $pkg (rpm)"
     ask "Uninstall it?" || done_wait 0

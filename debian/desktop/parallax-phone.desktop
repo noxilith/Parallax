@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Phone screen
+Name[es]=Pantalla del teléfono
+Comment=Your Android phone's screen in a window
+Exec=parallax phone
+Icon=phone
+Categories=Utility;
+Keywords=android;scrcpy;mirror;phone;móvil;teléfono;

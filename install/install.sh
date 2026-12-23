@@ -26,39 +26,43 @@ die() { printf '\e[31m[ ERROR ]\e[0m %s\n' "$1" >&2; exit 1; }
 [ "$EUID" -eq 0 ] && die "Run the installer as your normal user, not root (it asks for sudo when needed)."
 [ -d "$PROJECT_ROOT/parallax/shell" ] || die "This installer has to run from the repository it is part of (parallax/shell is missing next to it)."
 
-# which package manager is this system's: PM_NAME=apt, else 1 and why in PM_WHY. Debian 13 or newer
-# and distros made from Debian (ID_LIKE says debian) are accepted; Parallax's own distro is one.
-# PARALLAX_FORCE_APT=1 skips the version check. (modules/pm.sh reads this function from here)
+# which package manager is this system's: PM_NAME=forge (SingularitySYS: ID=singularity, no apt) or
+# PM_NAME=apt (Debian and distros made from it that still have apt; ID_LIKE says debian). Else 1, and
+# why in PM_WHY. No version is checked: Parallax's own distro is a Debian 13 base, and on another
+# Debian a package the release doesn't have is left out and said, one by one.
+# PARALLAX_PM=forge|apt names the package manager when both are there, or when the system's name is
+# none of the above (the tools still have to exist). (modules/pm.sh reads this function from here)
 pm_detect() {
-    local f=/etc/os-release id="" like="" name="" ver="" w
+    local f=/etc/os-release id="" like="" name="" w known=false
     PM_NAME=""
-    PM_WHY="This installer supports Debian 13 or newer, and distros made from Debian, with apt."
+    PM_WHY="This installer supports SingularitySYS (with forge), and Debian and the distros made from it that have apt."
     [ -f "$f" ] || f=/usr/lib/os-release
     if [ -f "$f" ]; then
         id="$(sed -n 's/^ID=//p' "$f" | tr -d "\"'")"
         like="$(sed -n 's/^ID_LIKE=//p' "$f" | tr -d "\"'")"
         name="$(sed -n 's/^PRETTY_NAME=//p' "$f" | tr -d "\"'")"
-        ver="$(sed -n 's/^VERSION_ID=//p' "$f" | tr -d "\"'")"
     fi
-    command -v apt-get >/dev/null && command -v dpkg >/dev/null || { PM_WHY="This system (${name:-no name in /etc/os-release}) has no apt. $PM_WHY"; return 1; }
-    if [ "${PARALLAX_FORCE_APT:-}" = 1 ]; then PM_NAME=apt; return 0; fi
-    for w in "$id" $like; do
-        if [ "$w" = debian ]; then
-            # (Debian itself: 13 on; testing and unstable have no number. A derivative has its own numbers)
-            if [ "$id" = debian ] && [ -n "$ver" ] && [ "${ver%%.*}" -lt 13 ] 2>/dev/null; then
-                PM_WHY="This is ${name:-Debian $ver}. Its libraries and graphics drivers are too old. Debian 13 (trixie) or newer works."
-                return 1
-            fi
-            PM_NAME=apt; return 0
-        fi
-    done
-    PM_WHY="This is ${name:-${id:-an unknown system}}, which isn't Debian or made from it. $PM_WHY"
+    command -v dpkg >/dev/null || { PM_WHY="This system (${name:-no name in /etc/os-release}) has no dpkg. $PM_WHY"; return 1; }
+    for w in "$id" $like; do case "$w" in singularity | debian) known=true ;; esac; done
+    if [ -n "${PARALLAX_PM:-}" ]; then known=true; fi
+    if [ "$known" != true ]; then
+        PM_WHY="This is ${name:-${id:-an unknown system}}, which isn't SingularitySYS or Debian or made from Debian. $PM_WHY"
+        return 1
+    fi
+    case "${PARALLAX_PM:-}" in
+        forge) command -v forge >/dev/null && { PM_NAME=forge; return 0; } ;;
+        apt) command -v apt-get >/dev/null && { PM_NAME=apt; return 0; } ;;
+        "")
+            if command -v forge >/dev/null; then PM_NAME=forge; return 0; fi
+            if command -v apt-get >/dev/null; then PM_NAME=apt; return 0; fi ;;
+    esac
+    PM_WHY="This system (${name:-${id:-unknown}}) has neither forge nor apt${PARALLAX_PM:+ (PARALLAX_PM=$PARALLAX_PM asked for ${PARALLAX_PM})}. $PM_WHY"
     return 1
 }
 pm_detect || die "$PM_WHY"
 
-# a Debian with a password for root has no sudo for you
-command -v sudo >/dev/null || die "Parallax installs its packages with sudo, which isn't here. As root (su -): apt install sudo, then /usr/sbin/usermod -aG sudo $(id -un). Log out and in again, and run this again."
+# (SingularitySYS has sudo in its base; a Debian with a password for root has none for you)
+command -v sudo >/dev/null || die "Parallax installs its packages with sudo, which isn't here. As root (su -): $( [ "$PM_NAME" = forge ] && echo "forge install sudo" || echo "apt install sudo" ), then /usr/sbin/usermod -aG sudo $(id -un). Log out and in again, and run this again."
 
 MODULES_DIR="$INSTALL_DIR/modules"
 

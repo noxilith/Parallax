@@ -1,0 +1,14 @@
+# Where Parallax's own releases come from (see docs/RELEASING.md in the source).
+#
+# A release of the Parallax repository on GitHub carries three files:
+#   parallax_<version>_<arch>.deb     the package
+#   parallax-manifest.json            what is in it: version, size, sha256, where the .deb is
+#   parallax-manifest.json.sig        its signature (gpgv, the key in /usr/share/parallax/keyrings/parallax-release.gpg)
+# release_url is the folder they are served from: for the newest release of a repository on GitHub
+#   https://github.com/<owner>/<repo>/releases/latest/download
+# It is not built into any program. It is read from this file, from ~/.config/parallax/update.conf
+# (which wins) or from the environment (PARALLAX_RELEASE_URL, which wins over both). With none set,
+# nothing is fetched from anywhere. The address is set when the package is built
+# (scripts/build-deb.sh, PARALLAX_RELEASE_URL=...).
+release_url=@RELEASE_URL@
+channel=stable

@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Parallax Community
+Exec=parallax-bar install-theme %u
+NoDisplay=true
+Terminal=false
+MimeType=x-scheme-handler/parallax;

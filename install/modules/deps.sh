@@ -34,7 +34,7 @@ KEYBIND_PKGS=(
     "noto-fonts-cjk" "breeze"
 )
 
-# the desktop is Umbriel, always. Umbriel is not installed by apt nor by this installer: it is
+# the desktop is Umbriel, always. Umbriel is not installed by the package manager nor by this installer: it is
 # fetched, verified and updated by `parallax umbriel update` (not written yet)
 
 # a virtual machine (the CPU says so: works with or without systemd)
@@ -65,7 +65,7 @@ guess_desktop() { echo umbriel; }
 FAILED_PKGS=()
 PM_BATCH_TRIED=false
 # what this system's map says of a package
-pkg_map_spec() { apt_spec "$1"; }
+pkg_map_spec() { deb_spec "$1"; }
 # a package this system has only as a build from its source ("src:" in its map)
 pkg_is_src() { [[ "$(pkg_map_spec "$1")" == src:* ]]; }
 # the ones this system can't have at all ("none" in its map) out of the array named $1, into

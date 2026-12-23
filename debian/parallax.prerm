@@ -1,0 +1,21 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    remove | deconfigure)
+        # A running shell keeps running on the program it had open until it is restarted: nothing
+        # is stopped here (that would take the bar and the lock screen away from a person at work).
+        if pgrep -x parallax-bar >/dev/null 2>&1; then
+            echo "Parallax is running: it keeps going until the session ends or you run: parallax restart" >&2
+        fi
+        ;;
+    upgrade)
+        if pgrep -x parallax-bar >/dev/null 2>&1; then
+            echo "Parallax is running: the new version starts at the next login, or with: parallax restart" >&2
+        fi
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

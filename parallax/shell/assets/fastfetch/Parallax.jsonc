@@ -1,9 +1,9 @@
-// Parallax: the big PARALLAX banner and a boxed list, in your theme colours
+// Parallax: the SingularitySYS logo (a ringed black hole) and a boxed list, in your theme colours
 {
   "$schema": "https://github.com/fastfetch-cli/fastfetch/raw/master/doc/json_schema.json",
   "logo": {
     "type": "data",
-    "source": "$1███╗   ███╗ ██████╗ ███╗   ██╗ ██████╗ ██╗     ██╗████████╗██╗  ██╗\n$1████╗ ████║██╔═══██╗████╗  ██║██╔═══██╗██║     ██║╚══██╔══╝██║  ██║\n$1██╔████╔██║██║   ██║██╔██╗ ██║██║   ██║██║     ██║   ██║   ███████║\n$2██║╚██╔╝██║██║   ██║██║╚██╗██║██║   ██║██║     ██║   ██║   ██╔══██║\n$2██║ ╚═╝ ██║╚██████╔╝██║ ╚████║╚██████╔╝███████╗██║   ██║   ██║  ██║\n$2╚═╝     ╚═╝ ╚═════╝ ╚═╝  ╚═══╝ ╚═════╝ ╚══════╝╚═╝   ╚═╝   ╚═╝  ╚═╝",
+    "source": "$1      ⣀⣤⣶⣶⣶⣦⣄⡀       \n$1    ⢀⣾⡿⠋⠉ ⠈⠙⠻⣿⣶⣶⠶⣞⡯⠟⠁\n$1    ⣾⣿⠁    ⣀⡤⢟⣫⣶⠟⠋   \n$2  ⢀⣴⣿⣿⣀⣀⣤⠖⠋⠁ ⣸⣿⠃     \n$2⢀⣴⣿⣿⡿⠟⠛⣉⣀ ⢀⣀⣴⣿⠏      \n$2⠈⠉⠉   ⠈⠛⠿⠿⠿⠟⠋⠁       ",
     "position": "top",
     "color": {
       "1": "{{colors.primary.default.hex}}",

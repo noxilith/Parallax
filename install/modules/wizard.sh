@@ -161,7 +161,7 @@ wiz_lang() {
 }
 
 wiz_welcome() {
-    local cpu=${CPU_INFO// Processor/} gpu=${GPU_INFO#Advanced Micro Devices, Inc. } pm=apt
+    local cpu=${CPU_INFO// Processor/} gpu=${GPU_INFO#Advanced Micro Devices, Inc. } pm=${PM_NAME:-forge}
     # (what's left of the card's id when its name was cut at the colon: " [1002")
     gpu=$(sed -E 's/ *\[[0-9a-f]{4}$//' <<<"$gpu")
     while true; do

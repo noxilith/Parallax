@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo-light.svg" width="220" alt="SingularitySYS logo: a ringed black hole">
+  </picture>
+</p>
+
 # Parallax
 
 Parallax is a desktop shell for the [Umbriel](https://github.com/noctalia-dev/umbriel)
@@ -18,11 +25,14 @@ not been run on Umbriel yet from this tree, and the Umbriel updater is designed,
 
 - The shell is **not** a window manager: windows are Umbriel's. Parallax sets up Umbriel's config
   (`~/.config/umbriel/config.toml`, made from yours and Parallax's keys) and starts at login from it.
-- Umbriel is **not an apt package** and is not built by the installer. Parallax will install,
+- Umbriel is **not a distro package** and is not built by the installer. Parallax will install,
   check, update and roll it back itself from prebuilt tarballs (`parallax umbriel
   check|update|rollback|status`, not written yet).
-- Only Debian-based systems (apt) are supported. The installer accepts `ID=debian` or an
-  `ID_LIKE` containing `debian`; `PARALLAX_FORCE_APT=1` skips the version check.
+- The target is **SingularitySYS V2** (`ID=singularity`), a Debian 13 base whose package manager is
+  forge (`sudo forge install|remove|update`; it unpacks with
+  dpkg; there is **no apt**). The installer uses forge there. It still runs on a Debian or a distro
+  made from it (`ID=debian` or `ID_LIKE` containing `debian`) that has apt, with the same package
+  list; no Debian version is checked. `PARALLAX_PM=forge|apt` picks the tool when both are there.
 - The shell's code still carries run-time backends for niri, Hyprland, sway, mango, DriftWM and
   Bedrock. They are never selected on Umbriel and are to be removed in phase 2.
 
@@ -43,6 +53,21 @@ log (`shell.log`) in `~/.local/state/parallax`; the login screen theme, the lock
 service (`/etc/pam.d/parallax`) and the login screen's session entry
 (`/usr/share/wayland-sessions/parallax.desktop`, made when Umbriel is there) as root.
 
+## Install as a package (SingularitySYS)
+
+```sh
+scripts/build-deb.sh                        # release build of the shell, then dist/parallax_<version>_<arch>.deb
+sudo forge --yes install ./dist/parallax_0.1.0_amd64.deb
+```
+
+The package `parallax` (`debian/`) installs the shell (`/usr/bin/parallax-bar`), the command
+(`/usr/bin/parallax`), the shell's data in `/usr/share/parallax`, the fonts and the icon pack, the
+Wayland session entry "Parallax", the lock screen's PAM service (`/etc/pam.d/parallax`) and the SDDM
+theme. **Umbriel is not part of it and not a dependency**: `parallax umbriel update` installs it for
+the user (not written yet). It switches no login manager on. How a release is built and published:
+[docs/RELEASING.md](docs/RELEASING.md). `scripts/build-deb.sh --check` looks at the packaging
+without building anything.
+
 ## Build the shell only
 
 ```sh
@@ -53,12 +78,13 @@ nice -n 19 cargo test -j2
 ```
 
 - The committed `Cargo.lock` needs **Rust 1.89 or newer** (the installer checks this too:
-  `pm_rust_ready`). Debian 13's own is 1.85; use `rustc-web`/`cargo-web` or rustup.
+  `pm_rust_ready`). Debian 13's own is 1.85; use `rustc-web`/`cargo-web` or rustup (checked with 1.100.1:
+  [docs/BUILD.md](docs/BUILD.md)).
 - The default `reader` feature (the capture menu's text reader, PaddleOCR through `rten`) needs
   **1.94**. With an older Rust build with `--no-default-features`; tesseract then reads text (the
   installer does this by itself).
-- Libraries on Debian: `libxkbcommon-dev libpam0g-dev pkg-config gcc`.
-- Tests: 6 of the 469 fail in a debug build on the machine this was checked on, and fail the same
+- Libraries on Debian and SingularitySYS: `libxkbcommon-dev libpam0g-dev pkg-config gcc` (`sudo forge install ...`).
+- Tests: 6 of the 516 (44 more are ignored) fail in a debug build on the machine this was checked on, and fail the same
   way on the untouched Monolith 8.1.0 source: two speed limits (`aqua`, `finish`), three that need
   an ffmpeg with the webp encoder and a given `ffmpeg` version (`ff`, `wconvert` x2), and
   `prefs::bedrock_anim_roundtrip`, which passes alone and fails when run with the whole suite.
@@ -94,6 +120,7 @@ Umbriel's actions by `install/modules/umbriel_keys.py`); `Mod+P` lists them in t
 | `install/` | the installer: `install.sh`, `uninstall.sh`, `preview.sh`, `tui.py` (full-screen pages), `i18n/` (installer languages, `check.py`), `modules/` |
 | `config/` | the key map, default `settings.json`, terminal configs, the bundled icon pack, the session entry |
 | `sddm/themes/parallax` | the login screen theme |
+| `debian/`, `scripts/` | the Debian package, and the scripts that build and release it (`build-deb.sh`, `make-release.sh`) |
 | `docs/` | design documents |
 
 Translations: `python3 parallax/tools/i18n_check.py` (the shell) and `python3 install/i18n/check.py`

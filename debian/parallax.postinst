@@ -1,0 +1,23 @@
+#!/bin/sh
+set -e
+
+case "$1" in
+    configure)
+        # Umbriel is not part of this package (and not a dependency): say where it comes from, once,
+        # at the first install and when it is not there yet. Nothing is fetched here.
+        if [ -z "$2" ] && [ ! -x /opt/parallax/umbriel/current/bin/umbriel ] && ! command -v umbriel >/dev/null 2>&1; then
+            cat >&2 <<'MSG'
+Parallax is installed. It runs on the Umbriel compositor, which this package does not contain:
+as the user who will use it, run  parallax umbriel update  (it installs Umbriel into
+~/.local/share/parallax/umbriel; the address it fetches from is set in /etc/parallax/umbriel.conf).
+Then choose "Parallax" on the login screen, or run  parallax session  from a text console.
+MSG
+        fi
+        # A session entry or PAM service an older source-tree install left, with Parallax's mark, is
+        # this package's file now: dpkg has just replaced it, nothing to clean up.
+        ;;
+esac
+
+#DEBHELPER#
+
+exit 0

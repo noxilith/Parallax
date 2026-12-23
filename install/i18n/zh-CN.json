@@ -24,7 +24,6 @@
  "Go through a few choices, then install.": "做几个选择，然后安装。",
  "Exit": "退出",
  "Leave without changing anything.": "不做任何改动直接离开。",
- "Pick your distro. Pick your window manager. Keep your desktop :3": "发行版随你选，窗口管理器随你选，桌面始终如一 :3",
  "Installed": "已安装",
  "Parallax's": "Parallax 的",
  "Your {} config is backed up before anything is changed.": "在改动之前，你的 {} 配置会先备份。",

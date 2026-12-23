@@ -1,13 +1,13 @@
 #!/usr/bin/env bash
-# Package manager backend: Debian and Debian-based distros only (apt; see pm/apt.sh).
+# Package manager backend: SingularitySYS (forge, pm/forge.sh) and Debian-based distros with apt
+# (pm/apt.sh). What they share is pm/deb.sh; install.sh's pm_detect picks PM_NAME.
 
 PM_MODULES_DIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")/pm"
 # which distro: /etc/os-release, else /usr/lib/os-release (where the standard says to look next;
 # Artix's filesystem package ships only that one)
 OS_RELEASE=/etc/os-release
 [ -f "$OS_RELEASE" ] || OS_RELEASE=/usr/lib/os-release
-# (pm_detect is install.sh's: it needs it before the rest of the installer is downloaded. `parallax
-# new wm` reads it from there)
+# (pm_detect is install.sh's: it has to run before anything else is loaded)
 declare -f pm_detect >/dev/null || eval "$(sed -n '/^pm_detect() {/,/^}/p' "$(dirname "$(dirname "$PM_MODULES_DIR")")/install.sh")"
 if ! pm_detect; then printf '\e[31m[ ERROR ]\e[0m %s\n' "$PM_WHY" >&2; exit 1; fi
 
@@ -34,4 +34,5 @@ PM_SDDM_EXTRA_PKGS=()
 # (the login screen on Wayland to start with (weston, or kwin where it's there))
 PM_SDDM_WAYLAND_DEFAULT=true
 
+source "$PM_MODULES_DIR/deb.sh"
 source "$PM_MODULES_DIR/$PM_NAME.sh"
