@@ -17,20 +17,41 @@ UMB_BACKUP="${XDG_CONFIG_HOME:-$HOME/.config}/umbriel.before-parallax"
 UMB_MODULES="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 . "$UMB_MODULES/keepsafe.sh"
 
-# Umbriel on PATH, or in the updater's versioned directory (current -> the installed version; the
-# updater, `parallax umbriel update`, isn't written yet)
+# Umbriel: Parallax's own copy (the updater's versioned directory: current -> the installed version),
+# then the distro image's optional baseline (/opt/parallax/umbriel), then the PATH. The same order as
+# `parallax` itself uses (umbriel_exe in bin/parallax, docs/UMBRIEL_UPDATER.md)
 umb_bin() {
-    local home="${PARALLAX_UMBRIEL_HOME:-$HOME/.local/share/parallax/umbriel}"
-    if command -v umbriel >/dev/null 2>&1; then command -v umbriel
-    elif [ -x "$home/current/bin/umbriel" ]; then echo "$home/current/bin/umbriel"
+    local home="${PARALLAX_UMBRIEL_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/parallax/umbriel}"
+    local base="${PARALLAX_UMBRIEL_BASELINE:-/opt/parallax/umbriel}"
+    if [ -x "$home/current/bin/umbriel" ]; then echo "$home/current/bin/umbriel"
+    elif [ -x "$base/current/bin/umbriel" ]; then echo "$base/current/bin/umbriel"
+    elif command -v umbriel >/dev/null 2>&1; then command -v umbriel
     else return 1; fi
 }
 umb_present() { umb_bin >/dev/null 2>&1; }
 
+# Umbriel fetched by the updater, for the installer's Umbriel step when none is here yet:
+# `parallax umbriel update --yes` downloads the newest release, checks its signature against the key
+# Parallax ships, installs and switches to it, and makes the login screen's entry (sudo) and the
+# screen-sharing portal file itself. Its output goes into the install's log. 0 when Umbriel is there
+# afterwards; else 1, with UMB_FETCH_WHY the last line it said (no network, no release address,
+# nothing published yet ...).
+UMB_FETCH_WHY=""
+umb_fetch() {
+    local cmd="${BIN_DIR:-$HOME/.local/bin}/parallax" out rc
+    [ -x "$cmd" ] || cmd="$(command -v parallax 2>/dev/null)" || { UMB_FETCH_WHY="the parallax command isn't there"; return 1; }
+    out="$("$cmd" umbriel update --yes 2>&1)"; rc=$?
+    [ -z "$out" ] || printf '%s\n' "$out"
+    if [ "$rc" -eq 0 ] && umb_present; then UMB_FETCH_WHY=""; return 0; fi
+    UMB_FETCH_WHY="$(printf '%s\n' "$out" | sed '/^[[:space:]]*$/d' | tail -n 1 | cut -c1-160)"
+    UMB_FETCH_WHY="${UMB_FETCH_WHY:-exit status $rc}"
+    return 1
+}
+
 # The login screen's entry for the session: /usr/share/wayland-sessions/parallax.desktop (root's, so
 # sudo), with Exec= made the full path of the installed `parallax` command (a login manager's PATH
 # often lacks ~/.local/bin). `parallax session` then starts Umbriel, which starts the shell from its
-# config. Made only when Umbriel is here, and by the Umbriel updater after it installs Umbriel
+# config. Made only when Umbriel is here, and by `parallax umbriel update` after it installs Umbriel
 # (docs/UMBRIEL_UPDATER.md). PARALLAX_SESSIONS_DIR: somewhere else to put it, for tests.
 UMB_SESSION_MARK="# Made by Parallax (the installer): the login screen's entry for Parallax on Umbriel. \`parallax remove\` takes it out."
 umb_session_file() { echo "${PARALLAX_SESSIONS_DIR:-/usr/share/wayland-sessions}/parallax.desktop"; }
@@ -126,7 +147,7 @@ umb_switch() {
     local mode="${1:-}"
     if ! umb_present; then
         echo -e "  ${C_YELLOW:-}Umbriel:${RESET:-} Umbriel isn't installed yet: nothing changed."
-        echo -e "  It is installed and updated by \`parallax umbriel update\` (not written yet); then run this again."
+        echo -e "  It is installed and updated by \`parallax umbriel update\`; then run this again."
         return 1
     fi
     ks_try "$UMB_DIR" _umb_switch "$mode"

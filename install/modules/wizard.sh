@@ -19,7 +19,7 @@ LANG_PICKED=false
 # (true: this sudo can't be asked from a page; the terminal asks instead)
 WIZ_PW_PLAIN=${WIZ_PW_PLAIN:-false}
 WIZ_MODE=install          # install, update or reinstall (what the last page's button says)
-WIZ_STEPS="lang:Language"$'\x1d'"welcome:Welcome"$'\x1d'"extras:Extras"$'\x1d'"packages:Packages"$'\x1d'"review:Review"$'\x1d'"install:Install"$'\x1d'"done:Done"
+WIZ_STEPS="lang:Language"$'\x1d'"welcome:Welcome"$'\x1d'"setup:Setup"$'\x1d'"packages:Packages"$'\x1d'"review:Review"$'\x1d'"install:Install"$'\x1d'"done:Done"
 
 T() { local IFS=$'\x1e'; printf '%s' "$*"; }
 # a T sentence filled in, in English (the plain screens)
@@ -201,7 +201,7 @@ wiz_welcome() {
     done
 }
 
-wiz_extras() {
+wiz_setup() {
     declare -f current_login_manager >/dev/null && current_login_manager
     local dm; dm="$(other_dms_named)"
     while true; do
@@ -211,7 +211,7 @@ wiz_extras() {
         row item umbkeys "Keybinds" "$([ "$UMB_KEYS" = parallax ] && echo "Parallax's" || echo "Umbriel's")" word \
             "$([ "$UMB_KEYS" = parallax ] && echo "Parallax's keys, the same as on niri; Umbriel's own stay where Parallax has none. Keys in your config win." || echo "Umbriel's own keys; Parallax adds its shell's keys where they're free. Keys in your config win.")"
         if compositor_present; then row text "" "$(T "Your {} config is backed up before anything is changed." "Umbriel")"
-        else row warn "" "Umbriel isn't installed on this PC. The installer doesn't install it: \`parallax umbriel update\` does (not written yet). Parallax's config for it is made once it is there."; fi
+        else row warn "" "Umbriel isn't installed on this PC. The installer fetches it with \`parallax umbriel update\` (Parallax's release site has to be reachable); Parallax's config for it is made once it is there."; fi
         row gap
         row head "" "Login screen"
         if ! sddm_offered; then
@@ -236,7 +236,7 @@ wiz_extras() {
         fi
         row btn next "Next" "" primary "On to the packages."
         row btn back "Back" "" plain "Back to the welcome page."
-        form extras extras "Extras" "What else Parallax sets up. Enter changes the one you're on." || return 1
+        form setup setup "Setup" "What else Parallax sets up. Enter changes the one you're on." || return 1
         case "$UI_PICK" in
             back) return 2 ;;
             quit) return 3 ;;
@@ -401,7 +401,7 @@ wiz_password() {
 # The wizard: 0 with every choice made (install.sh goes on), 1 when the display is gone (the plain
 # menu takes over); leaving closes the installer here
 wizard_run() {
-    local pages=(lang welcome extras packages review) i=0 quick=false
+    local pages=(lang welcome setup packages review) i=0 quick=false
     while (( i < ${#pages[@]} )); do
         "wiz_${pages[$i]}"
         case $? in
@@ -452,7 +452,7 @@ completion_msgs() {
         msg text "Log out and pick Umbriel on the login screen: Parallax starts there."
         msg text "Your Umbriel config is now ~/.config/umbriel/parallax/my-config.toml: edit that one. \`parallax umbriel off\` undoes the switch."
     else
-        msg warn "Umbriel isn't installed on this PC. It is installed and updated by \`parallax umbriel update\` (not written yet); once it is there, run \`parallax umbriel on\`."
+        msg warn "Umbriel isn't installed on this PC (the installer couldn't fetch it: the warnings above say why). \`parallax umbriel update\` installs it; then run \`parallax umbriel on\`."
     fi
     # Umbriel can't draw without a GPU: a black screen at login (a VM without 3D acceleration)
     if ! gpu_node_here; then

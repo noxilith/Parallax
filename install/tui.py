@@ -398,8 +398,8 @@ class Page:
 
 FOCUS = ("item", "card", "btn", "cell")
 
-# the apps' icons in pixels (two to a character, ▀ and ▄): none now. (Strata's and Vessel's went with
-# them; the `logo` row kind still draws one named here.)
+# the apps' icons in pixels (two to a character, ▀ and ▄): none now; the `logo` row kind still draws
+# one named here.
 LOGOS = {}
 
 # the SingularitySYS logo, a ringed black hole, in Braille dots: the intro's and the rail's.

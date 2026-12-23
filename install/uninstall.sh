@@ -62,7 +62,9 @@ warn() { echo "  ${Y}!${X} $*"; }
 
 # what's there to take off (so the list says only what applies)
 installed=false
-for p in "$SHELL_HOME" "$BIN/parallax" "$BIN/parallax-bar" "$STATE/parallax" "$HOME/.local/state/parallax"; do [ -e "$p" ] || [ -L "$p" ] && installed=true; done
+for p in "$BIN/parallax" "$BIN/parallax-bar" "$STATE/parallax" "$HOME/.local/state/parallax"; do [ -e "$p" ] || [ -L "$p" ] && installed=true; done
+# (the shell's folder: but not when all that is left of it is Umbriel's own folder, which is kept)
+[ -n "$(find "$SHELL_HOME" -mindepth 1 -maxdepth 1 ! -name umbriel -print -quit 2>/dev/null)" ] && installed=true
 login_theme=false
 { [ -e "$SDDM_THEME" ] || [ -e "$SDDM_CONF" ] || [ -e /etc/pam.d/parallax ] || [ -d /var/lib/parallax ]; } && login_theme=true
 umb_on=false
@@ -252,21 +254,28 @@ for p in $(pgrep -u "$(id -u)" -f 'quickshell -p [^ ]*/shell/shell\.qml' 2>/dev/
 pkill -u "$(id -u)" -f '^(/bin/)?sh [^ ]*/parallax native-run$' 2>/dev/null
 pkill -u "$(id -u)" -x parallax-bar 2>/dev/null && stopped=true
 [ "$stopped" = true ] && done_ "shell stopped"
-# a folder of Parallax's shell gone, when that's what it is; what couldn't be moved out of it stays
+# a folder of Parallax's shell gone, when that's what it is; what couldn't be moved out of it stays.
+# Umbriel itself, which the updater keeps in a folder of its own inside the shell's (umbriel/: its
+# versions and state), is not taken with it: the program stays, as the list above says. So do its
+# shims, ~/.local/bin/umbriel and ~/.local/bin/start-umbriel (links into that folder)
 drop_shell_dir() {
     [ -e "$1" ] || [ -L "$1" ] || return 0
+    local keep_umbriel=false
+    [ "$1" = "$SHELL_HOME" ] && [ -d "$1/umbriel" ] && keep_umbriel=true
+    # (nothing else left in it: nothing to do, and nothing to warn about)
+    if [ "$keep_umbriel" = true ] && [ -z "$(find "$1" -mindepth 1 -maxdepth 1 ! -name umbriel -print -quit)" ]; then return 0; fi
     if ! { [ -e "$1/bin/parallax" ] || [ -f "$1/install/source.env" ] || [ -f "$1/version.txt" ] || [ -d "$1/shell/scripts" ] || [ -d "$1/src/scripts" ]; }; then
         rmdir "$1" 2>/dev/null || warn "$1 doesn't look like Parallax's, so it was left"
+        return 0
+    fi
+    if [ "$keep_umbriel" = true ]; then
+        find "$1" -mindepth 1 -maxdepth 1 ! -name umbriel -exec rm -rf {} +
         return 0
     fi
     rm -rf "$1"
 }
 rm -f "$BIN/parallax" "$BIN/parallax-bar" "$BIN/parallaxd" "$BIN/parallax-next" "$BIN"/.parallax-bar.*
 for d in "$SHELL_HOME" "$SHELL_HOME.old" "$SHELL_HOME.new"; do drop_shell_dir "$d"; done
-# (the title bars' plugin of an older install, built in XDG_DATA_HOME)
-if [ "$DATA/parallax" != "$SHELL_HOME" ] && [ -d "$DATA/parallax/plugins" ]; then
-    rm -f "$DATA/parallax/plugins"/hyprbars.*; rmdir "$DATA/parallax/plugins" "$DATA/parallax" 2>/dev/null
-fi
 rm -rf "$HOME/.local/share/parallax-next" "$CACHE/parallax" "$CACHE/parallax-installer" "$CACHE/parallax-installer.new"
 # (its state folder goes last: what's below still reads its notes)
 if [ -e "$BIN/parallax" ] || [ -L "$BIN/parallax" ] || [ -e "$SHELL_HOME/bin" ]; then warn "some of its files couldn't be deleted: look at $BIN/parallax and $SHELL_HOME"
@@ -356,4 +365,5 @@ echo
 
 echo "${G}${B}Parallax is removed.${X} Log out and pick another desktop at the login screen."
 echo "${D}The packages it installed, and Umbriel, are still there; remove the ones you don't want yourself.${X}"
+[ -d "$SHELL_HOME/umbriel" ] && echo "${D}Umbriel is in ~/.local/share/parallax/umbriel (its links: ~/.local/bin/umbriel, start-umbriel); delete those to remove it too.${X}"
 

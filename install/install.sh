@@ -197,15 +197,25 @@ setup_pam_service
 
 # (the desktops whose setup didn't work: the finish page says so, wizard.sh)
 SETUP_FAILED=()
-# Umbriel itself is not installed here (no apt package, no build): `parallax umbriel update` does it,
-# once it is written. This step makes Parallax's config for it, when it is there.
+# Umbriel itself is not a package and is not built here: Parallax's own updater fetches the release,
+# checks its signature and installs it (docs/UMBRIEL_UPDATER.md). When there is none yet (not in the
+# updater's folder, not the distro image's /opt/parallax/umbriel, not on the PATH) it is asked to,
+# now: `parallax umbriel update --yes`, which also makes the login screen's entry and the
+# screen-sharing portal file once it has installed it. An update of Parallax leaves an Umbriel that is
+# there alone (Settings -> General -> Updates & about, or `parallax umbriel update`, keep it current).
+# Not being able to fetch it (no network, no release published yet) is a warning, not a failure.
+# This step then makes Parallax's config for it, when it is there.
 step "Umbriel"
+if ! umb_present; then
+    umb_fetch || install_warn "$(T "Umbriel couldn't be installed now ({}). Try again with: {}" "${UMB_FETCH_WHY:-?}" "parallax umbriel update")"
+fi
 if umb_present; then
     umb_switch "$UMB_KEYS" || SETUP_FAILED+=(umbriel)
-    # (the login screen's entry for it: needs sudo, which the installer has by now)
+    # (the login screen's entry for it: needs sudo, which the installer has by now. Made again each time,
+    # so its path to the parallax command is the one just installed)
     umb_session_install "$PROJECT_ROOT" "$BIN_DIR/parallax" || install_warn "$(T "The login screen's entry for Parallax couldn't be made ({}); {} starts it from a text console." "$(umb_session_file)" "parallax session")"
 else
-    install_warn "$(T "Umbriel isn't installed on this PC. It is installed and updated by {} (not written yet); once it is there, run {}." "parallax umbriel update" "parallax umbriel on")"
+    install_warn "$(T "Umbriel isn't installed on this PC. Install it with {}; then run {}." "parallax umbriel update" "parallax umbriel on")"
 fi
 
 if [ "$OPT_SDDM" = true ]; then

@@ -35,7 +35,7 @@ KEYBIND_PKGS=(
 )
 
 # the desktop is Umbriel, always. Umbriel is not installed by the package manager nor by this installer: it is
-# fetched, verified and updated by `parallax umbriel update` (not written yet)
+# fetched, verified and updated by `parallax umbriel update` (the installer's Umbriel step runs it)
 
 # a virtual machine (the CPU says so: works with or without systemd)
 vm_here() {
@@ -47,18 +47,27 @@ gpu_node_here() {
     compgen -G "/dev/dri/renderD*" >/dev/null
 }
 
-# Umbriel: on PATH, or in the updater's versioned directory (current -> the installed version)
+# Umbriel: Parallax's own copy (the updater's versioned directory), then the distro image's optional
+# baseline, then the PATH (the same order as umb_bin in umbriel.sh and umbriel_exe in bin/parallax)
 UMBRIEL_HOME="${PARALLAX_UMBRIEL_HOME:-$HOME/.local/share/parallax/umbriel}"
+UMBRIEL_BASELINE="${PARALLAX_UMBRIEL_BASELINE:-/opt/parallax/umbriel}"
 umbriel_bin() {
-    if command -v umbriel >/dev/null 2>&1; then command -v umbriel
-    elif [ -x "$UMBRIEL_HOME/current/bin/umbriel" ]; then echo "$UMBRIEL_HOME/current/bin/umbriel"
+    if [ -x "$UMBRIEL_HOME/current/bin/umbriel" ]; then echo "$UMBRIEL_HOME/current/bin/umbriel"
+    elif [ -x "$UMBRIEL_BASELINE/current/bin/umbriel" ]; then echo "$UMBRIEL_BASELINE/current/bin/umbriel"
+    elif command -v umbriel >/dev/null 2>&1; then command -v umbriel
     else return 1; fi
 }
 compositor_present() { umbriel_bin >/dev/null 2>&1; }
 compositor_name() { echo Umbriel; }
 # (what a prebuilt Umbriel runs on, Xwayland, and xdg-desktop-portal-wlr: screen sharing there, see
-# umb_portals in umbriel.sh. Not umbriel itself. Which libraries the real tarball needs: to check)
-compositor_packages() { echo "seatd libinput libdisplay-info mesa pixman libxkbcommon libdrm wayland xorg-xwayland xdg-desktop-portal-wlr "; }
+# umb_portals in umbriel.sh. Not umbriel itself.)
+# The release tarball bundles wayland, libxkbcommon, libinput, libdrm, libdisplay-info and wlroots
+# (docs/UMBRIEL_RELEASES.md): not here. What it links from the system is, by what its build links
+# (not checked with ldd on a real tarball yet: the first release's smoke test does): seatd (libseat),
+# mesa (gbm, EGL, GLES), pixman, libliftoff, libei, libevdev, mtdev, libwacom, lcms2, jemalloc, cairo,
+# pango, the xcb libraries. libinput stays for the udev rules and callouts its package ships, xkeyboard-config
+# for the keyboard layouts the bundled libxkbcommon reads from /usr/share/X11/xkb.
+compositor_packages() { echo "seatd libinput mesa pixman libliftoff libei libevdev mtdev libwacom lcms2 jemalloc cairo pango libxcb xcb-util-wm xkeyboard-config xorg-xwayland xdg-desktop-portal-wlr "; }
 desktop_packages() { compositor_packages | tr -s ' \t' '\n' | sed '/^$/d'; }
 guess_desktop() { echo umbriel; }
 
@@ -179,8 +188,8 @@ pkg_group_r() {
     REPLY=other
     case "$p" in
         xdg-desktop-portal* | swaylock | wooz* | wmctrl | qt5-wayland | qt6-wayland | qadwaitadecorations-qt6 \
-            | xorg-xwayland | xwayland | libinput | libdisplay-info | mesa* | pixman | libxkbcommon | libdrm \
-            | wayland) REPLY=desktop ;;
+            | xorg-xwayland | xwayland | libinput | mesa* | pixman | libliftoff | libei | libevdev | mtdev | libwacom \
+            | lcms2 | jemalloc | cairo | pango | libxcb | xcb-util-wm | xkeyboard-config) REPLY=desktop ;;
         polkit* | dbus* | seatd | elogind) REPLY=system ;;
         pipewire* | wireplumber | libpulse | pavucontrol | alsa-utils | pamixer | easyeffects | lsp-plugins-lv2 \
             | cava | songrec | playerctl | mpv) REPLY=sound ;;

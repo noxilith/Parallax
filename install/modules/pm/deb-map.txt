@@ -154,13 +154,23 @@ gnome-system-monitor      gnome-system-monitor
 plasma-systemmonitor      plasma-systemmonitor
 btop                      btop
 
-# --- Umbriel: the libraries a prebuilt Umbriel runs on (deps.sh: compositor_packages). Umbriel itself isn't a package ---
+# --- Umbriel: what a prebuilt Umbriel links from the system (deps.sh: compositor_packages). Umbriel itself isn't a
+# package, and its tarball bundles wayland, libxkbcommon, libinput, libdrm, libdisplay-info and wlroots. Names checked
+# against Debian 13 (trixie) only, 2026-12-23 ---
 seatd                     libseat1
-libinput                  libinput10
-libdisplay-info           libdisplay-info3|libdisplay-info2   # (named by its version: testing has 3, Debian 13 has 2)
+libinput                  libinput10 libinput-bin    # (the library is bundled; the udev rules and callouts come from these)
 mesa                      libgbm1 libegl1 libegl-mesa0 libgles2 libgl1-mesa-dri mesa-vulkan-drivers
 pixman                    libpixman-1-0
-libxkbcommon              libxkbcommon0
-libdrm                    libdrm2
-wayland                   libwayland-server0
+libliftoff                libliftoff0
+libei                     libeis1
+libevdev                  libevdev2
+mtdev                     libmtdev1t64
+libwacom                  libwacom9
+lcms2                     liblcms2-2
+jemalloc                  libjemalloc2
+cairo                     libcairo2
+pango                     libpango-1.0-0 libpangocairo-1.0-0
+libxcb                    libxcb1 libxcb-composite0 libxcb-randr0 libxcb-render0 libxcb-res0 libxcb-shape0 libxcb-xfixes0
+xcb-util-wm               libxcb-icccm4 libxcb-ewmh2
+xkeyboard-config          xkb-data
 xorg-xwayland             xwayland

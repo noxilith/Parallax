@@ -707,12 +707,9 @@ run_installer_ui() {
         menu_add item "Keybinds" "$([ "$UMB_KEYS" = parallax ] && v_word "Parallax's" || v_word "Umbriel's")" \
             "$([ "$UMB_KEYS" = parallax ] && echo "Parallax's keys, the same as on niri; Umbriel's own stay where Parallax has none. Keys in your config win." || echo "Umbriel's own keys; Parallax adds its shell's keys where they're free. Keys in your config win.")" umbkeys
         compositor_present && menu_add text "  Umbriel: your config is backed up before anything is changed." \
-            || menu_add text "  Umbriel isn't installed. \`parallax umbriel update\` installs it (not written yet); Parallax's config for it is made once it is there."
+            || menu_add text "  Umbriel isn't installed. The installer fetches it with \`parallax umbriel update\`; Parallax's config for it is made once it is there."
         menu_add item "Packages" "$(v_word "$(app_name terminal "$(app_pick terminal)"), $(app_name browser "$(app_pick browser)"), $(app_name files "$(app_pick files)")…")" \
             "The apps Parallax's keys open (terminal, browser, file manager, task manager), then what else it installs, and how: installed or not." packages
-
-        menu_add gap
-        menu_add head "Extras"
         menu_add item "Login screen" "$(v_on "$OPT_SDDM")" \
             "Parallax's login screen (SDDM), with your wallpaper and colours.$([ "$OPT_SDDM" = true ] && [ -n "$OTHER_DMS" ] && { replace_dm && echo " $(other_dms_named) is switched off for it." || echo " $(other_dms_named) stays the one that starts."; }) Enter for its options." sddm
         if [ "$INSTALL_STATE" = current ]; then
