@@ -483,6 +483,16 @@ class Pack(unittest.TestCase):
         # a second move (rollback, a new version folder) works the same way: only the placeholder was ever rewritten
         self.assertNotIn(self.PH.encode(), slurp(os.path.join(real, "lib", "libfoo.so.1"), "rb"))
 
+    def test_relative_paths_work_as_the_workflow_passes_them(self):
+        # (the workflow runs the packer from the work folder with --source src and --out dist: the script changes
+        # directory while it works, so every path must be made absolute first; run 6 failed on `cp src/LICENSE`)
+        self.build_exe("$ORIGIN/../lib")
+        r = run(["sh", os.path.join(SCRIPTS, "make-umbriel-release.sh"), "--stage", "stage", "--version", "1.1.0",
+                 "--source", "src", "--source-url", "https://example.invalid/umbriel", "--commit", "abc123",
+                 "--out", "relout", "--bundle-needed", self.deps, "--no-patchelf"], cwd=self.tmp)
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertTrue(os.path.exists(os.path.join(self.tmp, "relout", "umbriel-1.1.0-%s.tar.xz" % os.uname().machine)))
+
     def test_the_tarball_check_passes_a_good_pack_and_sees_a_forbidden_string(self):
         self.build_exe("$ORIGIN/../lib")
         self.assertEqual(self.pack("--bundle-needed", self.deps, "--no-patchelf").returncode, 0)

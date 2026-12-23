@@ -72,6 +72,9 @@ case "$version" in *[!0-9A-Za-z.-]* | "") echo "bad version: $version" >&2; exit
 case "$format" in xz|zst) ;; *) echo "--format is xz or zst" >&2; exit 2 ;; esac
 fail() { echo "make-umbriel-release.sh: $*" >&2; exit 1; }
 [ -f "$source/LICENSE" ] || fail "no LICENSE in $source: refusing to package without Umbriel's licence"
+source=$(cd "$source" && pwd)   # (absolute: the script changes directory below)
+mkdir -p "$out"; out=$(cd "$out" && pwd)
+[ -z "$licence_dir" ] || { [ -d "$licence_dir" ] || fail "--licence-dir $licence_dir: not a folder"; licence_dir=$(cd "$licence_dir" && pwd); }
 tree="$stage$PLACEHOLDER"
 [ -x "$tree/bin/umbriel" ] || fail "$tree/bin/umbriel isn't there: was the build configured with --prefix=PLACEHOLDER and installed with DESTDIR?"
 
