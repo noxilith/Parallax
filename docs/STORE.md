@@ -109,21 +109,21 @@ parallax-bar (user, in the shell)                        root                   
 ## 4. Screens
 
 A window of **1040 x 720** (the shell zooms menus down on small screens as it does for Settings), a rail of
-five entries on the left (200 px), the content on the right, a search box always at the top of the content.
+four entries on the left (188 px: Home, Installed, Updates, Settings), the content on the right, a search box always at the top of the content.
 
 | Screen | Content |
 |---|---|
-| **Home** | *Featured*: up to 6 large cards from the curated list (picture, name, one line, the Install button), with left and right arrows; *Collections*: a row of tiles per curated collection (e.g. "Create", "Play"); *Categories*: a grid of chips (Games, Graphics, Internet, Office, Multimedia, Development, System, Utilities, Education), each opens a result list. Without a curated list it shows *Popular picks* chosen by a fixed built-in list of well-known app ids that happen to exist in the catalogue, then the categories. |
-| **Search** | Results list as you type (after 2 letters, 150 ms after the last key), best matches first. A row: icon, name, one line of summary, source badges (Debian, Flatpak), and a button (Install, Open, Update, "Installing 40%"). A category chip filters. |
-| **App page** | Large icon, name, developer, the **source switch** (Debian / Flatpak pills when both exist, with the reason for the default underneath), the main button (Install / Open / Update / Remove), a screenshot strip (thumbnails, Enter or a click shows the large one, arrows move), the description, an information table: version, download size, installed size, licence, homepage, source and remote, *Permissions* for Flatpaks (Network, Files: home, Devices, Sound, Display, "can talk to": ...), "This will also remove ..." for deb removals (from forge's dry run), verified publisher for Flathub ("Verified: jan.ai"), age rating if given. |
-| **Installed** | Both sources in one list, sorted by name, filtered by the search box. Each row: Update (if one is waiting), Open, **Remove** (two presses: the first turns the button into "Remove?" for 4 s, the way the AppImages window asks for Delete). Packages that are not apps (no AppStream component) are not listed: a *Show system packages* switch shows them (deb only) so a package installed from the terminal can still be removed here. |
-| **Updates** | One list of everything that can be updated, both sources; **Update all** (one deb job through the helper, one Flatpak job); *Check now* (refreshes the Flatpak appstream and, through the helper, forge's lists); the time of the last check. |
+| **Home** | *Featured*: up to 6 large cards from the curated list (picture, name, one line, the Install button), with left and right arrows; *Collections*: a row of tiles per curated collection (e.g. "Create", "Play"); *Categories*: a grid of chips (Internet, Sound and video, Graphics, Games, Office, Development, Education, System, Utilities, Command-line tools; only those that have apps), each opens a result list. Without a curated list it shows *Popular picks* chosen by a fixed built-in list of well-known app ids that happen to exist in the catalogue, then the categories. |
+| **Search** | Results list as you type (every key searches the in-memory catalogue: a few milliseconds), best matches first. A row: icon, name, one line of summary, source badges (Debian, Flatpak), and a button (Install, Open, Update, "Installing 40%"). A category chip filters. |
+| **App page** | Large icon, name, developer, the **source switch** (Debian / Flatpak pills when both exist, with the reason for the default underneath), the main button (Install / Open / Update / Remove), a screenshot strip (thumbnails; a click or Left/Right selects one and shows its caption; no full-size view in part 1), the description, an information table: installed version, version, download size, installed size, licence, source, package, homepage, *Permissions* for Flatpaks (Network, Files: home, Devices, Sound, Display, "can talk to": ..., the broad ones marked), "Removing it also removes ..." for deb removals (from forge's dry run, shown after the first press of Remove), the owner's note from the curated list, verified publisher for Flathub ("Verified: jan.ai"). |
+| **Installed** | Both sources in one list, sorted by name, filtered by the search box. Each row: Update (if one is waiting), Open, **Remove** (two presses: the first turns the button into "Remove?" for 4 s, the way the AppImages window asks for Delete). Packages that are not apps (no AppStream component) are not listed; a *Show system packages* switch in the settings adds a read-only list of the installed Debian packages (names and versions; removing one from there is not in part 1). |
+| **Updates** | One list of everything that can be updated, both sources; **Update all** (one deb job through the helper, one Flatpak job); *Check now* (refreshes the Flatpak appstream and, through the helper, forge's lists, which asks for the password); libraries and system parts that have updates are counted ("and N other Debian packages") and are taken by **Update all**. |
 | **Settings** | *Sources*: Debian (on/off), Flatpak (on/off); *Flathub*: remote present or not, with "Add Flathub for me" (`flatpak remote-add --user --if-not-exists`); *When both exist, prefer*: Automatic / Debian / Flatpak; *Update Flatpak apps by themselves* (daily, quietly); *Cache*: size, last refresh per source, *Refresh now*, *Clear*; *The curated list*: version (serial), date, "verified" or the reason it is not. |
 
-Opened from: the launcher (a `parallax-store.desktop` entry, so the dock can pin it too), the command
-`parallax store`, the IPC `parallax msg store`, Settings → Software ("The Parallax Store: Open") and the
-Umbriel / AppImages-style update notice (a click on "N app updates" opens the Updates screen). An optional
-argument opens a screen or an app: `parallax store updates`, `parallax store app <id>`.
+Opened from: the launcher (a `parallax-store.desktop` entry, "Parallax Store", so the dock can pin it too), the command
+`parallax store`, the shell's IPC `parallax msg store`, and Settings → Software ("The Parallax Store: Open"). An optional
+argument opens a screen or an app: `parallax store updates|installed|settings`, `parallax store app <id>`. **Not in part 1**:
+a bar module or island notice for waiting updates, and a start-menu rail button (the rail has a fixed set of five).
 
 ### Keyboard and accessibility
 
@@ -131,10 +131,13 @@ The shell draws everything itself, so there is **no AT-SPI tree and no screen re
 limit of the shell, not something this window can fix; it is said here so nobody believes otherwise. What the
 window does give:
 
-- every action reachable without a pointer: `Tab`/`Shift+Tab` and the arrows move a visible focus ring over
-  the buttons, rows and tiles; `Enter` or `Space` presses; `/` or `Ctrl+F` focuses the search box (as does
-  typing a letter on Home, Search or Installed); `Esc` goes back one level (app page to the list, a typed
-  search to empty, then closes the window); `Alt+Left` also goes back; `Ctrl+1` to `Ctrl+5` pick the rail screens;
+- every action reachable without a pointer: `Tab`/`Shift+Tab` move a visible focus ring over the buttons, rows,
+  tiles and toggles in the order they are drawn (scrolling to keep it in view), `Enter` or `Space` presses what has
+  it; any printable key is typed into the search box (it is always the keyboard's; on Home and Installed it
+  starts a search or filters); `Esc` goes back one step (first a pending "Remove?", then the screen before, then
+  an emptied search, then the window closes); `Alt+Left` also goes back; `Up`/`Down`/`PgUp`/`PgDn`/`Home`/`End`
+  scroll; `Left`/`Right` turn the featured card on Home and pick a screenshot on an app's page (while the search box is empty);
+  `Ctrl+1` to `Ctrl+4` pick Home, Installed, Updates, Settings;
 - the two-press confirmation for Remove, and destructive actions that never act on one key press alone;
 - text sized by the shell's scale and drawn in its theme colours (the shell's light, dark and high-contrast
   themes apply); status is never shown by colour alone (badges and buttons have words);
@@ -169,7 +172,7 @@ Installed     { source, pkg, version, held, update_to: Option<version> }
 | Source | Catalogue | Installed state | Sizes | Icons / pictures |
 |---|---|---|---|---|
 | Flatpak | `~/.local/share/flatpak/appstream/flathub/<arch>/active/appstream.xml.gz`, streamed (never held whole) | `flatpak list --user --app --columns=application,version,branch,origin` (and `--system`: shown, not managed) | `flatpak remote-ls` columns; `remote-info` for one app | `active/icons/128x128/<id>.png` on disk; screenshots by `curl` into the cache |
-| Debian | DEP-11 `Components-<arch>.yml.gz` of the system's suite (from `/etc/os-release` `VERSION_CODENAME`, `Types: deb` entries of `/etc/apt/sources.list*` for the base URL, default `https://deb.debian.org/debian`), joined with `forge list --all` so only what the repositories really offer is shown, with its real version | `forge list --installed`, `forge list --upgradable` | `forge show <pkg>` on the app page | single files below `MediaBaseUrl`, by `curl` into the cache |
+| Debian | DEP-11 `Components-<arch>.yml.gz` of the components `main`, `contrib` and `non-free` (only `main` is required) of the system's suite (the first https `deb` line or deb822 stanza of `/etc/apt/sources.list` and `sources.list.d/*` names the archive and suite; else `https://deb.debian.org/debian` and `VERSION_CODENAME` of `/etc/os-release`), joined with `forge list --all` so only what the repositories really offer is shown, with its real version | `forge list --installed`, `forge list --upgradable` | `forge show <pkg>` on the app page | single files below `MediaBaseUrl`, by `curl` into the cache |
 
 Only components of type `desktop-application` and `console-application` (the latter behind a *Command-line
 tools* category) are catalogue entries. Runtimes, extensions, addons, fonts, drivers and codecs are not. Flathub
@@ -304,8 +307,8 @@ stays. `gpgv` is added to Depends (it is small, and apt's own dependency on Debi
 |---|---|---|
 | `state.json` | last refresh time and last error per source, language of the indexes, sizes | never |
 | `flatpak.index.json`, `flatpak.detail.jsonl` | the compact catalogue and the details file (one JSON line per app, found by offset) | rebuilt when flatpak's `appstream.xml.gz` changes (mtime and size) or the language changes |
-| `debian.index.json`, `debian.detail.jsonl`, `debian-dep11.yml.gz` | the same for Debian, and the raw download | the raw file after **7 days**, then asked again (a `HEAD` first: `If-Modified-Since`) |
-| `curated.json`, `.sig`, `curated.state.json` | the newest verified list and the highest serial seen | after **6 hours** it is asked again; the cached one is used meanwhile and forever when offline |
+| `debian.index.json`, `debian.detail.jsonl`, `debian-dep11-<component>.yml.gz` (`main`, `contrib`, `non-free`), `release/` | the same for Debian, the raw downloads, and the signed Release file they were checked against | the raw files after **7 days**, then fetched again; an index is rebuilt when a raw file or the language changed. forge's own lists decide, at every opening, which of the apps are really offered, and their version |
+| `curated/curated.json`, `.sig`; the highest serial seen is in `state.json` | the newest verified list | after **6 hours** it is asked again; the cached one is used meanwhile and forever when offline |
 | `icons/<source>/<name>.png`, `shots/<sha>.<ext>` | pictures | **14 days** since last use, and the folder is kept under **250 MB** (oldest unused first) |
 | `sizes.json` | download and installed sizes for Flatpak (from `remote-ls`) | 24 hours |
 
@@ -315,14 +318,17 @@ Rules:
   background. A visible line says how old: "Catalogue from 3 days ago".
 - **Offline**: when `net::off()` is true (Settings → General → Internet lookups), or a request fails, nothing
   is asked of the network: the window works from the cache; pictures not yet cached are letter tiles / empty
-  frames; a banner says "Internet lookups are off: showing what is saved" and offers *Refresh now*, which is an
-  explicit user action and is allowed (the About card's own wording: "updates you start yourself aren't
-  touched"). Installing and updating are explicit user actions too and are never blocked by the switch;
-  flatpak and forge fetch their own data (the Store cannot and does not stop that).
-- **Background refresh** happens only when the window is open, at most once an hour, never when lookups are
-  off. The shell itself starts nothing at login for the Store, except the optional daily Flatpak update (below).
-- **Auto-update of Flatpaks** (`store.autoUpdate`, default off): once a day while the shell runs and lookups are
-  on, `flatpak --user update -y --noninteractive`, quietly; a notification says what was updated. Debian packages
+  frames; the header says "Internet lookups are off" and the lists say what is not available. *Refresh now* and
+  *Check now* are lookups too and are disabled while the switch is off: the shell's one door to the internet
+  (`net.rs`) is the rule, with no exception for a button. Installing, removing and updating are **not** lookups:
+  they are programs the user starts (flatpak, forge through the helper), as the About card says ("updates you
+  start yourself aren't touched"), and they are never blocked by the switch; they need the network and fail
+  with "There is no connection" if it is not there.
+- **Background refresh** happens only when the window is open, at most once an hour (`state.last_attempt`), never when
+  lookups are off; what is stale on disk is rebuilt without the network. The shell itself starts nothing at login for the
+  Store, except the optional daily Flatpak update (below).
+- **Auto-update of Flatpaks** (`store.autoUpdate`, default off): five minutes after the shell starts, and then once a day while it runs and lookups are
+  on, `flatpak update --user -y --noninteractive`, quietly (the result goes to the shell's log; no notification in part 1). Debian packages
   are not updated by the Store on its own: forge's own timer (`forge-update.timer`, security updates) is the
   place for that.
 - The raw downloads and indexes are all re-creatable; *Clear cache* deletes the folder.
@@ -367,7 +373,8 @@ parallax-store-helper update                 forge --yes update --check   (refre
   The helper refuses (exit 3) if: the dry run fails or its output cannot be recognised (fail closed); a package in
   the plan is on the **protected list** (below); the plan removes more than **40** packages; or a name asked for is
   not installed. forge's own refusal for essential and held packages is the first line of defence; this is the second.
-  **Protected**: any package forge shows as `Essential: yes`; and `forge`, `parallax`, `parallax-*`, `dpkg`, `apt`,
+  **Protected**: any package dpkg lists as `Essential: yes` or with Priority `required` or `important` (one
+  `dpkg-query -W` call over the packages of the plan, `/usr/bin/dpkg-query` by absolute path); and `forge`, `parallax`, `parallax-*`, `dpkg`, `apt`,
   `apt-*`, `libc6`, `base-files`, `base-passwd`, `bash`, `dash`, `coreutils`, `util-linux`, `login`, `passwd`,
   `sudo`, `polkitd`, `pkexec`, `policykit-1`, `dbus`, `dbus-user-session`, `dbus-daemon`, `systemd`, `systemd-sysv`, `udev`,
   `init`, `grub-*`, `shim-*`, `linux-image-*`, `linux-base`, `initramfs-tools`, `sddm`, `umbriel*`, `xwayland`,
@@ -384,7 +391,8 @@ parallax-store-helper update                 forge --yes update --check   (refre
   `parallax-store-helper` (no dependency; if `/dev/log` is missing it logs to stderr).
 - **Exit codes**: 0 done; 2 refused: bad verb or arguments (nothing was run); 3 refused by policy (protected or
   too many packages, not installed); 4 forge failed (the forge exit code is in the last line); 5 another forge or
-  dpkg is running (`/var/lib/dpkg/lock-frontend` held; the helper does not wait); 6 could not start forge.
+  dpkg is running (forge says "another forge is running" or "another program is installing packages"; the helper does not wait,
+  and does not try the lock itself: dpkg's lock is an fcntl lock a second look from here could not see); 6 could not start forge.
   pkexec's own: 126 the user dismissed the prompt or is not authorised, 127 not authorised / no agent.
 - No `--purge`, no `autoremove`, no `hold`, no `snapshot`, no `fix`, no `full-upgrade`, no `.deb` files, no
   `-t release`: the helper cannot be turned into a general root shell for package management. (`forge fix`
@@ -400,9 +408,9 @@ cannot touch files, and cannot run anything but forge.
 
 ## 9. Installing Flatpaks (no root)
 
-- Always `flatpak --user`. **Install**: `flatpak --user install -y --noninteractive flathub -- <id>` (the
+- Always `--user`. **Install**: `flatpak install --user --noninteractive -y flathub -- <id>` (the
   remote name `flathub` is fixed; the command is `install [OPTION...] [REMOTE] REF...` and `--` is honoured),
-  **remove** `flatpak --user uninstall -y --noninteractive -- <id>`, **update** `flatpak --user update -y --noninteractive [-- <id>]`.
+  **remove** `flatpak uninstall --user --noninteractive -y -- <id>`, **update** `flatpak update --user --noninteractive -y [-- <id>]`.
   `--delete-data` is never passed on remove (user data is kept; the app page says so).
 - Ids are validated (`names::flatpak_id`): 3 to 255 bytes, at least two dot-separated elements, each
   `[A-Za-z_][A-Za-z0-9_-]*`, no leading `-`. Branches other than the one the catalogue gave are never passed.
@@ -521,12 +529,20 @@ packaging of the new files.
 ## 15. What part 1 does and does not do
 
 Done: this design; catalogue parsing (Flathub XML, Debian DEP-11 YAML), the curated list (parse, validate, signature
-check by `gpgv`), merge, source choice, search, categories; installed-state queries; the job queue and progress
-parsing; the helper, the policy file and the packaging; the window with Home, Search, App page, Installed, Updates and
-Settings, keyboard use, offline banner, i18n entries.
+check by `gpgv`, serial rule), merge, source choice, search, categories; installed-state queries; the job queue and
+its progress and error reading; the root helper, its polkit action and its Debian packaging; the window with Home,
+Search, App page, Installed, Updates and Settings, keyboard use, offline behaviour, the launcher entry, the
+`parallax store` command, the Settings button, i18n entries (English only, see section 12).
 
 Not done in part 1: screenshots shown full size (the strip shows thumbnails; a click selects, no lightbox), ratings
-and reviews (neither source has them, Flathub's are not in AppStream), per-app data deletion on remove, repair (`forge
-fix`) from the window, system (not `--user`) Flatpak management, other Flatpak remotes (only `flathub`), `.deb` or
-`.flatpakref` files dropped on the window, purge of configuration, forge snapshots, a bar module showing the update
-count, translations of the new strings, a screen reader.
+and reviews (neither source has them), a bar module or island notice for waiting updates, per-app data deletion on
+remove, repair (`forge fix`) from the window, removing a system package from the read-only list, system (not
+`--user`) Flatpak management, other Flatpak remotes (only `flathub`), `.deb` or `.flatpakref` files dropped on the
+window, purge of configuration, forge snapshots, a notification when the daily Flatpak update ran, translations of the
+new strings, a screen reader, moving the window by dragging its header (the AppImages window can be), the installer
+(`install.sh`, from a tree) setting up the root helper (only the package does: from a tree, Debian packages cannot
+be installed from the Store, Flatpaks can).
+
+Verified without a compositor (what `cargo test store` and the helper's `cargo test` run): every parser against real
+trimmed data, every rule of the design above, the helper against a fake forge, the job state machine, and every screen
+painted into a buffer (`PARALLAX_STORE_DUMP=dir cargo test dump_screens -- --ignored` writes them as pictures).

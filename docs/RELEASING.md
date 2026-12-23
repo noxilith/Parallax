@@ -53,6 +53,16 @@ PARALLAX_RELEASE_URL=https://github.com/noxilith/Parallax/releases/latest/downlo
 
 The repository is `noxilith/Parallax`.
 
+### The Store's curated list is not part of a release
+
+The Store (`docs/STORE.md`) reads a signed list of featured apps, collections and hidden apps from
+`store_url` (`/etc/parallax/update.conf`, `PARALLAX_STORE_URL` at build time; empty: nothing is fetched). Its two files
+are the assets of a rolling GitHub release with a fixed tag, `store-data`, so changing the front page needs no
+Parallax release: edit `store/curated.json` (raise `serial`), run `scripts/sign-store-curated.sh --sign KEYID` (it
+checks the list, signs it with the same release key as the manifest, and writes `release/store-data/`), and replace the
+two assets of `store-data`. A client keeps the highest `serial` it has accepted and refuses a lower one. The package carries
+a baseline copy (`/usr/share/parallax/store/`) only when `store/curated.json.sig` is committed next to the list.
+
 ## 3. One-time setup
 
 1. **The repository on GitHub**, created by its owner. Add it as a remote

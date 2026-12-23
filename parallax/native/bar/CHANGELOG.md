@@ -5,6 +5,14 @@ Updates & about. Parallax is a modified version of Monolith by apolloKapa
 (https://github.com/apolloKapa/monolith), forked from Monolith 8.1.0: the entries from 8.1.0 down
 are Monolith's own, kept unchanged as the history of the code Parallax started from.
 
+## Unreleased
+### The Parallax Store
+- New: the Parallax Store, the shell's own app installer (launcher, dock, `parallax store`, Settings → Software). Debian packages are installed with forge through a small polkit-authorised helper; Flatpaks come from Flathub, installed for you alone, no password.
+- Home with featured apps, collections and categories, search, an app page (description, screenshots, sizes, version, what a Flatpak may do), Installed with Remove, Updates with Update all, and its own settings.
+- When an app is in both sources the Store picks one (already installed, your choice, the owner's, then Debian) and says why; the app page switches.
+- It keeps a cache on disk, works offline, and asks the internet nothing while Settings → General → Internet lookups is off.
+- The featured list is signed with the release key and checked before it is read.
+
 ## 0.1.0 (22 December 2026)
 ### Parallax
 - First Parallax release: Monolith 8.1.0 turned into the desktop shell for Umbriel on a Debian-based distro.
