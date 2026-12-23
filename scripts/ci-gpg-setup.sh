@@ -44,7 +44,7 @@ verify_sig() { # signature, file, keyring
 }
 
 [ ! -e "$home" ] || { echo "ci-gpg-setup: $home exists already" >&2; exit 1; }
-mkdir -m 700 -p "$home"
+mkdir -p "$home" && chmod 700 "$home"
 export GNUPGHOME="$home"
 echo "allow-loopback-pinentry" > "$home/gpg-agent.conf"
 printf 'pinentry-mode loopback\n' > "$home/gpg.conf"
