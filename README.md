@@ -53,12 +53,13 @@ nice -n 19 cargo test -j2
 ```
 
 - The committed `Cargo.lock` needs **Rust 1.89 or newer** (the installer checks this too:
-  `pm_rust_ready`). Debian 13's own is 1.85; use `rustc-web`/`cargo-web` or rustup.
+  `pm_rust_ready`). Debian 13's own is 1.85; use `rustc-web`/`cargo-web` or rustup (checked with 1.100.1:
+  [docs/BUILD.md](docs/BUILD.md)).
 - The default `reader` feature (the capture menu's text reader, PaddleOCR through `rten`) needs
   **1.94**. With an older Rust build with `--no-default-features`; tesseract then reads text (the
   installer does this by itself).
 - Libraries on Debian: `libxkbcommon-dev libpam0g-dev pkg-config gcc`.
-- Tests: 6 of the 469 fail in a debug build on the machine this was checked on, and fail the same
+- Tests: 6 of the 516 (44 more are ignored) fail in a debug build on the machine this was checked on, and fail the same
   way on the untouched Monolith 8.1.0 source: two speed limits (`aqua`, `finish`), three that need
   an ffmpeg with the webp encoder and a given `ffmpeg` version (`ff`, `wconvert` x2), and
   `prefs::bedrock_anim_roundtrip`, which passes alone and fails when run with the whole suite.
