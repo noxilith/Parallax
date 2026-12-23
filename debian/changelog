@@ -6,6 +6,6 @@ parallax (0.1.0) trixie; urgency=medium
   * Umbriel is not a dependency: Parallax's own updater installs it into
     ~/.local/share/parallax/umbriel.
   * Made for SingularitySYS V2 and installed with forge (a .deb file given on
-    the command line: forge install ./parallax_0.1.0_amd64.deb).
+    the command line: forge --yes install ./parallax_0.1.0_amd64.deb).
 
  -- Parallax packagers <parallax@singularitysys.invalid>  Wed, 23 Dec 2026 06:00:00 +0000

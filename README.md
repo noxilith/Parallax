@@ -57,7 +57,7 @@ service (`/etc/pam.d/parallax`) and the login screen's session entry
 
 ```sh
 scripts/build-deb.sh                        # release build of the shell, then dist/parallax_<version>_<arch>.deb
-sudo forge install ./dist/parallax_0.1.0_amd64.deb
+sudo forge --yes install ./dist/parallax_0.1.0_amd64.deb
 ```
 
 The package `parallax` (`debian/`) installs the shell (`/usr/bin/parallax-bar`), the command

@@ -110,4 +110,4 @@ say "made $deb ($(du -h "$deb" | cut -f1))"
 sha256sum "$deb"
 say "control:"; dpkg-deb -I "$deb" | sed -n '/^ Package:/,/^ Description:/p' | head -n 30
 say "members: $(ar t "$deb" | tr '\n' ' ')"
-say "to publish it: docs/RELEASING.md (scripts/make-release.sh writes the manifest). To try it on SingularitySYS:  sudo forge install ./$deb"
+say "to publish it: docs/RELEASING.md (scripts/make-release.sh writes the manifest). To try it on SingularitySYS:  sudo forge --yes install ./$deb"

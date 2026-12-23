@@ -3,7 +3,7 @@
 # A release of the Parallax repository on GitHub carries three files:
 #   parallax_<version>_<arch>.deb     the package
 #   parallax-manifest.json            what is in it: version, size, sha256, where the .deb is
-#   parallax-manifest.json.sig        its signature (gpgv, the key in /usr/share/parallax/keyrings)
+#   parallax-manifest.json.sig        its signature (gpgv, the key in /usr/share/parallax/keyrings/parallax-release.gpg)
 # release_url is the folder they are served from: for the newest release of a repository on GitHub
 #   https://github.com/<owner>/<repo>/releases/latest/download
 # It is not built into any program. It is read from this file, from ~/.config/parallax/update.conf

@@ -12,3 +12,4 @@ target/
 /debian/debhelper-build-stamp
 /debian/files
 /debian/third-party-crates.txt
+/release/

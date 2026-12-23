@@ -49,10 +49,11 @@ override_dh_auto_install:
 	sed 's|@RELEASE_URL@|$(PARALLAX_RELEASE_URL)|' debian/conf/update.conf.in > $(D)/etc/parallax/update.conf
 	chmod 644 $(D)/etc/parallax/update.conf
 	install -Dm644 debian/conf/umbriel.conf $(D)/etc/parallax/umbriel.conf
-	# the pinned key Umbriel's manifest is checked with (docs/UMBRIEL_UPDATER.md, 4.1): only when the
-	# packager has put it in packaging/keyrings
-	if [ -f packaging/keyrings/umbriel-release.gpg ]; then \
-	  install -Dm644 packaging/keyrings/umbriel-release.gpg $(SHARE)/keyrings/umbriel-release.gpg; fi
+	# the pinned keys the manifests are checked with (docs/UMBRIEL_UPDATER.md 4.1, docs/RELEASING.md): only
+	# those the packager has put in packaging/keyrings (public keys; `gpg --export KEYID`)
+	for k in umbriel-release parallax-release; do \
+	  if [ -f packaging/keyrings/$$k.gpg ]; then install -Dm644 packaging/keyrings/$$k.gpg $(SHARE)/keyrings/$$k.gpg; fi; \
+	done
 	# the crates the program is built from, and their licences (made by scripts/build-deb.sh)
 	if [ -f debian/third-party-crates.txt ]; then \
 	  install -Dm644 debian/third-party-crates.txt $(D)/usr/share/doc/parallax/third-party-crates.txt; fi
