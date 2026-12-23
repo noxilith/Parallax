@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Small, careful edits to files that are yours too (.bashrc, .profile, mimeapps.list …), and the
-# record of the files Monolith made: shared by the installer (deploy.sh) and `monolith remove`.
+# record of the files Parallax made: shared by the installer (deploy.sh) and `parallax remove`.
 # Every edit is written next to the file and renamed over it, so one that fails changes nothing.
 
 # the file itself, when this is a link to one kept elsewhere (a dotfiles folder)
@@ -11,7 +11,7 @@ real_file() { readlink -f "$1" 2>/dev/null || printf '%s\n' "$1"; }
 file_through() {
     local at tmp
     at="$(real_file "$1")"; shift
-    tmp="$at.monolith-new.$$"
+    tmp="$at.parallax-new.$$"
     if cp -p "$at" "$tmp" 2>/dev/null && "$@" < "$at" > "$tmp" && mv -f "$tmp" "$at"; then return 0; fi
     rm -f "$tmp"
     return 1
@@ -21,7 +21,7 @@ file_through() {
 file_write() {
     local at tmp
     at="$(real_file "$1")"
-    tmp="$at.monolith-new.$$"
+    tmp="$at.parallax-new.$$"
     { [ ! -e "$at" ] || cp -p "$at" "$tmp" 2>/dev/null; } && cat > "$tmp" && mv -f "$tmp" "$at" && return 0
     rm -f "$tmp"
     return 1
@@ -40,7 +40,7 @@ marked_block() {
 
 # marked_block_drop FILE START END: those blocks (and the empty line put before each) taken out.
 # 0: gone; 1: there was none; 2: not whole, so nothing is touched (what is yours can't be told from
-# what is Monolith's: taking it "to the end" took the rest of the file); 3: it couldn't be written
+# what is Parallax's: taking it "to the end" took the rest of the file); 3: it couldn't be written
 marked_block_drop() {
     local r=0
     marked_block "$@" || r=$?
@@ -55,10 +55,10 @@ marked_block_drop() {
         END { if (blank) print held }' || return 3
 }
 
-# --- the files Monolith made ----------------------------------------------------------------------
-# (kept with their checksum: `monolith remove` takes away the ones still as it made them, never one
+# --- the files Parallax made ----------------------------------------------------------------------
+# (kept with their checksum: `parallax remove` takes away the ones still as it made them, never one
 # that was there before, or one you changed since)
-MADE_FILES="${XDG_STATE_HOME:-$HOME/.local/state}/monolith/made-files"
+MADE_FILES="${XDG_STATE_HOME:-$HOME/.local/state}/parallax/made-files"
 
 made_note() {
     local sum list
@@ -68,7 +68,7 @@ made_note() {
 }" "$sum" "$1" | file_write "$MADE_FILES"
 }
 
-# 0: Monolith made it, and it's as it was made; 1: changed since; 2: not one Monolith noted
+# 0: Parallax made it, and it's as it was made; 1: changed since; 2: not one Parallax noted
 made_same() {
     local sum
     sum="$(MADE_F="$1" awk -F '\t' '$2 == ENVIRON["MADE_F"] { print $1; exit }' "$MADE_FILES" 2>/dev/null)"

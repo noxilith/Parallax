@@ -6,7 +6,7 @@ PM_MODULES_DIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")/pm"
 # Artix's filesystem package ships only that one)
 OS_RELEASE=/etc/os-release
 [ -f "$OS_RELEASE" ] || OS_RELEASE=/usr/lib/os-release
-# (pm_detect is install.sh's: it needs it before the rest of the installer is downloaded. `monolith
+# (pm_detect is install.sh's: it needs it before the rest of the installer is downloaded. `parallax
 # new wm` reads it from there)
 declare -f pm_detect >/dev/null || eval "$(sed -n '/^pm_detect() {/,/^}/p' "$(dirname "$(dirname "$PM_MODULES_DIR")")/install.sh")"
 if ! pm_detect; then printf '\e[31m[ ERROR ]\e[0m %s\n' "$PM_WHY" >&2; exit 1; fi

@@ -7,7 +7,7 @@ REQUIRED_PKGS=(
     "bluez" "bluez-utils" "libnotify" "networkmanager" "lm_sensors" "bc" "matugen"
     "pipewire" "wireplumber" "pipewire-pulse" "pipewire-alsa" "libpulse" "python"
     "imagemagick" "wget" "file" "git" "psmisc"
-    "procps-ng"          # pgrep, pkill: the installer and the monolith command find the shell with them (a minimal Fedora has none)
+    "procps-ng"          # pgrep, pkill: the installer and the parallax command find the shell with them (a minimal Fedora has none)
     "ttf-jetbrains-mono" # a font the shell can write with, whatever the system's own default is (a Type 1 or
                          # bitmap default sans left the whole shell without a word in it); the terminal's font too
     "fontconfig"         # fc-match, fc-list: how the shell finds fonts
@@ -25,7 +25,7 @@ REQUIRED_PKGS=(
     "curl"               # the weather, lyrics, the GitHub widget, downloads (in Arch's base; not everywhere)
 )
 
-# what the Monolith keybinds/autostart call ("a|b": use a from the repos, else b). The apps the
+# what the Parallax keybinds/autostart call ("a|b": use a from the repos, else b). The apps the
 # keys open (terminal, browser, file manager, task manager) are picked: apps.sh
 KEYBIND_PKGS=(
     "jq" "cliphist" "wl-clipboard" "playerctl" "brightnessctl"
@@ -35,7 +35,7 @@ KEYBIND_PKGS=(
 )
 
 # the desktop is Umbriel, always. Umbriel is not installed by apt nor by this installer: it is
-# fetched, verified and updated by `monolith umbriel update` (not written yet)
+# fetched, verified and updated by `parallax umbriel update` (not written yet)
 
 # a virtual machine (the CPU says so: works with or without systemd)
 vm_here() {
@@ -48,7 +48,7 @@ gpu_node_here() {
 }
 
 # Umbriel: on PATH, or in the updater's versioned directory (current -> the installed version)
-UMBRIEL_HOME="${PARALLAX_UMBRIEL_HOME:-$HOME/.local/share/monolith/umbriel}"
+UMBRIEL_HOME="${PARALLAX_UMBRIEL_HOME:-$HOME/.local/share/parallax/umbriel}"
 umbriel_bin() {
     if command -v umbriel >/dev/null 2>&1; then command -v umbriel
     elif [ -x "$UMBRIEL_HOME/current/bin/umbriel" ]; then echo "$UMBRIEL_HOME/current/bin/umbriel"
@@ -98,8 +98,8 @@ resolve_pkg() {
 # the full list for the current menu choices
 # ── how each package is installed (Packages overview): c compile / install, b binary (Gentoo:
 # its prebuilt package from Gentoo's binhost when one matches, else it's compiled), x off (not
-# installed by Monolith). Kept in ~/.config/monolith/package-picks, a line per package changed
-PKG_PICKS_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/monolith/package-picks"
+# installed by Parallax). Kept in ~/.config/parallax/package-picks, a line per package changed
+PKG_PICKS_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/parallax/package-picks"
 declare -gA PKG_PICK=()
 picks_load() {
     PKG_PICK=()
@@ -113,7 +113,7 @@ picks_save() {
     mkdir -p "$(dirname "$PKG_PICKS_FILE")"
     local name
     {
-        echo "# how Monolith installs these (the installer's Packages overview): c compile, b binary, x off"
+        echo "# how Parallax installs these (the installer's Packages overview): c compile, b binary, x off"
         for name in "${!PKG_PICK[@]}"; do
             [ "${PKG_PICK[$name]}" != c ] && echo "$name ${PKG_PICK[$name]}"
         done | sort
@@ -144,7 +144,7 @@ pkg_needed() {
 }
 picks_load
 
-# every package Monolith wants, whatever its pick (the overview lists these)
+# every package Parallax wants, whatever its pick (the overview lists these)
 all_target_packages() {
     local project_root="$1" p
     for p in "${REQUIRED_PKGS[@]}"; do echo "$p"; done
@@ -210,19 +210,19 @@ pkg_group_about() {
     case "$1" in
         needed) echo "The shell can't start without these, so they're always installed." ;;
         helpers) echo "Previews, archives, PDFs and drives in the file manager." ;;
-        desktop) echo "The desktop Monolith runs on, and what it needs." ;;
+        desktop) echo "The desktop Parallax runs on, and what it needs." ;;
         sound) echo "Volume, the sound panel, music controls and song recognition." ;;
         screen) echo "Screenshots, recording, the clipboard history, text from the screen." ;;
         hardware) echo "Wi-Fi, Bluetooth, batteries, brightness, night light." ;;
         looks) echo "Fonts, icons, and your colours on GTK and Qt apps." ;;
         tools) echo "Small programs the shell's widgets and scripts run." ;;
-        login) echo "Monolith's login screen." ;;
+        login) echo "Parallax's login screen." ;;
         system) echo "Background services: the admin password prompt (polkit), D-Bus, seatd." ;;
-        *) echo "Anything else Monolith uses that fits none of the groups above." ;;
+        *) echo "Anything else Parallax uses that fits none of the groups above." ;;
     esac
 }
 
-# the ones to install: those not set to Off (what Monolith needs stays in)
+# the ones to install: those not set to Off (what Parallax needs stays in)
 target_packages() {
     local p
     while IFS= read -r p; do
@@ -286,14 +286,14 @@ iosevka_whole() {
 iosevka_here() {
     local dir="$1" n
     n=$(find "$dir" -name '*.ttf' 2>/dev/null | wc -l)
-    [ "$n" -gt 0 ] && [ -f "$dir/.monolith-complete" ] && return 0
-    [ "$n" -ge 50 ] && iosevka_whole "$dir" && : > "$dir/.monolith-complete"
+    [ "$n" -gt 0 ] && [ -f "$dir/.parallax-complete" ] && return 0
+    [ "$n" -ge 50 ] && iosevka_whole "$dir" && : > "$dir/.parallax-complete"
 }
 
 install_fonts() {
     local target_fonts_dir="$HOME/.local/share/fonts/IosevkaNerdFont"
     if ! iosevka_here "$target_fonts_dir"; then
-        local font_cache="${XDG_CACHE_HOME:-"$HOME/.cache"}/monolith-fonts"
+        local font_cache="${XDG_CACHE_HOME:-"$HOME/.cache"}/parallax-fonts"
         rm -rf "${font_cache:?}"
         mkdir -p "$font_cache/new"
         echo -e "\n\e[36m[ INFO ]\e[0m Downloading Iosevka Nerd Font..."
@@ -306,7 +306,7 @@ install_fonts() {
             if unzip -qo "$font_cache/Iosevka.zip" -d "$font_cache/new" -x '*Mono*' \
                 && iosevka_whole "$font_cache/new" && chmod 644 "$font_cache"/new/*.ttf \
                 && mkdir -p "$target_fonts_dir" && chmod 755 "$target_fonts_dir" \
-                && mv -f "$font_cache"/new/*.ttf "$target_fonts_dir/" && : > "$target_fonts_dir/.monolith-complete"; then
+                && mv -f "$font_cache"/new/*.ttf "$target_fonts_dir/" && : > "$target_fonts_dir/.parallax-complete"; then
                 sudo mkdir -p /usr/share/fonts/IosevkaNerdFont
                 sudo cp -r "$target_fonts_dir"/*.ttf /usr/share/fonts/IosevkaNerdFont/ 2>/dev/null || true
             else
@@ -342,11 +342,11 @@ configure_qt_icon_theme() {
         fi
     done
 
-    # (Qt apps follow qt6ct only in Monolith's sessions: Umbriel's config sets it, and
-    # `monolith start`. Older installs set it for every login in environment.d, which took KDE
-    # Plasma's and others' own theming away: that file of Monolith's taken out, when it's still as
-    # Monolith wrote it)
-    local old_env="$config_home/environment.d/monolith-qt.conf"
+    # (Qt apps follow qt6ct only in Parallax's sessions: Umbriel's config sets it, and
+    # `parallax start`. Older installs set it for every login in environment.d, which took KDE
+    # Plasma's and others' own theming away: that file of Parallax's taken out, when it's still as
+    # Parallax wrote it)
+    local old_env="$config_home/environment.d/parallax-qt.conf"
     if [ -f "$old_env" ] && [ "$(cat "$old_env")" = "QT_QPA_PLATFORMTHEME=qt6ct" ]; then
         rm -f "$old_env"
     fi

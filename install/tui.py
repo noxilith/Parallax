@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Monolith installer: the full-screen display.
+"""Parallax installer: the full-screen display.
 
 The installer itself is the shell scripts beside this file. This program only draws and reads
 keys for them: install.sh starts it, sends it one request a line through a named pipe (a page to
@@ -31,7 +31,7 @@ import time
 import unicodedata
 
 F, R, A, L = "\x1f", "\x1d", "\x1e", "\x1c"
-ASK = "monolith-asks:"   # what sudo is told to ask with, so a second asking is seen
+ASK = "parallax-asks:"   # what sudo is told to ask with, so a second asking is seen
 
 LANGS = [("en", "English", "English"), ("el", "Ελληνικά", "Greek"), ("tr", "Türkçe", "Turkish"),
          ("es", "Español", "Spanish"), ("cs", "Čeština", "Czech"), ("it", "Italiano", "Italian"),
@@ -208,7 +208,7 @@ class I18n:
                     except OSError:
                         pass
         for a in args:
-            # (a value can be a phrase of its own: "{}" filled with "Monolith's")
+            # (a value can be a phrase of its own: "{}" filled with "Parallax's")
             out = out.replace("{}", self.tr(a) if a and not a[:1].isdigit() else a, 1)
         return out
 
@@ -407,8 +407,8 @@ class App:
     def __init__(self, args):
         self.args = args
         self.term = Term()
-        self.i18n = I18n([args.i18n, args.shell_i18n], os.environ.get("MONOLITH_TUI_MISSES"))
-        self.demo = bool(os.environ.get("MONOLITH_TUI_DEMO"))
+        self.i18n = I18n([args.i18n, args.shell_i18n], os.environ.get("PARALLAX_TUI_MISSES"))
+        self.demo = bool(os.environ.get("PARALLAX_TUI_DEMO"))
         self.req = os.open(args.req, os.O_RDONLY | os.O_NONBLOCK)
         self.rep = os.open(args.rep, os.O_WRONLY | os.O_NONBLOCK)
         self.buf = b""
@@ -426,8 +426,8 @@ class App:
         self.waiting = False     # a page is up and its answer is owed
         self.answered = 0.0
         self.mode = "intro"      # intro, form, pkgs, auth, busy, progress
-        self.intro_until = self.t0 + (0.0 if os.environ.get("MONOLITH_NO_ANIM") else 2.6)
-        self.anim = not os.environ.get("MONOLITH_NO_ANIM")
+        self.intro_until = self.t0 + (0.0 if os.environ.get("PARALLAX_NO_ANIM") else 2.6)
+        self.anim = not os.environ.get("PARALLAX_NO_ANIM")
         self.busy_text = ""
         self.stars = []
         self.sparks = []
@@ -504,8 +504,8 @@ class App:
             cur = f[1] if len(f) > 1 else self.i18n.lang
             langs = [l for l in LANGS if not (self.term.safe and l[0] in ("ja", "ko", "zh-CN"))]
             rows = [Row(["cell", l[0], l[2] if self.term.safe else l[1], "", "", "", l[2]]) for l in langs]
-            rows.append(Row(["btn", "@next", "Continue", "", "primary", "Go on in this language. It becomes Monolith's language too."]))
-            p = Page("lang", "lang", "Language", "Pick the language for the installer and for Monolith.", "grid=4;live=lang", rows)
+            rows.append(Row(["btn", "@next", "Continue", "", "primary", "Go on in this language. It becomes Parallax's language too."]))
+            p = Page("lang", "lang", "Language", "Pick the language for the installer and for Parallax.", "grid=4;live=lang", rows)
             self.show(p, cur if any(l[0] == cur for l in langs) else "en")
         elif cmd == "form":
             pid, step, title, sub, opts = (f[1:6] + [""] * 5)[:5]
@@ -581,7 +581,7 @@ class App:
         self.page = page
         self.pk = None
         if self.mode == "progress" and self.pg is not None and self.pg["end"] is not None:
-            self.old = None          # (the finish page: beside the monolith, where the steps were)
+            self.old = None          # (the finish page: beside the parallax, where the steps were)
         else:
             self.mode_after_intro("form")
         self.waiting = True
@@ -1130,7 +1130,7 @@ class App:
         self.sparks = []
 
     def slab(self, fr, x, y, w, h, lit=1.0, t=None, red=False, line=True):
-        """the monolith: w by h cells standing on a line of light; `lit` of it (from the ground
+        """the parallax: w by h cells standing on a line of light; `lit` of it (from the ground
         up) glowing, the rest a dark outline"""
         if w < 2 or h < 1:
             return
@@ -1237,19 +1237,19 @@ class App:
         return 28 if w >= 104 else 0
 
     def draw_chrome(self, fr):
-        """the rail down the left: the monolith, the name, where the install is"""
+        """the rail down the left: the parallax, the name, where the install is"""
         w, h = fr.w, fr.h
         rw = self.rail_w(w)
         cur = self.cur_step()
         if not rw:
             # no room: one line along the top
-            x = fr.grad(2, 0, "MONOLITH")
+            x = fr.grad(2, 0, "PARALLAX")
             i = self.step_index(cur)
             if self.steps and i < len(self.steps):
                 fr.put(x + 2, 0, clip("%d/%d  %s" % (i + 1, len(self.steps), self.tr(self.steps[i][1])), w - x - 4), MUTED)
             return
         self.slab(fr, 3, 1, 4, 3, 1.0)
-        fr.grad(11, 2, "MONOLITH")
+        fr.grad(11, 2, "PARALLAX")
         fr.put(11, 3, clip(self.info.get("version", ""), rw - 12), DIM)
         y = 7
         ci = self.step_index(cur)
@@ -1821,7 +1821,7 @@ class App:
         frac = pg["shown"]
         done = pg["end"] is not None
         self.window(fr, x0, y0, cw_, ch)
-        # the monolith, filling with light from the ground up
+        # the parallax, filling with light from the ground up
         sw = 13 if cw_ >= 80 else 9 if cw_ >= 64 else 7
         sh = max(5, min(22, ch - 8))
         show_slab = cw_ >= 56 and ch >= 14

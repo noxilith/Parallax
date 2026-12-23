@@ -1,15 +1,15 @@
 #!/usr/bin/env python3
 """The installer's translations, checked: every text of en.json (the list of what the full-screen
 installer shows) has a translation in each language's file here or, failing that, in the shell's
-own (monolith/shell/i18n), with the same {} places.
+own (parallax/shell/i18n), with the same {} places.
 
     python3 install/i18n/check.py           what's missing, per language
-    MONOLITH_TUI_MISSES=/tmp/misses.txt bash install/preview.sh --lang de
+    PARALLAX_TUI_MISSES=/tmp/misses.txt bash install/preview.sh --lang de
                                             records what a run showed untranslated
 """
 import json, os, sys
 here = os.path.dirname(os.path.abspath(__file__))
-shell = os.path.join(here, "..", "..", "monolith", "shell", "i18n")
+shell = os.path.join(here, "..", "..", "parallax", "shell", "i18n")
 keys = json.load(open(os.path.join(here, "en.json"), encoding="utf-8"))
 bad = 0
 for f in sorted(os.listdir(here)):

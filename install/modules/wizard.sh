@@ -31,10 +31,10 @@ tfill() {
     printf '%s' "$out"
 }
 
-# the language to start in: Monolith's own when it's set, else the system's
+# the language to start in: Parallax's own when it's set, else the system's
 wizard_lang_guess() {
     command -v python3 >/dev/null 2>&1 || { echo en; return; }
-    python3 - "$HOME/.config/monolith/next.json" "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" 2>/dev/null <<'PY' || echo en
+    python3 - "$HOME/.config/parallax/next.json" "${LC_ALL:-${LC_MESSAGES:-${LANG:-}}}" 2>/dev/null <<'PY' || echo en
 import json, sys
 have = ["en", "el", "tr", "es", "cs", "it", "fr", "de", "pt", "pl", "nl", "ro", "uk", "ru", "ja", "ko", "zh-CN"]
 lang = ""
@@ -49,11 +49,11 @@ print(lang if lang in have else "en")
 PY
 }
 
-# the display started and answering: 0. No python, no terminal for it, MONOLITH_PLAIN or
-# MONOLITH_CLASSIC_UI set: 1, and the plain menu is used
+# the display started and answering: 0. No python, no terminal for it, PARALLAX_PLAIN or
+# PARALLAX_CLASSIC_UI set: 1, and the plain menu is used
 wizard_start() {
     [ "$WIZ_ON" = true ] && return 0
-    [ -z "${MONOLITH_CLASSIC_UI:-}" ] || return 1
+    [ -z "${PARALLAX_CLASSIC_UI:-}" ] || return 1
     tui_ok || return 1
     command -v python3 >/dev/null 2>&1 && command -v mkfifo >/dev/null 2>&1 || return 1
     local py="$INSTALL_DIR/tui.py"
@@ -65,7 +65,7 @@ wizard_start() {
     # display never starts)
     exec {UI_W}<>"$WIZ_DIR/req" {UI_RD}<>"$WIZ_DIR/rep" || { rm -rf "$WIZ_DIR"; return 1; }
     python3 "$py" --req "$WIZ_DIR/req" --rep "$WIZ_DIR/rep" --i18n "$INSTALL_DIR/i18n" \
-        --shell-i18n "$PROJECT_ROOT/monolith/shell/i18n" --ppid $$ < /dev/tty > /dev/tty 2> "$WIZ_DIR/err" &
+        --shell-i18n "$PROJECT_ROOT/parallax/shell/i18n" --ppid $$ < /dev/tty > /dev/tty 2> "$WIZ_DIR/err" &
     WIZ_PID=$!
     WIZ_ON=true
     [ -n "$INSTALL_LANG" ] || INSTALL_LANG="$(wizard_lang_guess)"
@@ -87,7 +87,7 @@ wizard_stop() {
     fi
     exec {UI_W}>&- {UI_RD}<&- 2>/dev/null
     # (what it said when it stopped by itself, kept for whoever looks into it)
-    if [ -s "$WIZ_DIR/err" ]; then mkdir -p "$HOME/.cache/monolith" 2>/dev/null && cp -f "$WIZ_DIR/err" "$HOME/.cache/monolith/installer-display.log" 2>/dev/null; fi
+    if [ -s "$WIZ_DIR/err" ]; then mkdir -p "$HOME/.cache/parallax" 2>/dev/null && cp -f "$WIZ_DIR/err" "$HOME/.cache/parallax/installer-display.log" 2>/dev/null; fi
     [ -n "$WIZ_DIR" ] && rm -rf "$WIZ_DIR"
     WIZ_DIR=""; WIZ_PID=""
     # (whatever state it left the terminal in, should it have stopped by itself)
@@ -166,7 +166,7 @@ wiz_welcome() {
     gpu=$(sed -E 's/ *\[[0-9a-f]{4}$//' <<<"$gpu")
     while true; do
         rows_reset
-        row text "" "Monolith is a desktop shell: the bar, the menus, the settings, the lock screen and everything around them, running on the Umbriel compositor."
+        row text "" "Parallax is a desktop shell: the bar, the menus, the settings, the lock screen and everything around them, running on the Umbriel compositor."
         row gap
         row kv "" "Version" "$TARGET_VERSION ($TARGET_COMMIT)"
         [ -n "$OLD_VERSION" ] && row kv "" "Installed now" "$OLD_VERSION"
@@ -179,14 +179,14 @@ wiz_welcome() {
         if [ ${#EARLY_DONE[@]} -gt 0 ]; then row good "" "Nothing more on this PC is changed until you say so on the last page."
         else row good "" "Nothing on this PC is changed until you say so on the last page."; fi
         if [ "$INSTALL_STATE" = current ]; then
-            row btn update "Update" "" primary "Bring Monolith up to date. Your settings and your choices stay as they are."
+            row btn update "Update" "" primary "Bring Parallax up to date. Your settings and your choices stay as they are."
             row btn setup "Change the setup" "" plain "Go through the choices again: login screen, keybinds, packages."
             row btn reinstall "Reinstall" "" danger "Install again from scratch, with fresh settings. Yours are backed up first."
         else
             row btn start "Start" "" primary "Go through a few choices, then install."
         fi
         row btn exit "Exit" "" plain "Leave without changing anything."
-        form welcome welcome "Welcome to Monolith" "The desktop shell for Umbriel" || return 1
+        form welcome welcome "Welcome to Parallax" "The desktop shell for Umbriel" || return 1
         case "$UI_PICK" in
             back) return 2 ;;
             quit) return 3 ;;
@@ -208,21 +208,21 @@ wiz_extras() {
         sddm_wayland_offered || SDDM_WAYLAND=false
         rows_reset
         row head "" "Umbriel"
-        row item umbkeys "Keybinds" "$([ "$UMB_KEYS" = monolith ] && echo "Monolith's" || echo "Umbriel's")" word \
-            "$([ "$UMB_KEYS" = monolith ] && echo "Monolith's keys, the same as on niri; Umbriel's own stay where Monolith has none. Keys in your config win." || echo "Umbriel's own keys; Monolith adds its shell's keys where they're free. Keys in your config win.")"
+        row item umbkeys "Keybinds" "$([ "$UMB_KEYS" = parallax ] && echo "Parallax's" || echo "Umbriel's")" word \
+            "$([ "$UMB_KEYS" = parallax ] && echo "Parallax's keys, the same as on niri; Umbriel's own stay where Parallax has none. Keys in your config win." || echo "Umbriel's own keys; Parallax adds its shell's keys where they're free. Keys in your config win.")"
         if compositor_present; then row text "" "$(T "Your {} config is backed up before anything is changed." "Umbriel")"
-        else row warn "" "Umbriel isn't installed on this PC. The installer doesn't install it: \`monolith umbriel update\` does (not written yet). Monolith's config for it is made once it is there."; fi
+        else row warn "" "Umbriel isn't installed on this PC. The installer doesn't install it: \`parallax umbriel update\` does (not written yet). Parallax's config for it is made once it is there."; fi
         row gap
         row head "" "Login screen"
         if ! sddm_offered; then
             OPT_SDDM=false
-            row text "" "This system has no SDDM: log in on the first text console, and Monolith's desktop starts there."
-        else row item sddm "Monolith's login screen" "" "$(onoff "$OPT_SDDM")" \
-            "SDDM with Monolith's theme: your wallpaper and colours, a clock, your picture. What you see when the PC starts."; fi
+            row text "" "This system has no SDDM: log in on the first text console, and Parallax's desktop starts there."
+        else row item sddm "Parallax's login screen" "" "$(onoff "$OPT_SDDM")" \
+            "SDDM with Parallax's theme: your wallpaper and colours, a clock, your picture. What you see when the PC starts."; fi
         if [ "$OPT_SDDM" = true ]; then
             if [ -n "$dm" ]; then
                 row item rdm "$(T "Turn off {}" "$dm")" "$(replace_dm && echo Yes || echo No)" word \
-                    "$(replace_dm && T "Only one login screen can run: {} is switched off so Monolith's can start instead." "$dm" || T "{} stays your login screen. Monolith's theme is put in place for SDDM, which isn't started." "$dm")"
+                    "$(replace_dm && T "Only one login screen can run: {} is switched off so Parallax's can start instead." "$dm" || T "{} stays your login screen. Parallax's theme is put in place for SDDM, which isn't started." "$dm")"
             fi
             local look
             case "$SDDM_LOOK" in mono) look="Monochrome" ;; colours) look="Your colours" ;; black) look="Black" ;; *) look="Your wallpaper" ;; esac
@@ -236,12 +236,12 @@ wiz_extras() {
         fi
         row btn next "Next" "" primary "On to the packages."
         row btn back "Back" "" plain "Back to the welcome page."
-        form extras extras "Extras" "What else Monolith sets up. Enter changes the one you're on." || return 1
+        form extras extras "Extras" "What else Parallax sets up. Enter changes the one you're on." || return 1
         case "$UI_PICK" in
             back) return 2 ;;
             quit) return 3 ;;
             pick) case "$UI_ARG" in
-                    umbkeys) UMB_KEYS=$([ "$UMB_KEYS" = monolith ] && echo own || echo monolith) ;;
+                    umbkeys) UMB_KEYS=$([ "$UMB_KEYS" = parallax ] && echo own || echo parallax) ;;
                     sddm)
                         OPT_SDDM=$([ "$OPT_SDDM" = true ] && echo false || echo true); WIZ_PKG_KEY=""
                         # (what you picked about the other one stays picked)
@@ -257,7 +257,7 @@ wiz_extras() {
     done
 }
 
-# the packages Monolith wants with these choices: WIZ_PKGS (still to install first), which are
+# the packages Parallax wants with these choices: WIZ_PKGS (still to install first), which are
 # missing (WIZ_MISSING). Worked
 # out again only when a choice that changes the list did
 WIZ_PKG_KEY=""
@@ -289,7 +289,7 @@ wiz_packages() {
     wiz_pkg_gather || return 1
     local modes sub p m ok rows=() changed kv g o st S=$'\x1d'
     modes="c=Install,x=Off"
-    sub="The apps Monolith's keys open, one of each, then everything else it installs. Off: it isn't installed (what the shell needs can't be turned off)."
+    sub="The apps Parallax's keys open, one of each, then everything else it installs. Off: it isn't installed (what the shell needs can't be turned off)."
     # the apps, one of each group (None: nothing installed, the key opens the one you have)
     for g in "${APP_GROUPS[@]}"; do
         rows+=("H$S$(app_group_title "$g")$S$(app_group_about "$g")")
@@ -345,10 +345,10 @@ wiz_review() {
     case "$WIZ_MODE" in update) label="Update" ;; reinstall) label="Reinstall" ;; *) label="Install" ;; esac
     while true; do
         rows_reset
-        row kv "" "Monolith" "$TARGET_VERSION ($TARGET_COMMIT)"
+        row kv "" "Parallax" "$TARGET_VERSION ($TARGET_COMMIT)"
         if compositor_present; then row kv "" "Desktop" "$dname"
-        else row kv "" "Desktop" "$(T "{} (not installed: \`monolith umbriel update\`)" "$dname")" warn; fi
-        row kv "" "Keybinds" "$([ "$UMB_KEYS" = monolith ] && echo "Monolith's" || echo "Umbriel's")"
+        else row kv "" "Desktop" "$(T "{} (not installed: \`parallax umbriel update\`)" "$dname")" warn; fi
+        row kv "" "Keybinds" "$([ "$UMB_KEYS" = parallax ] && echo "Parallax's" || echo "Umbriel's")"
         row kv "" "Packages" "$(T "{} to install, {} here already, {} off" "$n_new" "$n_here" "$n_off")"
         local g
         for g in "${APP_GROUPS[@]}"; do row kv "" "$(app_group_title "$g")" "$(app_name "$g" "$(app_pick "$g")")"; done
@@ -361,14 +361,14 @@ wiz_review() {
         else row kv "" "Login screen" "Off"; fi
         row gap
         if [ "$WIZ_MODE" = reinstall ]; then
-            row warn "" "Reinstall: your Monolith settings are backed up, then made fresh."
+            row warn "" "Reinstall: your Parallax settings are backed up, then made fresh."
         elif [ "$WIZ_MODE" = update ]; then
             row good "" "Your settings stay as they are."
         fi
         if [ ${#WIZ_NOPKG[@]} -gt 0 ]; then
             local nopkg; nopkg="$(printf '%s, ' "${WIZ_NOPKG[@]}")"
             row text "" "$(T "Not packaged for {}, so left out: {}. What uses them isn't there or works in a simpler way." "${OS_NAME:-this system}" "${nopkg%, }")"
-            [[ " ${WIZ_NOPKG[*]} " == *" matugen "* ]] && row text "" "Without matugen, Monolith makes the colours from your wallpaper itself."
+            [[ " ${WIZ_NOPKG[*]} " == *" matugen "* ]] && row text "" "Without matugen, Parallax makes the colours from your wallpaper itself."
         fi
         row text "" "It asks for your password once, to install packages. Then it runs by itself."
         row btn install "$label" "" primary "Start now."
@@ -392,7 +392,7 @@ wiz_password() {
     [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null 2>&1 || return 0
     sudo -n true 2>/dev/null && return 0
     [ "$WIZ_PW_PLAIN" = true ] && return 0
-    local title="Your password" text="Monolith needs it once, to install its packages and set up the login screen. It goes to sudo and nowhere else."
+    local title="Your password" text="Parallax needs it once, to install its packages and set up the login screen. It goes to sudo and nowhere else."
     ui_send auth "$title" "$text" || return 1
     # (plain: this sudo can't be asked from a page; the terminal asks, install.sh)
     case "$UI_PICK" in ok) return 0 ;; plain) WIZ_PW_PLAIN=true; return 0 ;; quit) return 3 ;; *) return 2 ;; esac
@@ -426,7 +426,7 @@ completion_msgs() {
     msg() { DONE_KIND+=("$1"); DONE_TEXT+=("$2"); }
     # (running on the desktop that was set up, or on the one you're logged in to now: STARTED_ON)
     local started=false here=""
-    if [ "$MONOLITH_STARTED" = true ]; then
+    if [ "$PARALLAX_STARTED" = true ]; then
         if [ "${STARTED_ON:-$DESKTOP}" = "$DESKTOP" ]; then started=true
         else here=$(DESKTOP=$STARTED_ON; compositor_name); fi
     fi
@@ -437,22 +437,22 @@ completion_msgs() {
     # (Umbriel here, but its config couldn't be made or was refused: why is in the warnings above)
     local unset_here=false
     for k in "${SETUP_FAILED[@]}"; do
-        msg warn "$(T "Monolith couldn't be set up on {} (what went wrong is above). To try again: {}" "Umbriel" "monolith umbriel on")"
+        msg warn "$(T "Parallax couldn't be set up on {} (what went wrong is above). To try again: {}" "Umbriel" "parallax umbriel on")"
         unset_here=true
     done
-    [ -n "$here" ] && msg good "$(T "Monolith is running again here, on {}." "$here")"
+    [ -n "$here" ] && msg good "$(T "Parallax is running again here, on {}." "$here")"
     [ -n "${SETTINGS_BACKUP:-}" ] && msg text "$(T "Your settings from before are in {}. To have them back: Settings → Profiles → Bring back from a file, and pick next.json there." "${SETTINGS_BACKUP/#$HOME/\~}")"
     if [ "$UPDATE_ONLY" = true ]; then
         msg text "A restart makes sure everything (keybinds, login screen, services) uses the new version."
     elif [ "$unset_here" = true ]; then :
     elif [ "$started" = true ]; then
-        msg good "Monolith is running again on Umbriel, updated."
-        msg text "Your keys are in the welcome tour (monolith welcome). \`monolith umbriel off\` puts your old config back."
+        msg good "Parallax is running again on Umbriel, updated."
+        msg text "Your keys are in the welcome tour (parallax welcome). \`parallax umbriel off\` puts your old config back."
     elif umb_present; then
-        msg text "Log out and pick Umbriel on the login screen: Monolith starts there."
-        msg text "Your Umbriel config is now ~/.config/umbriel/monolith/my-config.toml: edit that one. \`monolith umbriel off\` undoes the switch."
+        msg text "Log out and pick Umbriel on the login screen: Parallax starts there."
+        msg text "Your Umbriel config is now ~/.config/umbriel/parallax/my-config.toml: edit that one. \`parallax umbriel off\` undoes the switch."
     else
-        msg warn "Umbriel isn't installed on this PC. It is installed and updated by \`monolith umbriel update\` (not written yet); once it is there, run \`monolith umbriel on\`."
+        msg warn "Umbriel isn't installed on this PC. It is installed and updated by \`parallax umbriel update\` (not written yet); once it is there, run \`parallax umbriel on\`."
     fi
     # Umbriel can't draw without a GPU: a black screen at login (a VM without 3D acceleration)
     if ! gpu_node_here; then
@@ -464,7 +464,7 @@ completion_msgs() {
     elif vm_here; then
         msg text "In a virtual machine: if Umbriel shows a black screen, turn on 3D acceleration in the VM's settings."
     fi
-    [ "$UPDATE_ONLY" = true ] || msg text "Run \`monolith install\` any time to update or change these choices."
+    [ "$UPDATE_ONLY" = true ] || msg text "Run \`parallax install\` any time to update or change these choices."
     unset -f msg
 }
 
@@ -473,7 +473,7 @@ wizard_done() {
     [ "$WIZ_ON" = true ] || return 1
     completion_msgs
     local i title sub
-    if [ "$UPDATE_ONLY" = true ]; then title="Monolith is up to date"; else title="Monolith is installed"; fi
+    if [ "$UPDATE_ONLY" = true ]; then title="Parallax is up to date"; else title="Parallax is installed"; fi
     sub="$TARGET_VERSION ($TARGET_COMMIT)"
     ui_send endprogress || return 1
     rows_reset
@@ -497,16 +497,16 @@ wizard_failed() {
     local l
     for l in "$@"; do row warn "" "$l"; row gap; done
     row btn close "Close" "" primary "Close the installer."
-    form failed done "Monolith wasn't installed" "" || return 1
+    form failed done "Parallax wasn't installed" "" || return 1
     return 0
 }
 
-# the language picked, into Monolith's settings (general.language): the shell speaks it from its
+# the language picked, into Parallax's settings (general.language): the shell speaks it from its
 # first start. Only when one was picked here, or the settings have none yet
 wizard_save_language() {
     [ -n "$INSTALL_LANG" ] || return 0
     command -v python3 >/dev/null 2>&1 || return 0
-    local f="$HOME/.config/monolith/next.json"
+    local f="$HOME/.config/parallax/next.json"
     mkdir -p "$(dirname "$f")"
     python3 - "$f" "$INSTALL_LANG" "$LANG_PICKED" <<'PY' || { [ $? = 3 ] && next_json_unreadable; true; }
 import json, os, sys

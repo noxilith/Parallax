@@ -1,0 +1,54 @@
+#!/bin/sh
+# Xsetup - run as root before the login dialog appears (SDDM's DisplayCommand).
+# Parallax: show the login screen on one monitor only, the one whose own (preferred) mode is the
+# biggest, at that mode, and switch the others off until you've logged in. The desktop sets up
+# all monitors again.
+#
+# (It used to set 2560x1440 on any screen that listed it. A virtual machine's screen lists nearly
+# every size, so the VM's display was switched to 2560x1440 at every login screen, and GNOME
+# Boxes' window went away with it (#38). Each screen now keeps its own mode, and in a virtual
+# machine nothing is changed at all.)
+
+# a pointer over the bare screen too (some X servers show none until a window sets one)
+command -v xsetroot >/dev/null 2>&1 && xsetroot -cursor_name left_ptr
+
+command -v xrandr >/dev/null 2>&1 || exit 0
+
+# a virtual machine: its one screen as the VM's window has it
+if command -v systemd-detect-virt >/dev/null 2>&1; then
+    systemd-detect-virt -q --vm && exit 0
+fi
+case "$(cat /sys/class/dmi/id/sys_vendor /sys/class/dmi/id/product_name 2>/dev/null)" in
+    *QEMU*|*KVM*|*VirtualBox*|*innotek*|*VMware*|*Parallels*|*Bochs*|*"Standard PC"*) exit 0 ;;
+esac
+xrandr --query | grep -q '^Virtual-[0-9]* connected' && exit 0
+
+# connected outputs
+outputs=$(xrandr --query | awk '/ connected/ {print $1}')
+[ -n "$outputs" ] || exit 0
+# one screen: nothing to choose
+[ "$(printf '%s\n' "$outputs" | wc -l)" -gt 1 ] || exit 0
+
+# the main one: the screen whose preferred mode (marked +) has the most pixels
+main=$(xrandr --query | awk '
+    / connected/ {o=$1; next}
+    / disconnected/ {o=""; next}
+    o && /^ +[0-9]+x[0-9]+/ && /\+/ {split($1, r, "x"); p=r[1]*r[2]; if (p > best) {best=p; m=o}; o=""}
+    END {print m}')
+[ -n "$main" ] || exit 0
+
+# (is this one showing a picture? its line then has its size and place: "DP-1 connected primary 3840x2160+0+0 ...")
+showing() { xrandr --query | awk -v o="$1" '$1 == o && $2 == "connected" && ($3 ~ /^[0-9]+x[0-9]+\+/ || $4 ~ /^[0-9]+x[0-9]+\+/) { f = 1 } END { exit !f }'; }
+
+# the others go off only once the main one is really on: a screen that couldn't be switched on (its
+# cable or the graphics card can't do its mode) left a laptop with its own panel off too, and no login
+# screen anywhere
+if ! xrandr --output "$main" --auto --primary --pos 0x0 || ! showing "$main"; then
+    for o in $outputs; do showing "$o" && exit 0; done
+    xrandr --auto
+    exit 0
+fi
+for o in $outputs; do
+    [ "$o" = "$main" ] || xrandr --output "$o" --off
+done
+exit 0

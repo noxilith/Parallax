@@ -79,7 +79,7 @@ setup_services() {
 # connections named in /etc/network/interfaces, which NetworkManager leaves alone (what Debian's
 # installer writes when no desktop was picked), and systemd-networkd, which it would fight. Ubuntu's
 # NetworkManager keeps off what networkd does by itself. Only said: the connection is yours
-NET_IFACES="${MONOLITH_NET_IFACES:-/etc/network/interfaces}"
+NET_IFACES="${PARALLAX_NET_IFACES:-/etc/network/interfaces}"
 net_debian_note() {
     local names
     names="$(cat "$NET_IFACES" "$NET_IFACES".d/* 2>/dev/null | awk '$1 == "iface" && $2 != "lo" && !s[$2]++ { printf "%s%s", (n++ ? ", " : ""), $2 }')"

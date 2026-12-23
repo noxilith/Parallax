@@ -73,7 +73,7 @@ apt_spec() {
     printf '%s' "$v"
 }
 
-# a built tool: on the PATH, or in /usr/local/bin where Monolith puts it
+# a built tool: on the PATH, or in /usr/local/bin where Parallax puts it
 apt_src_installed() { command -v "$1" &>/dev/null || [ -x "/usr/local/bin/$1" ]; }
 
 apt_flatpak_installed() { command -v flatpak &>/dev/null && flatpak info "$1" &>/dev/null; }
@@ -231,7 +231,7 @@ apt_sudo_ready() {
     local me a=""
     [ "$(id -u)" -ne 0 ] || return 0
     me="$(id -un)"
-    command -v sudo >/dev/null 2>&1 || apt_stop "Monolith installs its packages with sudo, which isn't here (Debian leaves it out when root gets a password). Set it up once, as root:
+    command -v sudo >/dev/null 2>&1 || apt_stop "Parallax installs its packages with sudo, which isn't here (Debian leaves it out when root gets a password). Set it up once, as root:
   su -
   apt install sudo
   /usr/sbin/usermod -aG sudo $me
@@ -287,7 +287,7 @@ pm_prepare_repos() {
     # (installed from a disc and never told about Debian's servers: the disc has none of the desktop)
     # (two a desktop from the disc doesn't have itself: installed counts as known)
     if apt_lists_here; then for p in cliphist grim; do apt_available "$p" && return 0; done; fi
-    apt_stop "apt here doesn't know the packages Monolith needs: Debian's own repository isn't among its sources (a Debian installed from its disc, without a network mirror), or it couldn't be reached. Check /etc/apt/sources.list (or sources.list.d): a line like this has to be in it, then run 'sudo apt update' and this again:
+    apt_stop "apt here doesn't know the packages Parallax needs: Debian's own repository isn't among its sources (a Debian installed from its disc, without a network mirror), or it couldn't be reached. Check /etc/apt/sources.list (or sources.list.d): a line like this has to be in it, then run 'sudo apt update' and this again:
   deb http://deb.debian.org/debian $(sed -n 's/^VERSION_CODENAME=//p' "$OS_RELEASE") main"
 }
 # (at the start of the install)
@@ -297,7 +297,7 @@ pm_prepare_desktop() {
 }
 # the graphics card's own firmware, which Debian keeps apart from the rest (non-free-firmware) and its
 # installer puts in: without it an AMD or a newer Intel card draws slowly or not at all. Only said
-APT_FIRMWARE_DIR="${MONOLITH_FIRMWARE_DIR:-/lib/firmware}"
+APT_FIRMWARE_DIR="${PARALLAX_FIRMWARE_DIR:-/lib/firmware}"
 apt_firmware_hint() {
     local id dir pkg
     # (Ubuntu's comes with its kernel)
@@ -411,7 +411,7 @@ apt_need_cargo() {
 # build itself runs as you, in ~/.cache)
 apt_build_src() {
     local name="$1" jobs="${2:-2}" build root rc=1
-    build="${XDG_CACHE_HOME:-$HOME/.cache}/monolith-src/$name"
+    build="${XDG_CACHE_HOME:-$HOME/.cache}/parallax-src/$name"
     root="$build/root"
     rm -rf "$build" && mkdir -p "$root/bin" || return 1
     case "$name" in

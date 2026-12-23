@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Reads Monolith's key map (config/niri/config/keybinds.kdl, niri's KDL format, the one place
-Monolith's keybinds are written down). umbriel_keys.py turns it into Umbriel's keybinds.
+"""Reads Parallax's key map (config/niri/config/keybinds.kdl, niri's KDL format, the one place
+Parallax's keybinds are written down). umbriel_keys.py turns it into Umbriel's keybinds.
 
     niri_binds(path)         every bind: (key, props, action words, the line)
-    command_of(words, cmd)   a spawn's command line, `monolith` pointed at its full path
+    command_of(words, cmd)   a spawn's command line, `parallax` pointed at its full path
 
 (This file used to also write Hyprland's binds; that went with Hyprland. The name stays until
 the key map gets a format of its own.)
@@ -42,10 +42,10 @@ def niri_binds(path, sections=None):
     return out
 
 
-def command_of(words, monolith):
-    """A spawn's command line (monolith pointed at its full path), or None."""
+def command_of(words, parallax):
+    """A spawn's command line (parallax pointed at its full path), or None."""
     name, args = words[0], words[1:]
     if name not in ("spawn", "spawn-sh") or not args:
         return None
     cmd = args[0] if name == "spawn-sh" else " ".join(shlex.quote(a) if re.search(r"\s", a) else a for a in args)
-    return re.sub(r"^(\S*/)?monolith(?=\s|$)", monolith, cmd)
+    return re.sub(r"^(\S*/)?parallax(?=\s|$)", parallax, cmd)

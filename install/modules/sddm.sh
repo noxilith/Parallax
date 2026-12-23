@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 SDDM_ETC=/etc; SDDM_SHARE=/usr/share/sddm
 # (other places for tests only: a scratch folder in place of /etc, /usr/share/sddm, the fonts and
-# /var/lib/monolith/login)
-SDDM_ETC="${MONOLITH_SDDM_ETC:-$SDDM_ETC}"; SDDM_SHARE="${MONOLITH_SDDM_SHARE:-$SDDM_SHARE}"
-SDDM_FONTS="${MONOLITH_SDDM_FONTS:-/usr/share/fonts/TTF}"; SDDM_LOOK_DIR="${MONOLITH_SDDM_LOOK_DIR:-/var/lib/monolith/login}"
+# /var/lib/parallax/login)
+SDDM_ETC="${PARALLAX_SDDM_ETC:-$SDDM_ETC}"; SDDM_SHARE="${PARALLAX_SDDM_SHARE:-$SDDM_SHARE}"
+SDDM_FONTS="${PARALLAX_SDDM_FONTS:-/usr/share/fonts/TTF}"; SDDM_LOOK_DIR="${PARALLAX_SDDM_LOOK_DIR:-/var/lib/parallax/login}"
 # SDDM login screen: theme + display manager setup.
 
 resolve_sddm_backend() {
@@ -110,8 +110,8 @@ dm_unit() { if [ -n "$DM_LEGACY" ] && [ "$1" = "$DM_LEGACY" ]; then echo display
 # Debian keeps the login manager's program in a file as well (and in debconf, what dpkg-reconfigure
 # shows). Every update of one of them points display-manager.service at what the file says: SDDM
 # switched on without it was switched back by the next update. NAME PROGRAM; 1: couldn't be written
-DM_DEFAULT_FILE="${MONOLITH_DM_DEFAULT_FILE:-/etc/X11/default-display-manager}"
-DM_UNIT_DIR="${MONOLITH_DM_UNIT_DIR:-/etc/systemd/system}"
+DM_DEFAULT_FILE="${PARALLAX_DM_DEFAULT_FILE:-/etc/X11/default-display-manager}"
+DM_UNIT_DIR="${PARALLAX_DM_UNIT_DIR:-/etc/systemd/system}"
 dm_debian_default() { head -n 1 "$DM_DEFAULT_FILE" 2>/dev/null; }
 dm_debian_set() {
     local name="$1" prog="$2"
@@ -167,7 +167,7 @@ other_dms_named() { echo "${OTHER_DMS// /, }"; }
 
 # the login manager that's here turned off for SDDM? What you picked (REPLACE_DM true or false).
 # Not picked: yes on a new install, where the login screen is part of what's set up; no on a PC that
-# has Monolith and still starts the other one
+# has Parallax and still starts the other one
 replace_dm() {
     case "${REPLACE_DM:-}" in true) return 0 ;; false) return 1 ;; esac
     [ "${INSTALL_STATE:-fresh}" != current ]
@@ -189,9 +189,9 @@ sddm_way_planned() {
 }
 
 # --- files under /etc -----------------------------------------------------------------------------
-# what was changed, for `monolith remove` (root's own file): lines of
+# what was changed, for `parallax remove` (root's own file): lines of
 #   conf<tab>FILE<tab>ITS COPY<tab>the copy's checksum     FILE was moved aside
-#   theme<tab>FILE<tab>THEME                               FILE picked THEME before Monolith's
+#   theme<tab>FILE<tab>THEME                               FILE picked THEME before Parallax's
 #   dm<tab>NAME<tab>PROGRAM                                Debian: the login manager before SDDM
 SDDM_RECORD="$(dirname "$SDDM_LOOK_DIR")/sddm-changes"
 sddm_note_change() {
@@ -206,7 +206,7 @@ sddm_put_file() {
     text="$(cat; printf x)"; text="${text%x}"
     f="$(readlink -f "$1")"; [ -n "$f" ] || return 1
     # (a name with a dot first: SDDM doesn't read those)
-    tmp="$(dirname "$f")/.$(basename "$f").monolith-new"
+    tmp="$(dirname "$f")/.$(basename "$f").parallax-new"
     sudo rm -f "$tmp"
     if if [ -e "$f" ]; then sudo cp -p "$f" "$tmp"; else sudo touch "$tmp" && sudo chmod 644 "$tmp"; fi \
         && printf '%s' "$text" | sudo tee "$tmp" >/dev/null \
@@ -257,7 +257,7 @@ sddm_theme_winner() {
     done
     [ -z "$last" ] || printf '%s\n' "$last"
 }
-sddm_theme_active() { local w; w="$(sddm_theme_winner)"; [ -n "$w" ] && [ "${w#*	}" = monolith ]; }
+sddm_theme_active() { local w; w="$(sddm_theme_winner)"; [ -n "$w" ] && [ "${w#*	}" = parallax ]; }
 
 # --- the theme's files ----------------------------------------------------------------------------
 # folder NEW put in DEST's place by renaming; it didn't work: DEST is as it was
@@ -274,18 +274,18 @@ sddm_swap_theme() {
     return 0
 }
 
-# an update (no Login screen step): Monolith's login theme, when it's the one installed, gets this
+# an update (no Login screen step): Parallax's login theme, when it's the one installed, gets this
 # version's files, all of them or none. Your look (theme.conf.user, a link to
-# /var/lib/monolith/login), the fonts and SDDM's settings stay as they are. Without this a fix to the
-# login screen (its 12-hour clock in 7.1.9) only came with a full `monolith install`. A theme SDDM is
+# /var/lib/parallax/login), the fonts and SDDM's settings stay as they are. Without this a fix to the
+# login screen (its 12-hour clock in 7.1.9) only came with a full `parallax install`. A theme SDDM is
 # set to show with files missing (an install that broke off) is put in place whole
 sddm_refresh_theme() {
-    local src="$1/sddm/themes/monolith" dest="${MONOLITH_SDDM_THEME_DIR:-$SDDM_SHARE/themes/monolith}" new f mode n=0 ok=true
+    local src="$1/sddm/themes/parallax" dest="${PARALLAX_SDDM_THEME_DIR:-$SDDM_SHARE/themes/parallax}" new f mode n=0 ok=true
     [ -f "$src/Main.qml" ] || return 0
     if [ ! -f "$dest/Main.qml" ]; then
-        [ -e "$SDDM_ETC/sddm.conf.d/10-monolith.conf" ] || sddm_theme_active || return 0
+        [ -e "$SDDM_ETC/sddm.conf.d/10-parallax.conf" ] || sddm_theme_active || return 0
         if sddm_put_theme "$1"; then echo -e "  \e[36m[ INFO ]\e[0m Login screen theme repaired; it shows from your next login"; return 0; fi
-        install_warn "$(T "The login screen's theme has files missing and couldn't be repaired. Try: {}" "monolith login-theme")"
+        install_warn "$(T "The login screen's theme has files missing and couldn't be repaired. Try: {}" "parallax login-theme")"
         return 1
     fi
     for f in Main.qml metadata.desktop theme.conf Xsetup; do
@@ -293,7 +293,7 @@ sddm_refresh_theme() {
         cmp -s "$src/$f" "$dest/$f" && { [ "$f" != Xsetup ] || [ -x "$dest/$f" ]; } || n=$((n + 1))
     done
     [ "$n" -gt 0 ] || return 0
-    new="$(dirname "$dest")/.monolith.new"
+    new="$(dirname "$dest")/.parallax.new"
     sudo rm -rf "$new"
     sudo cp -a "$dest" "$new" || ok=false
     for f in Main.qml metadata.desktop theme.conf Xsetup; do
@@ -306,23 +306,23 @@ sddm_refresh_theme() {
         return 0
     fi
     sudo rm -rf "$new"
-    install_warn "$(T "The login screen's theme couldn't be updated: the one you have stays. Try: {}" "monolith login-theme")"
+    install_warn "$(T "The login screen's theme couldn't be updated: the one you have stays. Try: {}" "parallax login-theme")"
     return 1
 }
 
-# Monolith's login theme put in place: the theme's files, its fonts, and the folder your look is
+# Parallax's login theme put in place: the theme's files, its fonts, and the folder your look is
 # handed to (yours, SDDM reads it) with the theme's link to it. setup_sddm's theme part, and what
-# `monolith login-theme` does (install/login-theme.sh). PROJECT_ROOT: a checkout, or the installed
+# `parallax login-theme` does (install/login-theme.sh). PROJECT_ROOT: a checkout, or the installed
 # copy (its icon font is under shell/ there). Made beside the theme that's there and compared before
 # it takes its place; 1: it didn't work, and what was there is as it was
 sddm_put_theme() {
     local project_root="$1" f
-    local src="$project_root/sddm/themes/monolith" dest="$SDDM_SHARE/themes/monolith" new="$SDDM_SHARE/themes/.monolith.new"
+    local src="$project_root/sddm/themes/parallax" dest="$SDDM_SHARE/themes/parallax" new="$SDDM_SHARE/themes/.parallax.new"
     [ -f "$src/Main.qml" ] || return 1
     sudo rm -rf "$new"
     if ! { sudo mkdir -p "$new" && sudo cp -r "$src/." "$new/" && sudo chmod -R 755 "$new"; }; then sudo rm -rf "$new"; return 1; fi
     # the shell's icon font, for the theme's own buttons (loaded by the theme, not installed)
-    for f in "$project_root/monolith/shell/fonts/MonolithSymbols-Rounded.ttf" "$project_root/shell/fonts/MonolithSymbols-Rounded.ttf"; do
+    for f in "$project_root/parallax/shell/fonts/MonolithSymbols-Rounded.ttf" "$project_root/shell/fonts/MonolithSymbols-Rounded.ttf"; do
         [ -f "$f" ] && { sudo mkdir -p "$new/font" && sudo cp "$f" "$new/font/" && sudo chmod 755 "$new/font/${f##*/}" 2>/dev/null || true; break; }
     done
     # your look, kept up to date by the shell (makepal.rs, scripts/login_sync.py): a folder you
@@ -344,11 +344,11 @@ sddm_put_theme() {
 }
 
 # --- SDDM's settings ------------------------------------------------------------------------------
-# what 10-monolith.conf says: the theme, and with a display server given (wayland or x11, and
+# what 10-parallax.conf says: the theme, and with a display server given (wayland or x11, and
 # wayland's compositor) what SDDM runs on
 sddm_conf_text() {
     local server="${1:-}" compositor="${2:-}" out cursor_theme cursor_size
-    printf '[Theme]\nCurrent=monolith\nThemeDir=%s\n' "$SDDM_SHARE/themes"
+    printf '[Theme]\nCurrent=parallax\nThemeDir=%s\n' "$SDDM_SHARE/themes"
     if out=$(sddm_cursor_theme); then
         { read -r cursor_theme; read -r cursor_size; } <<< "$out"
         printf 'CursorTheme=%s\nCursorSize=%s\n' "$cursor_theme" "$cursor_size"
@@ -359,36 +359,36 @@ sddm_conf_text() {
     elif [ "$server" = x11 ]; then
         printf '\n[General]\nDisplayServer=x11\nInputMethod=\n'
         printf '\n[X11]\n# %s\n' "the login screen on one monitor only (the biggest; none changed in a VM): see the theme's Xsetup"
-        printf 'DisplayCommand=%s\n' "$SDDM_SHARE/themes/monolith/Xsetup"
+        printf 'DisplayCommand=%s\n' "$SDDM_SHARE/themes/parallax/Xsetup"
     fi
 }
 
-# SDDM told to show Monolith's theme, and nothing else (`monolith login-theme`: the display
+# SDDM told to show Parallax's theme, and nothing else (`parallax login-theme`: the display
 # server, its compositor and the rest stay as they are; a full install's setup_sddm writes those
-# too). A 10-monolith.conf that's there already is kept, and gets the theme's line when it has none
+# too). A 10-parallax.conf that's there already is kept, and gets the theme's line when it has none
 sddm_theme_conf() {
-    local conf="$SDDM_ETC/sddm.conf.d/10-monolith.conf"
-    [ "$(sddm_current_in "$conf")" = monolith ] && return 0
+    local conf="$SDDM_ETC/sddm.conf.d/10-parallax.conf"
+    [ "$(sddm_current_in "$conf")" = parallax ] && return 0
     sudo mkdir -p "$SDDM_ETC/sddm.conf.d" || return 1
-    if [ -s "$conf" ]; then sddm_set_current "$conf" monolith; else sddm_conf_text | sddm_put_file "$conf"; fi
+    if [ -s "$conf" ]; then sddm_set_current "$conf" parallax; else sddm_conf_text | sddm_put_file "$conf"; fi
 }
 
-# Current= under [Theme] set to monolith in FILE (another file that SDDM reads after Monolith's). A
+# Current= under [Theme] set to parallax in FILE (another file that SDDM reads after Parallax's). A
 # copy of it is kept first beside sddm.conf.d, not in it (SDDM reads every file in there): the first
-# time as FILE.before-monolith, later ones with the date. Prints the copy made this time
+# time as FILE.before-parallax, later ones with the date. Prints the copy made this time
 sddm_theme_take_over() {
-    local f="$1" was keep="$SDDM_ETC/$(basename "$1").before-monolith"
+    local f="$1" was keep="$SDDM_ETC/$(basename "$1").before-parallax"
     [ -e "$keep" ] && ! sudo cmp -s "$f" "$keep" && keep="$keep.$(date +%Y%m%d_%H%M%S)"
     keep="$(sddm_keep_copy "$f" "$keep")" || return 1
     was="$(sddm_current_in "$f")"
-    sddm_note_change theme "$f" "$was" && sddm_set_current "$f" monolith && printf '%s\n' "$keep"
+    sddm_note_change theme "$f" "$was" && sddm_set_current "$f" parallax && printf '%s\n' "$keep"
 }
 
-# a full install's settings: 10-monolith.conf written, and an sddm.conf (which would win over it)
+# a full install's settings: 10-parallax.conf written, and an sddm.conf (which would win over it)
 # moved aside, once its copy has been compared. SERVER COMPOSITOR ASIDE(true: sddm.conf too).
 # 1: nothing was changed
 sddm_write_conf() {
-    local conf="$SDDM_ETC/sddm.conf.d/10-monolith.conf" main="$SDDM_ETC/sddm.conf" keep=""
+    local conf="$SDDM_ETC/sddm.conf.d/10-parallax.conf" main="$SDDM_ETC/sddm.conf" keep=""
     sudo mkdir -p "$SDDM_ETC/sddm.conf.d" || return 1
     if [ "$3" = true ] && [ -f "$main" ]; then
         keep="$(sddm_keep_copy "$main" "$main.backup.$(date +%Y%m%d_%H%M%S)")" || return 1
@@ -411,7 +411,7 @@ setup_sddm() {
 
     # (its package didn't install: nothing is touched, or the PC would start with no login screen)
     if ! find_sddm_binary sddm >/dev/null; then
-        install_warn "SDDM isn't installed, so Monolith's login screen isn't set up. The one you have stays."
+        install_warn "SDDM isn't installed, so Parallax's login screen isn't set up. The one you have stays."
         return 0
     fi
 
@@ -436,7 +436,7 @@ setup_sddm() {
     echo -e "\n\e[36m[ INFO ]\e[0m $(t "installer.deploy.configuring_sddm")"
 
     if ! sddm_put_theme "$project_root"; then
-        install_warn "Monolith's login theme couldn't be copied. The login screen you have stays."
+        install_warn "Parallax's login theme couldn't be copied. The login screen you have stays."
         return 0
     fi
     if ! sddm_write_conf "$sddm_display_server" "$sddm_compositor_cmd" "$aside"; then
@@ -446,7 +446,7 @@ setup_sddm() {
     local win
     if ! sddm_theme_active; then
         win="$(sddm_theme_winner)"
-        install_warn "$(T "{} picks another login theme after Monolith's settings. To use Monolith's: {}" "${win%%	*}" "monolith login-theme")"
+        install_warn "$(T "{} picks another login theme after Parallax's settings. To use Parallax's: {}" "${win%%	*}" "parallax login-theme")"
     fi
     sddm_switch_on
 }
@@ -465,7 +465,7 @@ sddm_switch_on() {
     init=$(detect_init_system)
     current_login_manager
     if [ -n "$OTHER_DMS" ] && ! replace_dm; then
-        echo -e "  \e[36m[ INFO ]\e[0m Monolith's login theme is in place. $(other_dms_named) stays your login manager."
+        echo -e "  \e[36m[ INFO ]\e[0m Parallax's login theme is in place. $(other_dms_named) stays your login manager."
         return 0
     fi
     if dm_service_here sddm "$init"; then
@@ -510,15 +510,15 @@ sddm_switch_on() {
     return 0
 }
 
-# --- taken out again (`monolith remove`) ----------------------------------------------------------
-# sddm.conf put back from the copy the installer made, every file that picks Monolith's theme back
-# to the one it had, then the theme and Monolith's settings gone. Only what's on record is put
+# --- taken out again (`parallax remove`) ----------------------------------------------------------
+# sddm.conf put back from the copy the installer made, every file that picks Parallax's theme back
+# to the one it had, then the theme and Parallax's settings gone. Only what's on record is put
 # back; other copies in /etc are somebody else's
 sddm_undo() {
-    local dest="$SDDM_SHARE/themes/monolith" main="$SDDM_ETC/sddm.conf" kind f a b was keep="" sum="" found
+    local dest="$SDDM_SHARE/themes/parallax" main="$SDDM_ETC/sddm.conf" kind f a b was keep="" sum="" found
     say_ok() { if declare -f done_ >/dev/null; then done_ "$1"; else echo "  $1"; fi; }
     say_note() { if declare -f note >/dev/null; then note "$1"; else echo "  $1"; fi; }
-    sudo rm -f "$SDDM_ETC/sddm.conf.d/10-monolith.conf"
+    sudo rm -f "$SDDM_ETC/sddm.conf.d/10-parallax.conf"
     if [ ! -e "$main" ]; then
         # (moved aside more than once: the last one is the newest of your settings)
         while IFS=$'\t' read -r kind f a b; do [ "$kind" = conf ] && [ "$f" = "$main" ] && { keep="$a"; sum="$b"; }; done < <(sudo cat "$SDDM_RECORD" 2>/dev/null)
@@ -531,27 +531,27 @@ sddm_undo() {
         fi
         if [ -n "$keep" ]; then
             if sudo test -f "$keep" && [ "$(sddm_sum "$keep")" = "$sum" ] && sudo cp -p "$keep" "$main" && sudo cmp -s "$keep" "$main"; then
-                say_ok "$main put back as it was before Monolith (its copy stays: $keep)"
+                say_ok "$main put back as it was before Parallax (its copy stays: $keep)"
             else say_note "$main couldn't be put back from $keep (gone, or changed since)"; fi
         fi
     fi
     for f in "$SDDM_ETC"/sddm.conf.d/* "$main"; do
-        [ -f "$f" ] && [ "$(sddm_current_in "$f")" = monolith ] || continue
+        [ -f "$f" ] && [ "$(sddm_current_in "$f")" = parallax ] || continue
         was=""
-        while IFS=$'\t' read -r kind a b; do [ "$kind" = theme ] && [ "$a" = "$f" ] && [ "$b" != monolith ] && was="$b"; done < <(sudo cat "$SDDM_RECORD" 2>/dev/null)
-        [ -n "$was" ] || was="$(sddm_current_in "$SDDM_ETC/$(basename "$f").before-monolith")"
+        while IFS=$'\t' read -r kind a b; do [ "$kind" = theme ] && [ "$a" = "$f" ] && [ "$b" != parallax ] && was="$b"; done < <(sudo cat "$SDDM_RECORD" 2>/dev/null)
+        [ -n "$was" ] || was="$(sddm_current_in "$SDDM_ETC/$(basename "$f").before-parallax")"
         # (a theme that's gone too: the line out, and SDDM shows its own)
-        [ -n "$was" ] && [ "$was" != monolith ] && [ -d "$SDDM_SHARE/themes/$was" ] || was=""
+        [ -n "$was" ] && [ "$was" != parallax ] && [ -d "$SDDM_SHARE/themes/$was" ] || was=""
         if sddm_set_current "$f" "$was"; then [ -n "$was" ] || was="SDDM's own theme"; say_ok "$f picks $was again"
-        else say_note "$f still picks Monolith's theme: set Current= under [Theme] there"; fi
+        else say_note "$f still picks Parallax's theme: set Current= under [Theme] there"; fi
     done
     # (Debian: the login manager from before SDDM, while it's still installed and SDDM is still the one
-    # picked. The first on record: what was there before Monolith)
+    # picked. The first on record: what was there before Parallax)
     b=""
     while IFS=$'\t' read -r kind a f; do [ "$kind" = dm ] && [ -z "$b" ] && { was="$a"; b="$f"; }; done < <(sudo cat "$SDDM_RECORD" 2>/dev/null)
     if [ -n "$b" ] && [[ "$(dm_debian_default)" == */sddm ]]; then
         if [ -x "$b" ] && dm_service_here "$was" systemd && dm_debian_set "$was" "$b"; then say_ok "$was is your login screen again, from the next start of the PC"
-        else say_note "the login screen from before Monolith ($was) isn't installed any more: SDDM stays"; fi
+        else say_note "the login screen from before Parallax ($was) isn't installed any more: SDDM stays"; fi
     fi
     if [ -e "$dest" ]; then sudo rm -rf "$dest" && say_ok "login screen theme removed"; fi
     sudo rm -f "$SDDM_RECORD"
@@ -564,7 +564,7 @@ sddm_undo() {
 # shown is the default, and saving writes only what you picked (SDDM_LOOK_PICKED, SDDM_ANIM_PICKED)
 SDDM_LOOK_PICKED=false; SDDM_ANIM_PICKED=false
 sddm_look_load() {
-    local out f="$HOME/.config/monolith/next.json"
+    local out f="$HOME/.config/parallax/next.json"
     SDDM_LOOK=wallpaper; SDDM_ANIM=true; SDDM_LOOK_KNOWN=false
     [ -e "$f" ] || { SDDM_LOOK_KNOWN=true; return 0; }
     out="$(python3 -c '
@@ -578,11 +578,11 @@ print(look if look in ("wallpaper", "mono", "colours", "black") else "wallpaper"
     SDDM_LOOK_KNOWN=true
 }
 
-# the login screen's background, picked in the installer, into Monolith's settings (login.background,
+# the login screen's background, picked in the installer, into Parallax's settings (login.background,
 # login.animated): the shell hands it to the login screen with the rest of your look
 # (core/LoginSync.qml, scripts/login_sync.py). After the settings are made, which a reinstall starts afresh
 sddm_save_look() {
-    local f="$HOME/.config/monolith/next.json" look="${SDDM_LOOK:-wallpaper}" anim="${SDDM_ANIM:-true}" rc
+    local f="$HOME/.config/parallax/next.json" look="${SDDM_LOOK:-wallpaper}" anim="${SDDM_ANIM:-true}" rc
     # (the ones you had couldn't be read when the menus came up: only what you picked there is written)
     if [ "${SDDM_LOOK_KNOWN:-true}" != true ]; then
         [ "$SDDM_LOOK_PICKED" = true ] || look=""

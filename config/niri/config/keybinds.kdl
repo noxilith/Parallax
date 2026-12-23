@@ -1,37 +1,37 @@
-// Keybinds (Monolith defaults)
-// Part of Monolith's niri setup (included from ../config.kdl).
+// Keybinds (Parallax defaults)
+// Part of Parallax's niri setup (included from ../config.kdl).
 
 binds {
     // ── Apps ────────────────────────────────────────────────────────
     // Programs on a key
-    Mod+C hotkey-overlay-title="Open a Terminal" { spawn "monolith" "terminal"; }
-    Mod+B hotkey-overlay-title="Web browser" { spawn "monolith" "browser"; }
-    Mod+E hotkey-overlay-title="Files" { spawn "monolith" "files"; }
-    Mod+Escape hotkey-overlay-title="Task manager" { spawn "monolith" "tasks"; }
+    Mod+C hotkey-overlay-title="Open a Terminal" { spawn "parallax" "terminal"; }
+    Mod+B hotkey-overlay-title="Web browser" { spawn "parallax" "browser"; }
+    Mod+E hotkey-overlay-title="Files" { spawn "parallax" "files"; }
+    Mod+Escape hotkey-overlay-title="Task manager" { spawn "parallax" "tasks"; }
 
-    // ── Monolith ────────────────────────────────────────────────────
+    // ── Parallax ────────────────────────────────────────────────────
     // The launcher, control center, settings and the shell's other menus
     Mod+Shift+Slash { show-hotkey-overlay; }
     Mod+O repeat=false { toggle-overview; }
-    Mod+D { spawn "monolith" "msg" "toggle" "system"; }
-    Mod+S { spawn "monolith" "msg" "toggle" "settings"; }
-    Mod+N { spawn "monolith" "msg" "toggle" "network"; }
-    Mod+V hotkey-overlay-title="Side panel (notifications, calendar, weather, music)" { spawn "monolith" "msg" "toggle" "sidebar"; }
-    Mod+A { spawn "monolith" "msg" "toggle" "autohide"; }
-    Mod+Alt+C { spawn "monolith" "msg" "toggle" "clipboard"; }
-    Mod+P { spawn "monolith" "msg" "toggle" "cheatsheet"; }
-    Mod+G hotkey-overlay-title="Wellbeing (screen time)" { spawn "monolith" "hub" "wellbeing"; }
-    Mod+Alt+M { spawn "monolith" "msg" "toggle" "music"; }
-    Mod+X { spawn "monolith" "msg" "toggle" "music"; }
-    Mod+Alt+W { spawn "monolith" "msg" "toggle" "wallpaper"; }
-    Mod+Alt+H { spawn "monolith" "msg" "toggle" "settings"; }
-    Mod+Period hotkey-overlay-title="Emoji" { spawn "monolith" "msg" "toggle" "emoji"; }
-    Mod+W { spawn "monolith" "msg" "toggle" "wallpaper"; }
-    Mod+Z { spawn "monolith" "msg" "toggle" "launcher"; }
-    Mod+Space { spawn "monolith" "msg" "toggle" "launcher"; }
-    Mod+I { spawn "monolith" "appimages"; }
-    Mod+Tab { spawn "monolith" "msg" "toggle" "switcher"; }
-    Mod+Alt+V { spawn "monolith" "msg" "toggle" "clipboard"; }
+    Mod+D { spawn "parallax" "msg" "toggle" "system"; }
+    Mod+S { spawn "parallax" "msg" "toggle" "settings"; }
+    Mod+N { spawn "parallax" "msg" "toggle" "network"; }
+    Mod+V hotkey-overlay-title="Side panel (notifications, calendar, weather, music)" { spawn "parallax" "msg" "toggle" "sidebar"; }
+    Mod+A { spawn "parallax" "msg" "toggle" "autohide"; }
+    Mod+Alt+C { spawn "parallax" "msg" "toggle" "clipboard"; }
+    Mod+P { spawn "parallax" "msg" "toggle" "cheatsheet"; }
+    Mod+G hotkey-overlay-title="Wellbeing (screen time)" { spawn "parallax" "hub" "wellbeing"; }
+    Mod+Alt+M { spawn "parallax" "msg" "toggle" "music"; }
+    Mod+X { spawn "parallax" "msg" "toggle" "music"; }
+    Mod+Alt+W { spawn "parallax" "msg" "toggle" "wallpaper"; }
+    Mod+Alt+H { spawn "parallax" "msg" "toggle" "settings"; }
+    Mod+Period hotkey-overlay-title="Emoji" { spawn "parallax" "msg" "toggle" "emoji"; }
+    Mod+W { spawn "parallax" "msg" "toggle" "wallpaper"; }
+    Mod+Z { spawn "parallax" "msg" "toggle" "launcher"; }
+    Mod+Space { spawn "parallax" "msg" "toggle" "launcher"; }
+    Mod+I { spawn "parallax" "appimages"; }
+    Mod+Tab { spawn "parallax" "msg" "toggle" "switcher"; }
+    Mod+Alt+V { spawn "parallax" "msg" "toggle" "clipboard"; }
 
     // ── Windows ─────────────────────────────────────────────────────
     // Focus, move, close, float, fullscreen
@@ -64,7 +64,7 @@ binds {
     Mod+R { toggle-window-floating; }
     Mod+F { fullscreen-window; }
     Mod+Shift+F { maximize-column; }
-    Mod+T { spawn "monolith" "desk" "maximize"; }
+    Mod+T { spawn "parallax" "desk" "maximize"; }
     Mod+Ctrl+C { center-visible-columns; }
     Mod+Shift+V { switch-focus-between-floating-and-tiling; }
     Mod+Shift+W { toggle-column-tabbed-display; }
@@ -148,9 +148,9 @@ binds {
 
     // ── Zoom ────────────────────────────────────────────────────────
     // Magnify around the mouse
-    Mod+Ctrl+Z repeat=false { spawn "monolith" "zoom" "toggle"; }
-    Mod+Ctrl+WheelScrollUp   cooldown-ms=80 { spawn "monolith" "zoom" "in"; }
-    Mod+Ctrl+WheelScrollDown cooldown-ms=80 { spawn "monolith" "zoom" "out"; }
+    Mod+Ctrl+Z repeat=false { spawn "parallax" "zoom" "toggle"; }
+    Mod+Ctrl+WheelScrollUp   cooldown-ms=80 { spawn "parallax" "zoom" "in"; }
+    Mod+Ctrl+WheelScrollDown cooldown-ms=80 { spawn "parallax" "zoom" "out"; }
 
     // ── Media, volume and brightness ────────────────────────────────
     // Also work on the lock screen
@@ -162,25 +162,25 @@ binds {
     XF86AudioLowerVolume allow-when-locked=true { spawn-sh "wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"; }
     XF86AudioRaiseVolume allow-when-locked=true { spawn-sh "wpctl set-volume -l 1 @DEFAULT_AUDIO_SINK@ 5%+"; }
     XF86AudioMicMute     allow-when-locked=true { spawn-sh "wpctl set-mute @DEFAULT_AUDIO_SOURCE@ toggle"; }
-    XF86MonBrightnessDown { spawn "monolith" "brightness" "down"; }
-    XF86MonBrightnessUp   { spawn "monolith" "brightness" "up"; }
+    XF86MonBrightnessDown { spawn "parallax" "brightness" "down"; }
+    XF86MonBrightnessUp   { spawn "parallax" "brightness" "up"; }
 
     // ── Screenshots ─────────────────────────────────────────────────
     // Print: an area; with Ctrl, Alt, Shift or Mod for the whole screen and editing
-    Ctrl+Print { spawn "monolith" "screenshot" "--full"; }
-    Alt+Print { spawn "monolith" "screenshot" "--full" "--edit"; }
-    Print { spawn "monolith" "screenshot"; }
-    Shift+Print { spawn "monolith" "screenshot" "--edit"; }
-    Mod+Print { spawn "monolith" "screenshot" "--full"; }
-    Mod+Shift+S { spawn "monolith" "screenshot"; }
+    Ctrl+Print { spawn "parallax" "screenshot" "--full"; }
+    Alt+Print { spawn "parallax" "screenshot" "--full" "--edit"; }
+    Print { spawn "parallax" "screenshot"; }
+    Shift+Print { spawn "parallax" "screenshot" "--edit"; }
+    Mod+Print { spawn "parallax" "screenshot" "--full"; }
+    Mod+Shift+S { spawn "parallax" "screenshot"; }
 
     // ── Session ─────────────────────────────────────────────────────
     // Lock, log out, screens off
-    Mod+H hotkey-overlay-title="Restart the shell" { spawn "monolith" "restart"; }
-    Mod+L { spawn "monolith" "lock"; }
+    Mod+H hotkey-overlay-title="Restart the shell" { spawn "parallax" "restart"; }
+    Mod+L { spawn "parallax" "lock"; }
     Mod+M repeat=false { quit; }
     Mod+Shift+E { quit; }
     Ctrl+Alt+Delete { quit; }
     Mod+Ctrl+Alt+L { spawn "swaylock"; }
-    Mod+Alt+L { spawn "monolith" "lock"; }
+    Mod+Alt+L { spawn "parallax" "lock"; }
 }

@@ -1,18 +1,18 @@
 #!/usr/bin/env bash
-# The apps Monolith's keys open, one of each, picked on the installer's Packages page:
+# The apps Parallax's keys open, one of each, picked on the installer's Packages page:
 #   terminal (Mod+C, and terminal apps), web browser (Mod+B, links), file manager (Mod+E, folders),
 #   task manager (Mod+Escape). "none": nothing installed for it, the key opens the one you have.
-# The keys run `monolith terminal|browser|files|tasks`, which follow Settings (Search → Terminal app,
+# The keys run `parallax terminal|browser|files|tasks`, which follow Settings (Search → Terminal app,
 # Default apps → Web browser / File manager) and, for the task manager, the pick kept in
-# ~/.config/monolith/app-picks ("group option" lines; the installer's next run starts from them too).
-# (next.json is always ~/.config/monolith's: the shell reads it there, whatever XDG_CONFIG_HOME says.)
-# What Monolith made the default is kept in ~/.local/state/monolith/app-defaults: a default you
+# ~/.config/parallax/app-picks ("group option" lines; the installer's next run starts from them too).
+# (next.json is always ~/.config/parallax's: the shell reads it there, whatever XDG_CONFIG_HOME says.)
+# What Parallax made the default is kept in ~/.local/state/parallax/app-defaults: a default you
 # change yourself afterwards stays, unless you pick another app here again.
 
 APP_GROUPS=(terminal browser files tasks)
-APP_PICKS_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/monolith/app-picks"
-APP_NEXT_JSON="$HOME/.config/monolith/next.json"
-APP_DEFAULTS_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/monolith/app-defaults"
+APP_PICKS_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/parallax/app-picks"
+APP_NEXT_JSON="$HOME/.config/parallax/next.json"
+APP_DEFAULTS_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/parallax/app-defaults"
 
 # group;option;name;package (an Arch name, pm/apt-map.txt turns it into Debian's; "a|b" the first
 # the repos have; "-" none);.desktop ids (the first one there);
@@ -115,7 +115,7 @@ apps_load() {
 apps_save() {
     mkdir -p "$(dirname "$APP_PICKS_FILE")"
     {
-        echo "# the apps Monolith's keys open (the installer's Packages page): group, then the app"
+        echo "# the apps Parallax's keys open (the installer's Packages page): group, then the app"
         local g; for g in "${APP_GROUPS[@]}"; do echo "$g ${APP_PICK[$g]:-none}"; done
     } > "$APP_PICKS_FILE"
 }
@@ -175,7 +175,7 @@ app_installed() {
     app_desktop_id "$1" "$2" >/dev/null
 }
 
-# what Monolith made each default before (app-defaults)
+# what Parallax made each default before (app-defaults)
 app_last() {
     local v
     v="$(awk -v g="$1" '$1 == g { $1 = ""; sub(/^ /, ""); print; exit }' "$APP_DEFAULTS_STATE" 2>/dev/null)"
@@ -220,7 +220,7 @@ PY
 }
 # (a settings file that can't be read is left as it is: writing over it lost all of them)
 next_json_unreadable() {
-    install_warn "$(T "Your settings file can't be read ({}): it was left as it is, and what you picked here isn't in it." "~/.config/monolith/next.json")"
+    install_warn "$(T "Your settings file can't be read ({}): it was left as it is, and what you picked here isn't in it." "~/.config/parallax/next.json")"
 }
 # 0: it's the default now; 1: it isn't, and why is said
 app_write() {
@@ -228,9 +228,9 @@ app_write() {
     mkdir -p "${XDG_CONFIG_HOME:-$HOME/.config}"
     case "$1" in
         files)
-            # (the one you had set for folders, noted once: `monolith remove` puts it back. Your
+            # (the one you had set for folders, noted once: `parallax remove` puts it back. Your
             # mimeapps.list is every desktop's, KDE Plasma's too)
-            local mime="${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list" note="${XDG_STATE_HOME:-$HOME/.local/state}/monolith/folders-before"
+            local mime="${XDG_CONFIG_HOME:-$HOME/.config}/mimeapps.list" note="${XDG_STATE_HOME:-$HOME/.local/state}/parallax/folders-before"
             if [ ! -f "$note" ] && mkdir -p "${note%/*}" 2>/dev/null; then
                 sed -n '/^\[Default Applications\]/,/^\[/{s/^inode\/directory=//p}' "$mime" 2>/dev/null | head -n 1 > "$note"
             fi
@@ -271,7 +271,7 @@ PY
     esac
 }
 # would the current default be left as it is? (one that's there and of the right kind, which
-# Monolith didn't set: you picked it)
+# Parallax didn't set: you picked it)
 app_keeps() {
     local g="$1" cur="$2" last="$3"
     [ -n "$cur" ] || return 1
@@ -312,7 +312,7 @@ app_apply() {
 # the dock's first apps (before you pin your own): the terminal, file manager and browser picked.
 # After the settings are made (init_settings): a new install had none yet, and got the defaults
 app_dock() {
-    local f="$HOME/.config/monolith/settings.json" g o id ids="" file icon name entries=()
+    local f="$HOME/.config/parallax/settings.json" g o id ids="" file icon name entries=()
     [ -f "$f" ] || return 0
     for g in terminal files browser; do
         o="${APP_PICK[$g]:-none}"
@@ -324,7 +324,7 @@ app_dock() {
         entries+=("${id%.desktop}" "$name" "${icon:-${id%.desktop}}")
     done
     [ ${#entries[@]} -gt 0 ] || return 0
-    # (yours: pinned in the shell (next.json), or a list from an old Monolith with other apps in it)
+    # (yours: pinned in the shell (next.json), or a list from an old Parallax with other apps in it)
     for o in "${APP_CATALOG[@]}"; do IFS=';' read -r _ _ _ _ id _ <<<"$o"; ids+=" $id"; done
     python3 - "$f" "$APP_NEXT_JSON" "$ids" "${entries[@]}" <<'PY' || true
 import json, os, sys

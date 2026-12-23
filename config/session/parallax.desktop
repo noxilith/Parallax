@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Parallax
+Comment=The Parallax desktop shell on the Umbriel compositor
+Exec=parallax session
+TryExec=parallax
+Type=Application
+DesktopNames=Umbriel

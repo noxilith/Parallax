@@ -4,7 +4,9 @@ Parallax is the desktop shell of a custom Debian-based distro, running over the
 [Umbriel](https://github.com/noctalia-dev/umbriel) compositor. It is a hard fork of
 [Monolith](https://github.com/apolloKapa/monolith) 8.1.0 (upstream commit `6fd665b`), kept
 local. This file says what each part of Monolith is, what Parallax keeps or deletes, and why.
-It was written from the code, before any deletion.
+It was written from the code, before any deletion. Paths and names in this file are as they were
+then; step 3 renamed the repository folder `monolith/` to `parallax/` and `monolith-bar` to
+`parallax-bar` (see `RENAMES.md`).
 
 Phase 1 goal: shell + Umbriel only, Debian only, rebranded, building and passing its tests,
 with the Umbriel updater designed (`docs/UMBRIEL_UPDATER.md`) but not written.

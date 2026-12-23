@@ -13,9 +13,9 @@ C_RED=$'\e[31m'
 
 # --- effects ---------------------------------------------------------------------------------
 # Animations only in a real terminal (not piped, not the --update notification run);
-# MONOLITH_NO_ANIM=1 turns them off. Gradients use 24-bit colour when the terminal has it.
+# PARALLAX_NO_ANIM=1 turns them off. Gradients use 24-bit colour when the terminal has it.
 ANIM=false
-[ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && [ -z "${MONOLITH_NO_ANIM:-}" ] && ANIM=true
+[ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && [ -z "${PARALLAX_NO_ANIM:-}" ] && ANIM=true
 TRUECOLOR=false
 case "${COLORTERM:-}" in truecolor|24bit) TRUECOLOR=true ;; esac
 case "${TERM:-}" in *kitty*|*alacritty*|*foot*|*wezterm*|*ghostty*) TRUECOLOR=true ;; esac
@@ -71,7 +71,7 @@ OPT_SDDM=true
 # another login screen theme is set up already (e.g. Serpantinum's): leave it unless asked
 if declare -f sddm_theme_winner >/dev/null; then
     _sddm_theme="$(sddm_theme_winner)"; _sddm_theme="${_sddm_theme#*	}"
-    [ -n "$_sddm_theme" ] && [ "$_sddm_theme" != monolith ] && OPT_SDDM=false
+    [ -n "$_sddm_theme" ] && [ "$_sddm_theme" != parallax ] && OPT_SDDM=false
     unset _sddm_theme
 fi
 # (true or false once you've picked; until then sddm.sh's replace_dm decides)
@@ -85,8 +85,8 @@ SDDM_ANIM=true
 declare -f sddm_look_load >/dev/null && sddm_look_load
 
 # An update keeps what is there: your Umbriel config, the login screen.
-# The same for `monolith install --update`, the wizard's Update button and the plain menu of an
-# installed Monolith (where each can still be changed). `update_plan off` puts back what was chosen
+# The same for `parallax install --update`, the wizard's Update button and the plain menu of an
+# installed Parallax (where each can still be changed). `update_plan off` puts back what was chosen
 # before it (Change the setup, picked after Update)
 UPDATE_PLAN=()
 update_plan() {
@@ -380,7 +380,7 @@ read_key() {
     echo "$key"
 }
 
-# the login screen: Monolith's SDDM theme, the display manager that's there now (found by
+# the login screen: Parallax's SDDM theme, the display manager that's there now (found by
 # current_login_manager, sddm.sh), Wayland or X11
 manage_sddm_menu() {
     current_login_manager
@@ -392,7 +392,7 @@ manage_sddm_menu() {
         menu_reset
         if ! sddm_offered; then
             menu_add text "This system has no SDDM: log in on the first text console, and"
-            menu_add text "Monolith's desktop starts there."
+            menu_add text "Parallax's desktop starts there."
             menu_add btn "Done" "" "Back to the main menu." done
             menu_show "Login screen" 76
             case "$MENU_PICK" in done|exit) break ;; esac
@@ -402,11 +402,11 @@ manage_sddm_menu() {
         if [ -n "$current_dm" ]; then menu_add text "You log in with ${others:-$current_dm} now."
         else menu_add text "No login screen (display manager) is set up now."; fi
         menu_add gap
-        menu_add item "Monolith's login screen" "$(v_on "$OPT_SDDM")" \
-            "SDDM with Monolith's theme: your wallpaper and colours, a clock, your picture. The login screen you see when the PC starts." sddm
+        menu_add item "Parallax's login screen" "$(v_on "$OPT_SDDM")" \
+            "SDDM with Parallax's theme: your wallpaper and colours, a clock, your picture. The login screen you see when the PC starts." sddm
         if [ -n "$others" ]; then
             menu_add item "Turn off $others" "$(replace_dm && v_word Yes || printf '%sNo%s' "$DIM" "$RESET")" \
-                "$(replace_dm && echo "Only one login screen can run: $others is switched off so Monolith's can start instead. It stays installed." || echo "$others stays your login screen. Monolith's theme is put in place for SDDM, which isn't started.")" rdm
+                "$(replace_dm && echo "Only one login screen can run: $others is switched off so Parallax's can start instead. It stays installed." || echo "$others stays your login screen. Parallax's theme is put in place for SDDM, which isn't started.")" rdm
         fi
         local lookname
         case "$SDDM_LOOK" in mono) lookname="Monochrome" ;; colours) lookname="Your colours" ;; black) lookname="Black" ;; *) lookname="Your wallpaper" ;; esac
@@ -436,11 +436,11 @@ manage_sddm_menu() {
 
 draw_banner() { :; }   # (the logo is drawn above the panel now)
 
-# The Packages page: first the apps Monolith's keys open, one of each group (●: the one picked;
-# ←/→, Space or Enter picks the one you're on), then the packages Monolith installs, in groups by
-# what they're for, and how each is installed: ←/→ changes it: Install or Off. Off: Monolith
+# The Packages page: first the apps Parallax's keys open, one of each group (●: the one picked;
+# ←/→, Space or Enter picks the one you're on), then the packages Parallax installs, in groups by
+# what they're for, and how each is installed: ←/→ changes it: Install or Off. Off: Parallax
 # doesn't install it (one it needs can't be turned off). c / x set the one you're on, C / X all
-# of them. Kept in ~/.config/monolith/package-picks (deps.sh) and
+# of them. Kept in ~/.config/parallax/package-picks (deps.sh) and
 # app-picks (apps.sh).
 show_package_overview() {
     local names=()
@@ -513,7 +513,7 @@ show_package_overview() {
         local counts
         counts="${T_ON}${nc} install${RESET} · ${C_RED}${nx} off${RESET}"
         PL+=("${BOLD}${n_pk} packages${RESET}: ${C_YELLOW}${n_missing} to install${RESET}     ${counts}")
-        PL+=("${DIM}One app of each kind for the keys, then the rest. Off: Monolith doesn't install it (what it needs can't be off).${RESET}")
+        PL+=("${DIM}One app of each kind for the keys, then the rest. Off: Parallax doesn't install it (what it needs can't be off).${RESET}")
         PL+=("")
         for (( i = top; i < top + page && i < total; i++ )); do
             e=${list[$i]}
@@ -604,7 +604,7 @@ show_package_overview() {
                     pkg_needed "$p" && continue
                     PKG_PICK["$p"]="$want"
                 done
-                [ "$want" = x ] && msg="all off but what Monolith needs" ;;
+                [ "$want" = x ] && msg="all off but what Parallax needs" ;;
             g) step_to -1 1 ;;
             G) step_to "$total" -1 ;;
             ESC|[qQ]) break ;;
@@ -639,7 +639,7 @@ early_ask() {
     local l a=""
     mapfile -t EARLY_WANT < <(early_changes)
     [ ${#EARLY_WANT[@]} -gt 0 ] && [ "$UPDATE_ONLY" != true ] || return 0
-    printf '\n%sBefore its menus can be shown, Monolith'"'"'s installer needs this:%s\n' "$BOLD" "$RESET"
+    printf '\n%sBefore its menus can be shown, Parallax'"'"'s installer needs this:%s\n' "$BOLD" "$RESET"
     for l in "${EARLY_WANT[@]}"; do printf '  • %s\n' "$(tfill "$l")"; done
     printf 'Everything else waits until you'"'"'ve made your choices.\n'
     { : < /dev/tty; } 2>/dev/null || return 0
@@ -658,7 +658,7 @@ early_settle() {
 early_said() {
     local l
     [ ${#EARLY_DONE[@]} -gt 0 ] || { [ -z "${1:-}" ] || echo "$1"; return 0; }
-    echo "Monolith wasn't installed. This was done before its menus, and stays:"
+    echo "Parallax wasn't installed. This was done before its menus, and stays:"
     for l in "${EARLY_DONE[@]}"; do printf '  • %s\n' "$(tfill "$l")"; done
 }
 
@@ -666,8 +666,8 @@ early_said() {
 # (init_settings makes fresh ones). A copy that didn't work: they stay as they are
 SETTINGS_BACKUP=""
 settings_reset() {
-    local dir="$HOME/.config/monolith/before-reinstall-$(date +%Y%m%d_%H%M%S)" f had=()
-    for f in "$SETTINGS_FILE" "$HOME/.config/monolith/next.json"; do [ -e "$f" ] && had+=("$f"); done
+    local dir="$HOME/.config/parallax/before-reinstall-$(date +%Y%m%d_%H%M%S)" f had=()
+    for f in "$SETTINGS_FILE" "$HOME/.config/parallax/next.json"; do [ -e "$f" ] && had+=("$f"); done
     [ ${#had[@]} -gt 0 ] || return 0
     if ! mkdir -p "$dir"; then f=""; else
         for f in "${had[@]}"; do cp -pL "$f" "$dir/" && cmp -s "$f" "$dir/${f##*/}" || { f=""; break; }; done
@@ -687,7 +687,7 @@ on_off() { [ "$1" = true ] && printf "%s[ON]%s" "$C_GREEN" "$RESET" || printf "%
 # Umbriel isn't installed by the installer: nothing to ask. (Said on the menu and the finish page.)
 ask_compositor() { return 0; }
 
-# The main menu: what Monolith sets up, in groups, each choice's value on the right and what it
+# The main menu: what Parallax sets up, in groups, each choice's value on the right and what it
 # does under the menu; Install (or Update / Reinstall) and Exit along the bottom
 run_installer_ui() {
     tui_begin
@@ -696,36 +696,36 @@ run_installer_ui() {
     local cpu=${CPU_INFO// Processor/} gpu=${GPU_INFO#Advanced Micro Devices, Inc. }
     while true; do
         menu_reset
-        local ver="Monolith $TARGET_VERSION ($TARGET_COMMIT)"
+        local ver="Parallax $TARGET_VERSION ($TARGET_COMMIT)"
         [ -n "$OLD_VERSION" ] && ver+="   installed: $OLD_VERSION"
         menu_add text "$ver"
         menu_add text "$USER_NAME · $OS_NAME · $cpu"
         menu_add gap
 
         menu_add head "Setup"
-        menu_add item "Keybinds" "$([ "$UMB_KEYS" = monolith ] && v_word "Monolith's" || v_word "Umbriel's")" \
-            "$([ "$UMB_KEYS" = monolith ] && echo "Monolith's keys, the same as on niri; Umbriel's own stay where Monolith has none. Keys in your config win." || echo "Umbriel's own keys; Monolith adds its shell's keys where they're free. Keys in your config win.")" umbkeys
+        menu_add item "Keybinds" "$([ "$UMB_KEYS" = parallax ] && v_word "Parallax's" || v_word "Umbriel's")" \
+            "$([ "$UMB_KEYS" = parallax ] && echo "Parallax's keys, the same as on niri; Umbriel's own stay where Parallax has none. Keys in your config win." || echo "Umbriel's own keys; Parallax adds its shell's keys where they're free. Keys in your config win.")" umbkeys
         compositor_present && menu_add text "  Umbriel: your config is backed up before anything is changed." \
-            || menu_add text "  Umbriel isn't installed. \`monolith umbriel update\` installs it (not written yet); Monolith's config for it is made once it is there."
+            || menu_add text "  Umbriel isn't installed. \`parallax umbriel update\` installs it (not written yet); Parallax's config for it is made once it is there."
         menu_add item "Packages" "$(v_word "$(app_name terminal "$(app_pick terminal)"), $(app_name browser "$(app_pick browser)"), $(app_name files "$(app_pick files)")…")" \
-            "The apps Monolith's keys open (terminal, browser, file manager, task manager), then what else it installs, and how: installed or not." packages
+            "The apps Parallax's keys open (terminal, browser, file manager, task manager), then what else it installs, and how: installed or not." packages
 
         menu_add gap
         menu_add head "Extras"
         menu_add item "Login screen" "$(v_on "$OPT_SDDM")" \
-            "Monolith's login screen (SDDM), with your wallpaper and colours.$([ "$OPT_SDDM" = true ] && [ -n "$OTHER_DMS" ] && { replace_dm && echo " $(other_dms_named) is switched off for it." || echo " $(other_dms_named) stays the one that starts."; }) Enter for its options." sddm
+            "Parallax's login screen (SDDM), with your wallpaper and colours.$([ "$OPT_SDDM" = true ] && [ -n "$OTHER_DMS" ] && { replace_dm && echo " $(other_dms_named) is switched off for it." || echo " $(other_dms_named) stays the one that starts."; }) Enter for its options." sddm
         if [ "$INSTALL_STATE" = current ]; then
-            menu_add btn "Update" "" "Bring Monolith up to date, keeping your settings." install
+            menu_add btn "Update" "" "Bring Parallax up to date, keeping your settings." install
             menu_add btn "Reinstall" "" "Install again from scratch, with fresh settings (yours are backed up)." reinstall
         else
-            menu_add btn "Install" "" "Install Monolith with these choices." install
+            menu_add btn "Install" "" "Install Parallax with these choices." install
         fi
         menu_add btn "Exit" "" "Leave without changing anything." exit
 
-        menu_show "Monolith installer" 84
+        menu_show "Parallax installer" 84
         case "$MENU_PICK" in
             "") ;;
-            umbkeys) UMB_KEYS=$([ "$UMB_KEYS" = monolith ] && echo own || echo monolith) ;;
+            umbkeys) UMB_KEYS=$([ "$UMB_KEYS" = parallax ] && echo own || echo parallax) ;;
             packages) show_package_overview ;;
             sddm) manage_sddm_menu ;;
             install) ask_compositor || continue; IS_REINSTALL=false; cleanup_terminal; clear; return 0 ;;
@@ -740,17 +740,17 @@ run_installer_ui() {
 # on, ○ still to come) and the last lines of what it's doing, drawn by a little loop of its own
 # (progress_loop) several times a second. Everything the install prints goes to $PROG_LOG; if it
 # stops halfway, cleanup_terminal shows that log's last lines. Plain output instead (step's own
-# bars) with no terminal, MONOLITH_PLAIN=1, or a sudo that asks every time (a password asked for
+# bars) with no terminal, PARALLAX_PLAIN=1, or a sudo that asks every time (a password asked for
 # behind the panel couldn't be seen).
 PROG_ON=false
-PROG_LOG="${PROG_LOG:-$HOME/.cache/monolith/install.log}"
+PROG_LOG="${PROG_LOG:-$HOME/.cache/parallax/install.log}"
 STEP_PLAN=()        # the steps it will take (install.sh), for the list
 STEP_DONE=()        # the ones it's been through, in order (the last is the one it's on)
 STEP_TIMES=()       # when each started
 STEP_N=0
 STEP_TOTAL=${STEP_TOTAL:-0}
 
-tui_ok() { [ -t 0 ] && [ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && [ -z "${MONOLITH_PLAIN:-}" ]; }
+tui_ok() { [ -t 0 ] && [ -t 1 ] && [ "${TERM:-dumb}" != dumb ] && [ -z "${PARALLAX_PLAIN:-}" ]; }
 now_s() { printf -v NOW '%(%s)T' -1; }
 mmss() { printf '%d:%02d' $(( $1 / 60 )) $(( $1 % 60 )); }
 
@@ -927,8 +927,8 @@ panel_inline() {
 completion_lines() {
     local inner=$1 line k
     DONE_LINES=("")
-    if [ "$UPDATE_ONLY" = true ]; then grad_build "Monolith is up to date: $TARGET_VERSION ($TARGET_COMMIT)."
-    else grad_build "Monolith $TARGET_VERSION ($TARGET_COMMIT) is installed."; fi
+    if [ "$UPDATE_ONLY" = true ]; then grad_build "Parallax is up to date: $TARGET_VERSION ($TARGET_COMMIT)."
+    else grad_build "Parallax $TARGET_VERSION ($TARGET_COMMIT) is installed."; fi
     # (the slogan only where the panel has room for it: cut off with "…" it says nothing)
     local tag="Pick your distro. Pick your window manager. Keep your desktop :3"
     if (( ${#tag} <= inner )); then DONE_LINES+=("${BOLD}${GL}" "${DIM}${tag}${RESET}" "")
@@ -959,15 +959,15 @@ draw_completion_screen() {
         local pick=$DONE_PICK
         cleanup_terminal
         if [ "$UPDATE_ONLY" = true ]; then
-            printf '%s%sMonolith is up to date (%s).%s\n' "$BOLD" "$C_GREEN" "$TARGET_VERSION" "$RESET"
+            printf '%s%sParallax is up to date (%s).%s\n' "$BOLD" "$C_GREEN" "$TARGET_VERSION" "$RESET"
         else
-            printf '%s%sMonolith %s is installed.%s\n' "$BOLD" "$C_GREEN" "$TARGET_VERSION" "$RESET"
+            printf '%s%sParallax %s is installed.%s\n' "$BOLD" "$C_GREEN" "$TARGET_VERSION" "$RESET"
         fi
         [ ${#FAILED_PKGS[@]} -gt 0 ] && printf '%sThese packages failed to install: %s%s\n' "$C_RED" "${FAILED_PKGS[*]}" "$RESET"
         printf '%sWhat the install printed: %s%s\n' "$DIM" "$PROG_LOG" "$RESET"
         if [ "$pick" = reboot ]; then do_reboot
         elif [ "$UPDATE_ONLY" = true ] && command -v notify-send >/dev/null 2>&1; then
-            notify-send -a "Monolith" "Monolith updated to $TARGET_VERSION" "Restart later so keybinds, login screen and services pick it up." 2>/dev/null || true
+            notify-send -a "Parallax" "Parallax updated to $TARGET_VERSION" "Restart later so keybinds, login screen and services pick it up." 2>/dev/null || true
         fi
         return 0
     fi
@@ -989,15 +989,15 @@ draw_completion_screen() {
         done
         cleanup_terminal
         if [ "$UPDATE_ONLY" = true ]; then
-            printf '%s%sMonolith is up to date (%s).%s\n' "$BOLD" "$C_GREEN" "$TARGET_VERSION" "$RESET"
+            printf '%s%sParallax is up to date (%s).%s\n' "$BOLD" "$C_GREEN" "$TARGET_VERSION" "$RESET"
         else
-            printf '%s%sMonolith %s is installed.%s\n' "$BOLD" "$C_GREEN" "$TARGET_VERSION" "$RESET"
+            printf '%s%sParallax %s is installed.%s\n' "$BOLD" "$C_GREEN" "$TARGET_VERSION" "$RESET"
         fi
         [ ${#FAILED_PKGS[@]} -gt 0 ] && printf '%sThese packages failed to install: %s%s\n' "$C_RED" "${FAILED_PKGS[*]}" "$RESET"
         printf '%sWhat the install printed: %s%s\n' "$DIM" "$PROG_LOG" "$RESET"
         if [ "$pick" = reboot ]; then do_reboot
         elif [ "$UPDATE_ONLY" = true ] && command -v notify-send >/dev/null 2>&1; then
-            notify-send -a "Monolith" "Monolith updated to $TARGET_VERSION" "Restart later so keybinds, login screen and services pick it up." 2>/dev/null || true
+            notify-send -a "Parallax" "Parallax updated to $TARGET_VERSION" "Restart later so keybinds, login screen and services pick it up." 2>/dev/null || true
         fi
         return 0
     fi

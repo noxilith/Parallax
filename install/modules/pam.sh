@@ -3,7 +3,7 @@
 
 setup_pam_service() {
     local pam_dir="/etc/pam.d"
-    local target="$pam_dir/monolith"
+    local target="$pam_dir/parallax"
     local base=""
 
     [ -d "$pam_dir" ] || return 0

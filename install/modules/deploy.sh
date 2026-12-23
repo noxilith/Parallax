@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Copies the shell, the dotfiles extras and the settings into place.
 
-# (edits of your files, and the record of the ones Monolith made)
+# (edits of your files, and the record of the ones Parallax made)
 source "$(dirname "${BASH_SOURCE[0]}")/edit.sh"
 
-SHELL_HOME="$HOME/.local/share/monolith"
-# (where the shell and `monolith` look for it too. It was ~/.local/state whatever XDG_STATE_HOME
+SHELL_HOME="$HOME/.local/share/parallax"
+# (where the shell and `parallax` look for it too. It was ~/.local/state whatever XDG_STATE_HOME
 # said: OLD_STATE_DIR, read when there's nothing in the right place, and moved over by deploy_shell)
-STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/monolith"
-OLD_STATE_DIR="$HOME/.local/state/monolith"
+STATE_DIR="${XDG_STATE_HOME:-$HOME/.local/state}/parallax"
+OLD_STATE_DIR="$HOME/.local/state/parallax"
 VERSION_FILE="$STATE_DIR/version"
-SETTINGS_FILE="$HOME/.config/monolith/settings.json"
+SETTINGS_FILE="$HOME/.config/parallax/settings.json"
 BIN_DIR="$HOME/.local/bin"
 
 # what couldn't be done, without stopping the install: now, and on the finish page (install_warn,
@@ -26,43 +26,43 @@ version_file() { if [ -f "$VERSION_FILE" ]; then echo "$VERSION_FILE"; else echo
 
 # (the record alone isn't enough: one left behind by a removal made a new install look like an update)
 detect_install_state() {
-    if [ -f "$(version_file)" ] && { [ -x "$BIN_DIR/monolith" ] || [ -x "$BIN_DIR/monolithd" ] || [ -e "$SHELL_HOME/bin/monolith" ]; }; then echo "current"; else echo "fresh"; fi
+    if [ -f "$(version_file)" ] && { [ -x "$BIN_DIR/parallax" ] || [ -x "$BIN_DIR/parallaxd" ] || [ -e "$SHELL_HOME/bin/parallax" ]; }; then echo "current"; else echo "fresh"; fi
 }
 
 installed_version() {
-    awk -F= '/^MONOLITH_VERSION=/{gsub(/"/, "", $2); print $2}' "$(version_file)" 2>/dev/null
+    awk -F= '/^PARALLAX_VERSION=/{gsub(/"/, "", $2); print $2}' "$(version_file)" 2>/dev/null
 }
 
 repo_version() {
-    cat "$1/monolith/version.txt" 2>/dev/null | xargs
+    cat "$1/parallax/version.txt" 2>/dev/null | xargs
 }
 
 repo_commit() {
     git -C "$1" rev-parse --short HEAD 2>/dev/null || echo "local"
 }
 
-# the shell: ~/.local/share/monolith/{bin,shell,install}, `monolith` linked into ~/.local/bin.
+# the shell: ~/.local/share/parallax/{bin,shell,install}, `parallax` linked into ~/.local/bin.
 # The new copy is made next to the one in place and checked first (stage_shell), so a full disk or
-# a file that can't be read leaves the Monolith you have as it is; then the two change places.
+# a file that can't be read leaves the Parallax you have as it is; then the two change places.
 stage_shell() {
     local project_root="$1" new="$SHELL_HOME.new" f
     # (an install cut off between the two steps below: the old copy goes back in its place)
     [ -e "$SHELL_HOME" ] || [ ! -d "$SHELL_HOME.old" ] || mv "$SHELL_HOME.old" "$SHELL_HOME"
     stage_drop || return 1
-    # (a copy of the installer goes with it, so `monolith install` works without the repo around)
+    # (a copy of the installer goes with it, so `parallax install` works without the repo around)
     mkdir -p "$new" "$BIN_DIR" \
-        && cp -r "$project_root/monolith/bin" "$project_root/monolith/shell" "$project_root/monolith/LICENSE" "$project_root/monolith/version.txt" "$new/" \
+        && cp -r "$project_root/parallax/bin" "$project_root/parallax/shell" "$project_root/parallax/LICENSE" "$project_root/parallax/version.txt" "$new/" \
         && cp -r "$project_root/install" "$new/install" \
         || { rm -rf "$new"; return 1; }
-    # (this version's login theme, for `monolith login-theme`: login-theme.sh)
+    # (this version's login theme, for `parallax login-theme`: login-theme.sh)
     cp -r "$project_root/sddm" "$new/sddm" 2>/dev/null || rm -rf "$new/sddm"
-    # Monolith's key map (niri's format), which Umbriel's key layout is made from (shell/scripts/umbriel_conf.py)
+    # Parallax's key map (niri's format), which Umbriel's key layout is made from (shell/scripts/umbriel_conf.py)
     cp "$project_root/config/niri/config/keybinds.kdl" "$new/install/niri-keybinds.kdl" 2>/dev/null || true
     chmod +x "$new"/bin/* "$new"/install/*.sh "$new"/shell/scripts/* || true
-    for f in bin/monolith version.txt install/install.sh install/uninstall.sh install/modules/deploy.sh shell/scripts/app_colours.py; do
+    for f in bin/parallax version.txt install/install.sh install/uninstall.sh install/modules/deploy.sh shell/scripts/app_colours.py; do
         [ -s "$new/$f" ] || { rm -rf "$new"; return 1; }
     done
-    sh -n "$new/bin/monolith" 2>/dev/null || { rm -rf "$new"; return 1; }
+    sh -n "$new/bin/parallax" 2>/dev/null || { rm -rf "$new"; return 1; }
 }
 
 # the new copy away again; one an install was cut off in may hold the backups of replaced shells
@@ -89,7 +89,7 @@ deploy_shell() {
         stage_drop
         return 1
     fi
-    { ln -sf "$SHELL_HOME/bin/monolith" "$BIN_DIR/monolith" && [ -x "$BIN_DIR/monolith" ]; } || return 1
+    { ln -sf "$SHELL_HOME/bin/parallax" "$BIN_DIR/parallax" && [ -x "$BIN_DIR/parallax" ]; } || return 1
     # (the records kept in the wrong place before, with an XDG_STATE_HOME of your own)
     if [ "$STATE_DIR" != "$OLD_STATE_DIR" ] && [ -f "$OLD_STATE_DIR/version" ] && mkdir -p "$STATE_DIR"; then
         local f
@@ -98,20 +98,20 @@ deploy_shell() {
             if [ -e "$STATE_DIR/$f" ]; then rm -f "$OLD_STATE_DIR/$f"; else mv "$OLD_STATE_DIR/$f" "$STATE_DIR/$f"; fi
         done
     fi
-    # the fonts that come with Monolith (Settings → Theme → Colours & icons → Font)
-    if [ -d "$project_root/monolith/fonts" ]; then
-        mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/monolith"
-        cp "$project_root"/monolith/fonts/* "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/monolith/"
-        command -v fc-cache >/dev/null && fc-cache -f "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/monolith" >/dev/null 2>&1
+    # the fonts that come with Parallax (Settings → Theme → Colours & icons → Font)
+    if [ -d "$project_root/parallax/fonts" ]; then
+        mkdir -p "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/parallax"
+        cp "$project_root"/parallax/fonts/* "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/parallax/"
+        command -v fc-cache >/dev/null && fc-cache -f "${XDG_DATA_HOME:-$HOME/.local/share}/fonts/parallax" >/dev/null 2>&1
     fi
     # the icon font every icon in the shell is drawn with (downloaded: it's 15 MB)
-    if [ -x "$project_root/monolith/shell/scripts/icon-font.sh" ] || [ -f "$project_root/monolith/shell/scripts/icon-font.sh" ]; then
-        sh "$project_root/monolith/shell/scripts/icon-font.sh"
+    if [ -x "$project_root/parallax/shell/scripts/icon-font.sh" ] || [ -f "$project_root/parallax/shell/scripts/icon-font.sh" ]; then
+        sh "$project_root/parallax/shell/scripts/icon-font.sh"
         [ $? -eq 1 ] && echo "Couldn't download the icon font (Material Symbols); the shell will try again when it starts."
     fi
     # the classic shell's daemon and the new shell's trial copy are gone
-    rm -f "$BIN_DIR/monolithd" "$BIN_DIR/monolith-next"
-    rm -rf "$HOME/.local/share/monolith-next"
+    rm -f "$BIN_DIR/parallaxd" "$BIN_DIR/parallax-next"
+    rm -rf "$HOME/.local/share/parallax-next"
     echo -e "  ${C_GREEN}shell:${RESET} installed to $SHELL_HOME"
     return 0
 }
@@ -121,18 +121,18 @@ deploy_failed() {
     local _wiz=$WIZ_ON
     progress_end
     [ "$_wiz" = true ] && wizard_failed "Its files could not be copied (a full disk?). The shell you have stays as it was." \
-        "$(T "What went wrong is in {}" "${PROG_LOG/#$HOME/\~}")" "Try again later with: monolith install --update"
+        "$(T "What went wrong is in {}" "${PROG_LOG/#$HOME/\~}")" "Try again later with: parallax install --update"
     wizard_stop
     declare -f tui_end >/dev/null && tui_end
-    printf '\n%s%sMonolith was not installed: its files could not be copied to %s.%s\n' "$BOLD" "$C_RED" "$SHELL_HOME" "$RESET"
+    printf '\n%s%sParallax was not installed: its files could not be copied to %s.%s\n' "$BOLD" "$C_RED" "$SHELL_HOME" "$RESET"
     printf 'The shell you have stays as it was. What went wrong is in %s\n' "${PROG_LOG:-the output above}"
-    printf 'Try again later with: monolith install --update\n'
-    [ "${SHELL_WAS_RUNNING:-false}" = true ] && [ -x "$BIN_DIR/monolith" ] && "$BIN_DIR/monolith" start >/dev/null 2>&1 < /dev/null
+    printf 'Try again later with: parallax install --update\n'
+    [ "${SHELL_WAS_RUNNING:-false}" = true ] && [ -x "$BIN_DIR/parallax" ] && "$BIN_DIR/parallax" start >/dev/null 2>&1 < /dev/null
     exit 1
 }
 
-# icon packs that come with Monolith (config/icons/<pack>) go to ~/.local/share/icons, where
-# Settings → Theme → Icons finds them. A pack Monolith put there (it carries .monolith-icon-pack)
+# icon packs that come with Parallax (config/icons/<pack>) go to ~/.local/share/icons, where
+# Settings → Theme → Icons finds them. A pack Parallax put there (it carries .parallax-icon-pack)
 # is refreshed on every install/update; a folder of the same name you put there yourself is kept.
 install_icon_packs() {
     local project_root="$1" pack name dest new old
@@ -143,14 +143,14 @@ install_icon_packs() {
         [ -f "$pack/index.theme" ] || continue
         name="$(basename "$pack")"
         dest="$icons_home/$name"
-        if [ -e "$dest" ] && [ ! -f "$dest/.monolith-icon-pack" ]; then
+        if [ -e "$dest" ] && [ ! -f "$dest/.parallax-icon-pack" ]; then
             echo -e "  ${C_GREEN}icons:${RESET} $name is already in $icons_home (yours, kept)"
             continue
         fi
         # (the new one made next to it first: the one you have goes only once that's whole)
-        new="$icons_home/.$name.monolith-new" old="$icons_home/.$name.monolith-old"
+        new="$icons_home/.$name.parallax-new" old="$icons_home/.$name.parallax-old"
         [ -e "$dest" ] || [ ! -d "$old" ] || mv "$old" "$dest"
-        if rm -rf "$new" "$old" && cp -a "$pack" "$new" && [ -s "$new/index.theme" ] && touch "$new/.monolith-icon-pack" \
+        if rm -rf "$new" "$old" && cp -a "$pack" "$new" && [ -s "$new/index.theme" ] && touch "$new/.parallax-icon-pack" \
             && { [ ! -e "$dest" ] || mv "$dest" "$old"; } && mv "$new" "$dest"; then
             rm -rf "$old"
         else
@@ -174,12 +174,12 @@ deploy_dotfiles_extras() {
     setup_foot_config "$project_root"
     setup_kitty_fastfetch
     # the Fastfetchlings presets (Settings -> Appearance): the bundled ones that are missing, and
-    # the Monolith one in use when you have no fastfetch config of your own
+    # the Parallax one in use when you have no fastfetch config of your own
     command -v python3 >/dev/null && python3 "$SHELL_HOME/shell/scripts/fastfetch.py" seed >/dev/null 2>&1 || true
 }
 
-# kitty: Monolith's matugen writes ~/.config/kitty/colors.conf, but kitty only reads kitty.conf.
-# No kitty.conf: install Monolith's (font, size, colours). One of your own: kept, and only the
+# kitty: Parallax's matugen writes ~/.config/kitty/colors.conf, but kitty only reads kitty.conf.
+# No kitty.conf: install Parallax's (font, size, colours). One of your own: kept, and only the
 # include line for the colours is added when it's missing.
 setup_kitty_config() {
     local project_root="$1"
@@ -195,13 +195,13 @@ setup_kitty_config() {
         cp "$src" "$conf"
         echo -e "  ${C_GREEN}kitty:${RESET} config installed ($conf)"
     elif ! grep -qsE "^[[:space:]]*include[[:space:]]+($rx|\\./)?colors\\.conf[[:space:]]*\$" "$conf"; then
-        printf '\n# Added by the Monolith installer: colours from your wallpaper\ninclude colors.conf\n' >> "$conf"
-        echo -e "  ${C_GREEN}kitty:${RESET} Monolith's colours added to $conf"
+        printf '\n# Added by the Parallax installer: colours from your wallpaper\ninclude colors.conf\n' >> "$conf"
+        echo -e "  ${C_GREEN}kitty:${RESET} Parallax's colours added to $conf"
     fi
 }
 
 # foot: the terminal where kitty can't run (a VM without OpenGL, say). Without a foot.ini it opened at
-# foot's own 8 pt, tiny next to everything else: Monolith's, as kitty's (JetBrains Mono 14,
+# foot's own 8 pt, tiny next to everything else: Parallax's, as kitty's (JetBrains Mono 14,
 # scaled with the screen), and the wallpaper's colours (app_colours.py writes colors.ini). One of
 # your own: kept as it is.
 setup_foot_config() {
@@ -213,7 +213,7 @@ setup_foot_config() {
     mkdir -p "$dir"
     # (foot warns in every window about an include that isn't there)
     [ -e "$dir/colors.ini" ] || : > "$dir/colors.ini"
-    # (the colours by the path Monolith writes them to: foot.ini's own says ~/.config, and with an
+    # (the colours by the path Parallax writes them to: foot.ini's own says ~/.config, and with an
     # XDG_CONFIG_HOME of yours foot read an old file there, or none)
     local want
     want="$(foot_include "$dir" < "$src")"
@@ -221,12 +221,12 @@ setup_foot_config() {
         printf '%s\n' "$want" > "$conf" || return 0
         made_note "$conf"
         echo -e "  ${C_GREEN}foot:${RESET} config installed ($conf)"
-    # (Monolith's, unchanged: noted, so `monolith remove` knows it, and with the right path)
+    # (Parallax's, unchanged: noted, so `parallax remove` knows it, and with the right path)
     elif cmp -s "$src" "$conf" || [ "$(cat "$conf")" = "$want" ]; then
         [ "$(cat "$conf")" = "$want" ] || printf '%s\n' "$want" | file_write "$conf" || return 0
         made_note "$conf"
     # (one you changed: only that line, while it still says ~/.config)
-    elif grep -qs '^# foot config from Monolith' "$conf" && [ "$(foot_include "$dir" < "$conf")" != "$(cat "$conf")" ]; then
+    elif grep -qs '^# foot config from Parallax' "$conf" && [ "$(foot_include "$dir" < "$conf")" != "$(cat "$conf")" ]; then
         file_through "$conf" foot_include "$dir"
     fi
     return 0
@@ -242,10 +242,10 @@ foot_include() {
 # does a shell's startup file run fastfetch? (a comment that only mentions it doesn't)
 runs_fastfetch() { cat "$@" 2>/dev/null | sed -e 's/^[[:space:]]*#.*//' -e 's/[[:space:]]#.*//' | grep -q fastfetch; }
 
-FF_START='# >>> monolith fastfetch'
-FF_END='# <<< monolith fastfetch <<<'
+FF_START='# >>> parallax fastfetch'
+FF_END='# <<< parallax fastfetch <<<'
 
-# kitty greets you with Monolith's fastfetch: your login shell runs it when it starts inside kitty.
+# kitty greets you with Parallax's fastfetch: your login shell runs it when it starts inside kitty.
 # fish gets its own conf.d file; bash and zsh a marked block at the end of their rc. Done once for
 # each shell: if you take it out again, updates leave it out. Skipped while your shell already runs
 # fastfetch (that isn't "done": it's looked at again next time).
@@ -256,7 +256,7 @@ setup_kitty_fastfetch() {
     login_shell="$(basename "$(getent passwd "$USER" 2>/dev/null | cut -d: -f7)")"
     [ -n "$login_shell" ] || login_shell="$(basename "${SHELL:-bash}")"
     case "$login_shell" in mksh | sh) login_shell=ksh ;; esac
-    local ff="${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/monolith-fastfetch.fish"
+    local ff="${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/parallax-fastfetch.fish"
     # (the shells it was set up in, a line each: one with no block any more is one you took it out
     # of. The mark was an empty file before, one for all shells: it stands for the ones that have
     # the block now; when none has, you took it out, of the shell you use)
@@ -269,22 +269,22 @@ setup_kitty_fastfetch() {
         } > "$flag"
         [ -s "$flag" ] || echo "$login_shell" > "$flag"
     fi
-    # (done before: only Monolith's own file or block is brought up to date)
+    # (done before: only Parallax's own file or block is brought up to date)
     grep -qsx "$login_shell" "$flag" && fresh=false
     case "$login_shell" in
         fish)
             local fish_dir="${XDG_CONFIG_HOME:-$HOME/.config}/fish" kept=0
             made_same "$ff" || kept=$?
-            # (fastfetch that fits the terminal: `monolith fastfetch`; typed without options, the same.
-            # A file of yours, or Monolith's that you changed (kept 1), stays)
-            if [ -e "$ff" ] && { [ "$kept" = 1 ] || ! grep -qs '^# Added by the Monolith installer' "$ff"; }; then :
+            # (fastfetch that fits the terminal: `parallax fastfetch`; typed without options, the same.
+            # A file of yours, or Parallax's that you changed (kept 1), stays)
+            if [ -e "$ff" ] && { [ "$kept" = 1 ] || ! grep -qs '^# Added by the Parallax installer' "$ff"; }; then :
             elif [ -e "$ff" ] || { [ "$fresh" = true ] && ! runs_fastfetch "$fish_dir/config.fish" "$fish_dir"/conf.d/*.fish; }; then
                 mkdir -p "$fish_dir/conf.d"
-                printf '%s\n' "# Added by the Monolith installer: fastfetch when kitty opens (delete this file to stop it)" \
+                printf '%s\n' "# Added by the Parallax installer: fastfetch when kitty opens (delete this file to stop it)" \
                     "# (sized to the terminal: the preset, with a small logo, or without one)" \
                     "function fastfetch --wraps fastfetch" \
-                    "    if test (count \$argv) -eq 0; and test -x ~/.local/bin/monolith" \
-                    "        ~/.local/bin/monolith fastfetch" \
+                    "    if test (count \$argv) -eq 0; and test -x ~/.local/bin/parallax" \
+                    "        ~/.local/bin/parallax fastfetch" \
                     "    else" \
                     "        command fastfetch \$argv" \
                     "    end" \
@@ -298,11 +298,11 @@ setup_kitty_fastfetch() {
             ;;
         bash|zsh)
             rc="$HOME/.${login_shell}rc"
-            fastfetch_block "$rc" "$fresh" "# >>> monolith fastfetch (added by the Monolith installer: fastfetch when kitty opens) >>>
+            fastfetch_block "$rc" "$fresh" "# >>> parallax fastfetch (added by the Parallax installer: fastfetch when kitty opens) >>>
 if [[ \$- == *i* && ( -n \"\$KITTY_WINDOW_ID\" || \$TERM == foot* ) ]]; then
-    if [ -x ~/.local/bin/monolith ]; then ~/.local/bin/monolith fastfetch; else fastfetch; fi
+    if [ -x ~/.local/bin/parallax ]; then ~/.local/bin/parallax fastfetch; else fastfetch; fi
 fi
-# <<< monolith fastfetch <<<" || return 0
+# <<< parallax fastfetch <<<" || return 0
             echo -e "  ${C_GREEN}kitty:${RESET} fastfetch shows when kitty opens (end of $rc)"
             ;;
        *) return 0 ;;
@@ -310,14 +310,14 @@ fi
     grep -qsx "$login_shell" "$flag" || { mkdir -p "$STATE_DIR" && echo "$login_shell" >> "$flag"; }
 }
 
-# fastfetch_block RC FRESH BLOCK: BLOCK at the end of RC, in the place of an older one of Monolith's
+# fastfetch_block RC FRESH BLOCK: BLOCK at the end of RC, in the place of an older one of Parallax's
 # (0). 1: RC left as it is: you took the block out, a line of yours runs fastfetch, or the block's
 # markers aren't whole any more
 fastfetch_block() {
     local rc="$1" had=0
     marked_block "$rc" "$FF_START" "$FF_END" || had=$?
     if [ "$had" = 2 ]; then
-        deploy_warn "Monolith's fastfetch lines in {} have lost one of their two marker lines, so the file was left as it is. Take the rest of them out by hand; the next update puts them back" "$rc"
+        deploy_warn "Parallax's fastfetch lines in {} have lost one of their two marker lines, so the file was left as it is. Take the rest of them out by hand; the next update puts them back" "$rc"
         return 1
     fi
     [ "$had" = 0 ] || [ "$2" = true ] || return 1
@@ -327,14 +327,14 @@ fastfetch_block() {
 }
 
 # A session gets its PATH from the systemd user manager, which on a fresh PC has no
-# ~/.local/bin: Monolith's start line found nothing and the shell never started, and every
-# `monolith ...` keybind did nothing.
+# ~/.local/bin: Parallax's start line found nothing and the shell never started, and every
+# `parallax ...` keybind did nothing.
 # environment.d puts it on the PATH of everything the session starts, from the next login.
 ensure_bin_on_path() {
-    local conf="${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/60-monolith-path.conf"
+    local conf="${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/60-parallax-path.conf"
     if [ ! -f "$conf" ]; then
         mkdir -p "$(dirname "$conf")"
-        printf '%s\n' '# Added by the Monolith installer: its command (monolith) lives here' 'PATH=$HOME/.local/bin:${PATH}' > "$conf" && made_note "$conf"
+        printf '%s\n' '# Added by the Parallax installer: its command (parallax) lives here' 'PATH=$HOME/.local/bin:${PATH}' > "$conf" && made_note "$conf"
         echo -e "  ${C_CYAN}path:${RESET} $BIN_DIR added to the session PATH ($conf)"
     fi
 }
@@ -343,7 +343,7 @@ ensure_bin_on_path() {
 # (1: it couldn't be made; the shell runs on its own defaults)
 init_settings() {
     local project_root="$1"
-    local wallpaper_dir="$2" jq_ok=true new="$SETTINGS_FILE.monolith-new"
+    local wallpaper_dir="$2" jq_ok=true new="$SETTINGS_FILE.parallax-new"
     # (a jq that's missing or won't start says nothing about the file, so it isn't touched then: it
     # was taken for an empty one, and emptied)
     [ "$(jq -n 1 2>/dev/null)" = 1 ] || jq_ok=false
@@ -362,7 +362,7 @@ init_settings() {
     fi
     mkdir -p "$(dirname "$SETTINGS_FILE")"
 
-    local src="$project_root/config/monolith/settings.json" from="defaults"
+    local src="$project_root/config/parallax/settings.json" from="defaults"
 
     # the defaults carry my /home/<user>/ paths: point them at this home first, then set this
     # machine's wallpaper folder and avatar (so those don't get rewritten twice)
@@ -378,7 +378,7 @@ init_settings() {
         return 0
     fi
     rm -f "$new"
-    deploy_warn "Monolith's first settings couldn't be written (is jq installed?): {}" "$SETTINGS_FILE"
+    deploy_warn "Parallax's first settings couldn't be written (is jq installed?): {}" "$SETTINGS_FILE"
     return 1
 }
 
@@ -386,29 +386,29 @@ write_version_state() {
     local project_root="$1"
     mkdir -p "$STATE_DIR"
     cat > "$VERSION_FILE" <<EOF
-MONOLITH_VERSION="$(repo_version "$project_root")"
-MONOLITH_COMMIT="$(repo_commit "$project_root")"
+PARALLAX_VERSION="$(repo_version "$project_root")"
+PARALLAX_COMMIT="$(repo_commit "$project_root")"
 SELECTED_COMPOSITORS="${DESKTOP:-umbriel}"
 EOF
 }
 
-# "Monolith Settings" and "AppImages" in the app launcher
-# the `monolith` command (in ~/.local/bin) works when typed: that folder on PATH for bash, zsh
+# "Parallax Settings" and "AppImages" in the app launcher
+# the `parallax` command (in ~/.local/bin) works when typed: that folder on PATH for bash, zsh
 # and fish (Arch's shells don't add it). One marked line per file, only if it isn't there yet.
-# (Compositor configs call Monolith by its full path, so they never depend on this.)
+# (Compositor configs call Parallax by its full path, so they never depend on this.)
 ensure_local_bin_path() {
-    local line='[ -d "$HOME/.local/bin" ] && case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac  # added by Monolith'
+    local line='[ -d "$HOME/.local/bin" ] && case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) export PATH="$HOME/.local/bin:$PATH" ;; esac  # added by Parallax'
     local f
     for f in "$HOME/.bashrc" "$HOME/.zshrc"; do
         # (bash always; zsh when it's there)
         [ "$f" = "$HOME/.zshrc" ] && ! command -v zsh >/dev/null 2>&1 && [ ! -f "$f" ] && continue
-        [ -f "$f" ] && grep -q "added by Monolith" "$f" && continue
+        [ -f "$f" ] && grep -q "added by Parallax" "$f" && continue
         printf '\n%s\n' "$line" >> "$f"
     done
     if command -v fish >/dev/null 2>&1; then
-        f="${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/monolith.fish"
+        f="${XDG_CONFIG_HOME:-$HOME/.config}/fish/conf.d/parallax.fish"
         mkdir -p "$(dirname "$f")"
-        [ -f "$f" ] || { printf '# added by Monolith: the monolith command\nfish_add_path -g %s/.local/bin\n' "$HOME" > "$f" && made_note "$f"; }
+        [ -f "$f" ] || { printf '# added by Parallax: the parallax command\nfish_add_path -g %s/.local/bin\n' "$HOME" > "$f" && made_note "$f"; }
     fi
 }
 
@@ -418,19 +418,19 @@ install_desktop_entry() {
     # "AppImages" in the launcher: the window you drop AppImages on
     printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=AppImages" "GenericName=AppImage installer" \
         "Comment=Drop an AppImage and it's set up like an installed app, with its own icon" \
-        "Exec=\"$BIN_DIR/monolith\" appimages" "Icon=application-x-executable" "Categories=System;Utility;" \
-        "Keywords=appimage;install;apps;" > "$apps_dir/monolith-appimages.desktop"
-    printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=Monolith Settings" \
+        "Exec=\"$BIN_DIR/parallax\" appimages" "Icon=application-x-executable" "Categories=System;Utility;" \
+        "Keywords=appimage;install;apps;" > "$apps_dir/parallax-appimages.desktop"
+    printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=Parallax Settings" \
         "Comment=Appearance, displays, keyboard and mouse, startup apps and more" \
-        "Exec=\"$BIN_DIR/monolith\" settings" "Icon=preferences-system" "Categories=Settings;" \
-        > "$apps_dir/monolith-settings.desktop"
+        "Exec=\"$BIN_DIR/parallax\" settings" "Icon=preferences-system" "Categories=Settings;" \
+        > "$apps_dir/parallax-settings.desktop"
     # "Phone screen": your Android phone in a window (scrcpy), or the page that says what's missing
     printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=Phone screen" "Name[es]=Pantalla del teléfono" \
-        "Comment=Your Android phone's screen in a window" "Exec=\"$BIN_DIR/monolith\" phone" "Icon=phone" \
-        "Categories=Utility;" "Keywords=android;scrcpy;mirror;phone;móvil;teléfono;" > "$apps_dir/monolith-phone.desktop"
-    printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=Monolith Community" \
-        "Exec=\"$BIN_DIR/monolith-bar\" install-theme %u" "NoDisplay=true" "Terminal=false" \
-        "MimeType=x-scheme-handler/monolith;" > "$apps_dir/monolith-theme.desktop"
+        "Comment=Your Android phone's screen in a window" "Exec=\"$BIN_DIR/parallax\" phone" "Icon=phone" \
+        "Categories=Utility;" "Keywords=android;scrcpy;mirror;phone;móvil;teléfono;" > "$apps_dir/parallax-phone.desktop"
+    printf '%s\n' "[Desktop Entry]" "Type=Application" "Name=Parallax Community" \
+        "Exec=\"$BIN_DIR/parallax-bar\" install-theme %u" "NoDisplay=true" "Terminal=false" \
+        "MimeType=x-scheme-handler/parallax;" > "$apps_dir/monolith-theme.desktop"
     command -v update-desktop-database >/dev/null && update-desktop-database "$apps_dir" >/dev/null 2>&1
     return 0
 }
@@ -438,7 +438,7 @@ install_desktop_entry() {
 # the wallpaper folder: the one set in Settings, else Wallpapers in your Pictures folder. (Nothing is
 # downloaded: wallpapers are yours, or the distro puts them there.)
 get_wallpaper_dir() {
-    local user_pics="" set_dir="" conf="$HOME/.config/monolith"
+    local user_pics="" set_dir="" conf="$HOME/.config/parallax"
     if [ "${IS_REINSTALL:-false}" != true ] && command -v jq >/dev/null 2>&1; then
         set_dir=$(jq -r '.wallpaper.dir // empty | strings' "$conf/next.json" 2>/dev/null)
         [ -n "$set_dir" ] || set_dir=$(jq -r 'if length > 0 then (.wallpaperDir // empty | strings) else empty end' "$conf/settings.json" 2>/dev/null)

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Monolith installer. Run it from a clone of the repo, through install/get.sh, or with
-# `monolith install` once Monolith is installed.
+# Parallax installer. Run it from a clone of the repo, through install/get.sh, or with
+# `parallax install` once Parallax is installed.
 
 setterm -blank 0 -powerdown 0 2>/dev/null || true
 
@@ -24,7 +24,7 @@ PROJECT_ROOT="$(dirname "$INSTALL_DIR")"
 die() { printf '\e[31m[ ERROR ]\e[0m %s\n' "$1" >&2; exit 1; }
 
 [ "$EUID" -eq 0 ] && die "Run the installer as your normal user, not root (it asks for sudo when needed)."
-[ -d "$PROJECT_ROOT/monolith/shell" ] || die "This installer has to run from the repository it is part of (monolith/shell is missing next to it)."
+[ -d "$PROJECT_ROOT/parallax/shell" ] || die "This installer has to run from the repository it is part of (parallax/shell is missing next to it)."
 
 # which package manager is this system's: PM_NAME=apt, else 1 and why in PM_WHY. Debian 13 or newer
 # and distros made from Debian (ID_LIKE says debian) are accepted; Parallax's own distro is one.
@@ -58,7 +58,7 @@ pm_detect() {
 pm_detect || die "$PM_WHY"
 
 # a Debian with a password for root has no sudo for you
-command -v sudo >/dev/null || die "Monolith installs its packages with sudo, which isn't here. As root (su -): apt install sudo, then /usr/sbin/usermod -aG sudo $(id -un). Log out and in again, and run this again."
+command -v sudo >/dev/null || die "Parallax installs its packages with sudo, which isn't here. As root (su -): apt install sudo, then /usr/sbin/usermod -aG sudo $(id -un). Log out and in again, and run this again."
 
 MODULES_DIR="$INSTALL_DIR/modules"
 
@@ -90,14 +90,14 @@ early_settle
 [ "$SDDM_LOOK_KNOWN" = true ] || sddm_look_load
 current_login_manager
 DESKTOP=umbriel
-# (Umbriel's keys: Monolith's, or its own with Monolith's shell keys added; as last time)
-UMB_KEYS="$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/monolith/keys" 2>/dev/null)"; case "$UMB_KEYS" in own) ;; *) UMB_KEYS=monolith ;; esac
+# (Umbriel's keys: Parallax's, or its own with Parallax's shell keys added; as last time)
+UMB_KEYS="$(cat "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/parallax/keys" 2>/dev/null)"; case "$UMB_KEYS" in own) ;; *) UMB_KEYS=parallax ;; esac
 
 if [ "$UPDATE_ONLY" = true ]; then
     update_plan on
     # (an update: the full-screen display for its progress and its finish page, no questions)
     if ! wizard_start "install:Update"$'\x1d'"done:Done" 0; then
-        printf "\n%sUpdating Monolith%s %s -> %s (%s)\n" "$BOLD" "$RESET" "${OLD_VERSION:-?}" "$TARGET_VERSION" "$TARGET_COMMIT"
+        printf "\n%sUpdating Parallax%s %s -> %s (%s)\n" "$BOLD" "$RESET" "${OLD_VERSION:-?}" "$TARGET_VERSION" "$TARGET_COMMIT"
     fi
 else
     # the full-screen wizard (modules/wizard.sh, tui.py); the plain menu when it can't be shown
@@ -112,7 +112,7 @@ fi
 # --- install ------------------------------------------------------------------------------------
 # the steps it will take, in order (the install panel's list; the plain bars' count)
 STEP_PLAN=("Packages")
-STEP_PLAN+=("Monolith shell" "Apps" "Umbriel")
+STEP_PLAN+=("Parallax shell" "Apps" "Umbriel")
 [ "$OPT_SDDM" = true ] && STEP_PLAN+=("Login screen")
 STEP_PLAN+=("Settings" "Services")
 STEP_TOTAL=${#STEP_PLAN[@]}
@@ -129,26 +129,26 @@ if [ "$(id -u)" -ne 0 ] && command -v sudo >/dev/null; then
         sudo -n true 2>/dev/null || wizard_stop
     fi
     if ! sudo -n true 2>/dev/null; then
-        printf '\n%sMonolith needs your password once, to install its packages.%s\n' "$BOLD" "$RESET"
+        printf '\n%sParallax needs your password once, to install its packages.%s\n' "$BOLD" "$RESET"
     fi
-    sudo -v || die "Monolith needs sudo to install its packages."
+    sudo -v || die "Parallax needs sudo to install its packages."
     ( while kill -0 "$$" 2>/dev/null; do sudo -n true 2>/dev/null; sleep 60; done ) &
     SUDO_KEEPALIVE=$!
     trap 'cleanup_terminal; pm_cleanup; kill "$SUDO_KEEPALIVE" 2>/dev/null' EXIT
 fi
 
 # from here on in the panel (progress, the steps, what it's doing), when the terminal can show it
-if [ "$UPDATE_ONLY" = true ]; then progress_begin "Updating Monolith ${OLD_VERSION:-?} → $TARGET_VERSION" "$(T "Updating Monolith {} → {}" "${OLD_VERSION:-?}" "$TARGET_VERSION")"
-else progress_begin "Installing Monolith $TARGET_VERSION" "$(T "Installing Monolith {}" "$TARGET_VERSION")"; fi
+if [ "$UPDATE_ONLY" = true ]; then progress_begin "Updating Parallax ${OLD_VERSION:-?} → $TARGET_VERSION" "$(T "Updating Parallax {} → {}" "${OLD_VERSION:-?}" "$TARGET_VERSION")"
+else progress_begin "Installing Parallax $TARGET_VERSION" "$(T "Installing Parallax {}" "$TARGET_VERSION")"; fi
 # (the display couldn't take the install over: closed, the plain bars instead)
 [ "$PROG_WIZ" = true ] || wizard_stop
 
 step "Packages"
 install_dependencies "$PROJECT_ROOT" "$INSTALL_STATE"
 
-step "Monolith shell"
+step "Parallax shell"
 # (its files copied next to the ones in place and checked, before anything is swapped: a full disk
-# ends it here, with the Monolith you have as it was)
+# ends it here, with the Parallax you have as it was)
 stage_shell "$PROJECT_ROOT" || deploy_failed
 # the new shell first, while the one you have keeps running: nothing of the old one is removed
 # until the new one is in place. When the build fails there is no new shell, and the old stays
@@ -156,13 +156,13 @@ if ! install_native "$PROJECT_ROOT"; then
     _wiz=$WIZ_ON
     progress_end
     [ "$_wiz" = true ] && wizard_failed "Its new shell could not be downloaded or built. The shell you have stays as it was." \
-        "$(T "What went wrong is in {}" "${PROG_LOG/#$HOME/\~}")" "Try again later with: monolith install --update"
+        "$(T "What went wrong is in {}" "${PROG_LOG/#$HOME/\~}")" "Try again later with: parallax install --update"
     wizard_stop
     declare -f tui_end >/dev/null && tui_end
-    printf '\n%s%sMonolith was not updated: its new shell could not be built.%s\n' "$BOLD" "$C_RED" "$RESET"
+    printf '\n%s%sParallax was not updated: its new shell could not be built.%s\n' "$BOLD" "$C_RED" "$RESET"
     printf 'The shell you have stays as it was. What went wrong is in %s\n' "${PROG_LOG:-the output above}"
-    printf 'Try again later with: monolith install --update\n'
-    command -v notify-send >/dev/null 2>&1 && notify-send -a Monolith -u critical "Monolith wasn't updated" "Its new shell couldn't be built; the one you have stays. monolith install --update tries again" 2>/dev/null
+    printf 'Try again later with: parallax install --update\n'
+    command -v notify-send >/dev/null 2>&1 && notify-send -a Parallax -u critical "Parallax wasn't updated" "Its new shell couldn't be built; the one you have stays. parallax install --update tries again" 2>/dev/null
     exit 1
 fi
 SHELL_WAS_RUNNING=false
@@ -174,11 +174,11 @@ pgrep -f 'quickshell -p [^ ]*/quickshell/Shell\.qml' >/dev/null && SHELL_WAS_RUN
 # again at the end, the new build
 if native_running; then
     SHELL_WAS_RUNNING=true
-    pkill -u "$(id -u)" -f '^(/bin/)?sh [^ ]*/monolith native-run$' 2>/dev/null || true
-    pkill -u "$(id -u)" -x monolith-bar 2>/dev/null || true
+    pkill -u "$(id -u)" -f '^(/bin/)?sh [^ ]*/parallax native-run$' 2>/dev/null || true
+    pkill -u "$(id -u)" -x parallax-bar 2>/dev/null || true
 fi
 pkill -f 'quickshell -p [^ ]*/shell/shell\.qml' 2>/dev/null || true
-command -v monolithd >/dev/null 2>&1 && monolithd stop >/dev/null 2>&1 || true
+command -v parallaxd >/dev/null 2>&1 && parallaxd stop >/dev/null 2>&1 || true
 deploy_shell "$PROJECT_ROOT" || deploy_failed
 # (a reinstall starts the settings afresh: before anything picked now is put in them. It was done
 # at the end, and the terminal just picked went with them)
@@ -193,19 +193,21 @@ setup_pam_service
 
 # (the desktops whose setup didn't work: the finish page says so, wizard.sh)
 SETUP_FAILED=()
-# Umbriel itself is not installed here (no apt package, no build): `monolith umbriel update` does it,
-# once it is written. This step makes Monolith's config for it, when it is there.
+# Umbriel itself is not installed here (no apt package, no build): `parallax umbriel update` does it,
+# once it is written. This step makes Parallax's config for it, when it is there.
 step "Umbriel"
 if umb_present; then
     umb_switch "$UMB_KEYS" || SETUP_FAILED+=(umbriel)
+    # (the login screen's entry for it: needs sudo, which the installer has by now)
+    umb_session_install "$PROJECT_ROOT" "$BIN_DIR/parallax" || install_warn "$(T "The login screen's entry for Parallax couldn't be made ({}); {} starts it from a text console." "$(umb_session_file)" "parallax session")"
 else
-    install_warn "$(T "Umbriel isn't installed on this PC. It is installed and updated by {} (not written yet); once it is there, run {}." "monolith umbriel update" "monolith umbriel on")"
+    install_warn "$(T "Umbriel isn't installed on this PC. It is installed and updated by {} (not written yet); once it is there, run {}." "parallax umbriel update" "parallax umbriel on")"
 fi
 
 if [ "$OPT_SDDM" = true ]; then
     step "Login screen"
     setup_sddm "$PROJECT_ROOT" "$INSTALL_STATE" "$IS_REINSTALL"
-# (an update: the login theme's files brought up to date, when it's Monolith's)
+# (an update: the login theme's files brought up to date, when it's Parallax's)
 elif [ "$INSTALL_STATE" = current ]; then
     sddm_refresh_theme "$PROJECT_ROOT"
 fi
@@ -214,7 +216,7 @@ step "Settings"
 init_settings "$PROJECT_ROOT" "$(get_wallpaper_dir)" || true
 # (the dock's first apps: the ones picked)
 app_dock
-# (the language picked on the installer's first page: Monolith's language too)
+# (the language picked on the installer's first page: Parallax's language too)
 wizard_save_language
 # (the login screen's background, picked in the installer's menu)
 [ "$OPT_SDDM" = true ] && sddm_save_look
@@ -225,18 +227,18 @@ write_version_state "$PROJECT_ROOT"
 
 # start_shell: started, and looked for until it's there (STARTED_ON: where)
 start_shell() {
-    local log="$HOME/.cache/monolith/start.log" i
+    local log="$HOME/.cache/parallax/start.log" i
     mkdir -p "${log%/*}"
-    "$BIN_DIR/monolith" start > "$log" 2>&1 < /dev/null
+    "$BIN_DIR/parallax" start > "$log" 2>&1 < /dev/null
     for i in {1..40}; do
         # (there, and still there a moment later: not one that stops at once)
-        native_running && sleep 1 && native_running && { MONOLITH_STARTED=true; STARTED_ON="$1"; return 0; }
+        native_running && sleep 1 && native_running && { PARALLAX_STARTED=true; STARTED_ON="$1"; return 0; }
         sleep 0.25
     done
     [ -s "$log" ] && sed 's/^/  /' "$log"
-    install_warn "$(T "Monolith's shell didn't start. Try again with: {}. What went wrong is in {}" "monolith start" "~/.local/state/monolith/shell.log")"
+    install_warn "$(T "Parallax's shell didn't start. Try again with: {}. What went wrong is in {}" "parallax start" "~/.local/state/parallax/shell.log")"
 }
-# Inside Umbriel with Monolith as its shell: the shell this install stopped comes back straight away.
+# Inside Umbriel with Parallax as its shell: the shell this install stopped comes back straight away.
 # Anywhere else it starts at the next login.
 if [ -n "${UMBRIEL_SOCKET:-}" ] && [ "$SHELL_WAS_RUNNING" = true ] && umb_switched; then
     start_shell umbriel
@@ -248,7 +250,7 @@ if [ "$TUI_ON" = true ] || { [ "$_wiz" = true ] && [ "$WIZ_ON" = true ]; }; then
     # (the finish screen in the panel, updates too: Later / Restart now)
     draw_completion_screen
 elif [ "$UPDATE_ONLY" = true ]; then
-    printf "\n%s%sMonolith is up to date (%s).%s\n" "$BOLD" "$C_GREEN" "$TARGET_VERSION" "$RESET"
+    printf "\n%s%sParallax is up to date (%s).%s\n" "$BOLD" "$C_GREEN" "$TARGET_VERSION" "$RESET"
     if [ ${#FAILED_PKGS[@]} -gt 0 ]; then
         printf "%sThese packages failed to install: %s%s\n" "$C_RED" "${FAILED_PKGS[*]}" "$RESET"
     fi
@@ -263,15 +265,15 @@ elif [ "$UPDATE_ONLY" = true ]; then
         # sat here for the quarter of an hour below)
         # (an answer within a quarter of an hour, else "later": with no notification server to show
         # it, notify-send waited for ever and the update never finished)
-        answer=$(timeout 900 notify-send -a "Monolith" -u critical -A "y=Restart now" -A "n=Later" --wait \
-            "Monolith updated to $TARGET_VERSION" "Restart now so everything uses the new version?" 2>/dev/null)
+        answer=$(timeout 900 notify-send -a "Parallax" -u critical -A "y=Restart now" -A "n=Later" --wait \
+            "Parallax updated to $TARGET_VERSION" "Restart now so everything uses the new version?" 2>/dev/null)
     fi
     if [[ "$answer" =~ ^[Yy] ]]; then
         enable_later_services
         systemctl reboot 2>/dev/null || loginctl reboot 2>/dev/null || sudo reboot
     else
         printf "OK, the new version is active; restart whenever you like.\n"
-        command -v notify-send >/dev/null 2>&1 && notify-send -a "Monolith" "Monolith updated to $TARGET_VERSION" "Restart later so keybinds, login screen and services pick it up." 2>/dev/null || true
+        command -v notify-send >/dev/null 2>&1 && notify-send -a "Parallax" "Parallax updated to $TARGET_VERSION" "Restart later so keybinds, login screen and services pick it up." 2>/dev/null || true
     fi
 else
     draw_completion_screen

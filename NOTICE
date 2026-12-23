@@ -1,0 +1,61 @@
+Parallax
+========
+
+Parallax is a modified version of Monolith, a Wayland desktop shell by apolloKapa
+(https://github.com/apolloKapa/monolith), taken from Monolith 8.1.0 (upstream commit
+6fd665b6cac3282e5381bc42a1f05f94aeb2d351). It was changed from 22 December 2026 on: it was
+renamed, the compositors other than Umbriel, the installers for other distributions, Strata,
+Vessel and the update check against upstream's GitHub were removed, and the installer was cut
+down to Debian-based systems. `PARALLAX_PLAN.md` says what was kept and removed and why,
+`RENAMES.md` lists every rename, and the git history (the `parallax` branch, from the commit
+"Add PARALLAX_PLAN.md" on) is the full record of the changes.
+
+This is not Monolith and is not endorsed by or supported by its author. Bugs in Parallax are
+not Monolith's.
+
+Copyright (C) 2026 apolloKapa, for the Monolith code this work is based on. No upstream
+copyright or licence notice has been removed.
+
+Licences
+--------
+
+The licence texts are in this repository, unchanged:
+
+  LICENSE                       GNU Affero General Public License 3.0. The installer, the
+                                configuration, the documentation and everything not named
+                                below, as in Monolith.
+  parallax/LICENSE              GNU General Public License 3.0. The shell: `parallax/`, its
+                                Rust program (`parallax/native/bar`) and what it uses at run
+                                time. (Monolith's README calls the shell original code under
+                                the GPL-3.0; the rest of the repository is AGPL-3.0.)
+  config/icons/YAMIS/LICENSE    The YAMIS icon pack, GNU GPL-3.0, shipped unchanged.
+
+Files Parallax adds (NOTICE, RENAMES.md, PARALLAX_PLAN.md, docs/, config/session/) are free
+software under the licence of the directory they are in: GPL-3.0 under `parallax/`, AGPL-3.0
+elsewhere. (This is the repository owner's to confirm; see PARALLAX_PLAN.md, section 5.)
+
+Credits kept from upstream
+--------------------------
+
+  Monolith, by apolloKapa: the shell, the installer and the rest of the base.
+  Serpantinum, by @ilyamiro (https://github.com/ilyamiro/serpantinum), GNU AGPL-3.0: Monolith's
+      earlier versions were a fork of it, and the installer and the rest of the repository grew
+      out of that version.
+  YAMIS ("yet another monochrome icon set"), by Dirn
+      (https://bitbucket.org/dirn-typo/yet-another-monochrome-icon-set), GNU GPL-3.0.
+  Qylock, by Darkkal44 (https://github.com/Darkkal44/qylock), GNU GPL-3.0: the login screen
+      theme (`sddm/themes/parallax`) is based on it.
+  gemoji, by GitHub (https://github.com/github/gemoji), MIT: the emoji search's short names
+      and tags. The emoji list itself is generated from Unicode's emoji-test.txt.
+  PP-OCR models, by the PaddlePaddle authors (https://github.com/PaddlePaddle/PaddleOCR),
+      Apache License 2.0: the capture menu's text reader downloads them at first use; their
+      letter lists are in `parallax/native/bar/src/ocr`.
+  Fonts in `parallax/fonts` keep their own licences (the OFL texts that came with them are in
+      the same folder, for example Lora-OFL.txt). `MonolithSymbols-*.ttf`, the shell's icon
+      font in `parallax/shell/fonts`, is Monolith's and keeps its name.
+  The Umbriel compositor, by the Noctalia project (https://github.com/noctalia-dev/umbriel),
+      is not part of this repository.
+
+Some user-visible texts, file names and wire formats that belong to Monolith's theme-sharing
+format (`.monolith-theme`, `.monolith-share`, `monolith-theme-v1`) keep the Monolith name on
+purpose; see RENAMES.md.

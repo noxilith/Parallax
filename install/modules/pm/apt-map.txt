@@ -127,7 +127,7 @@ lxdm-gtk3                 none
 ly                        none
 emptty                    emptty
 
-# --- building Monolith's shell here (native.sh), when the release has no build for it ---
+# --- building Parallax's shell here (native.sh), when the release has no build for it ---
 # (Debian 13's own Rust is 1.85, too old for most of this; the newer one it packages for building
 # browsers takes its place, where it's there: testing's own is new enough)
 rust                      rustc-web cargo-web ||rustc cargo

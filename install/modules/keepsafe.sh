@@ -85,10 +85,10 @@ ks_try() {
     return "$rc"
 }
 
-# folder $1 backed up to $2 before Monolith changes it, KS_BACKUP saying where the copy is. A backup
+# folder $1 backed up to $2 before Parallax changes it, KS_BACKUP saying where the copy is. A backup
 # from an earlier time is kept: untouched since, it's this one; else it moves to a name with the
 # date, and the folder as it is now is the backup (what undo puts back). When the folder still has
-# Monolith's marks (a setup that broke off), the older backup is the clean one: it stays the
+# Parallax's marks (a setup that broke off), the older backup is the clean one: it stays the
 # backup, and the folder as it is now goes beside it. An empty folder is noted (.was-empty), so undo leaves none
 ks_backup() {
     local dir="$1" b="$2" extra
@@ -98,9 +98,9 @@ ks_backup() {
         [ -n "$(ls -A "$b")" ] || touch "$b/.was-empty"
         return
     fi
-    ks_same "$dir" "$b" .was-empty monolith && return 0
+    ks_same "$dir" "$b" .was-empty parallax && return 0
     extra="$(ks_free "$b")"
-    if [ -d "$dir/monolith" ] || grep -rqs -e 'monolith-off: ' -e 'monolith-key-off: ' "$dir"; then
+    if [ -d "$dir/parallax" ] || grep -rqs -e 'parallax-off: ' -e 'parallax-key-off: ' "$dir"; then
         KS_BACKUP="$extra"
         ks_copy "$dir" "$extra"
         return
@@ -127,7 +127,7 @@ ks_undo() {
     return 1
 }
 
-# files of yours in Monolith's folder ($2…), copied out before the folder goes: into a new folder
+# files of yours in Parallax's folder ($2…), copied out before the folder goes: into a new folder
 # named like $1 (KS_KEPT, empty when there was nothing to keep). 1: a copy didn't work, so nothing may be deleted
 ks_keep() {
     local base="$1" d="" f
@@ -148,7 +148,7 @@ ks_has_lines() { [ -f "$1" ] && grep -v "^[[:space:]]*$2" "$1" | grep -q '[^[:sp
 ks_short() { case "$1" in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
 
 # what went wrong, as a sentence with {} for each value: on the installer's finish page too
-# (install_warn, ui.sh); `monolith umbriel on` and the like run without that file, printed there
+# (install_warn, ui.sh); `parallax umbriel on` and the like run without that file, printed there
 ks_warn() {
     if declare -f install_warn T >/dev/null 2>&1; then install_warn "$(T "$@")"; return; fi
     local out="$1" a

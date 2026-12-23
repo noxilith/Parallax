@@ -1,18 +1,18 @@
 #!/usr/bin/env python3
-"""Monolith's niri keybinds as Umbriel keybinds ("Mod+Shift+X" = "action", or a table with its options).
+"""Parallax's niri keybinds as Umbriel keybinds ("Mod+Shift+X" = "action", or a table with its options).
 
-    umbriel_keys.py <niri keybinds.kdl> <monolith command path> <monolith|own> [your config.toml]
+    umbriel_keys.py <niri keybinds.kdl> <parallax command path> <parallax|own> [your config.toml]
 
 Prints JSON: {"keybinds": {chord: action or {action, allow_when_locked, repeat}}}.
 
 Umbriel's actions are niri's nearly word for word (its scrolling layout is niri's), so most keys
 do the same thing as on niri. A key in your own config always wins.
-  monolith  Monolith's layout, the same as on niri, over Umbriel's own: where both bind a key,
-            Monolith's does it. Umbriel's other keys stay.
-  own       Umbriel's keys as they are. Monolith only adds its shell's keys (launcher, panels,
+  parallax  Parallax's layout, the same as on niri, over Umbriel's own: where both bind a key,
+            Parallax's does it. Umbriel's other keys stay.
+  own       Umbriel's keys as they are. Parallax only adds its shell's keys (launcher, panels,
             Settings, screenshots…) on keys Umbriel and you leave free, and takes over Umbriel's keys
             that start Noctalia (the shell Umbriel comes set up for): its launcher, volume,
-            brightness and media keys do Monolith's instead.
+            brightness and media keys do Parallax's instead.
 """
 import json
 import os
@@ -22,7 +22,7 @@ import sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from hypr_keys import niri_binds, command_of  # noqa: E402
 
-# Umbriel 1.0's packaged keybinds (examples/config.toml), the ones a key of Monolith's can land on
+# Umbriel 1.0's packaged keybinds (examples/config.toml), the ones a key of Parallax's can land on
 DEFAULTS = {
     "Mod+Return": "spawn kitty", "Mod": "spawn noctalia msg panel-toggle launcher", "Mod+Q": "window-close",
     "Mod+Escape": "session-quit", "Mod+Shift+Escape": "shortcuts-inhibit-toggle",
@@ -45,8 +45,8 @@ DEFAULTS = {
     **{"Mod+Shift+%d" % i: "window-move-to-workspace --index %d" % i for i in range(1, 10)},
 }
 
-# what Umbriel comes set up with that Monolith has its own of: Noctalia's commands (its launcher,
-# volume, brightness, media); in "own" Monolith's takes those keys
+# what Umbriel comes set up with that Parallax has its own of: Noctalia's commands (its launcher,
+# volume, brightness, media); in "own" Parallax's takes those keys
 REPLACEABLE = re.compile(r"^spawn\s+noctalia\b")
 
 MODS = {"mod": "Mod", "super": "Super", "logo": "Super", "win": "Super", "ctrl": "Ctrl", "control": "Ctrl", "shift": "Shift", "alt": "Alt"}
@@ -158,15 +158,15 @@ def action(name, args):
         return e.replace("primary", "secondary") if e else None
     if name == "switch-layout":
         return "keyboard-layout-next"
-    # (Umbriel asks before it quits; Monolith's power menu has Log out among its choices)
+    # (Umbriel asks before it quits; Parallax's power menu has Log out among its choices)
     if name == "quit":
-        return "spawn " + MONOLITH + " msg toggle power"
+        return "spawn " + PARALLAX + " msg toggle power"
     if name == "show-hotkey-overlay":
-        return "spawn " + MONOLITH + " msg toggle cheatsheet"
+        return "spawn " + PARALLAX + " msg toggle cheatsheet"
     return None
 
 
-MONOLITH = "monolith"
+PARALLAX = "parallax"
 
 
 def user_keys(path):
@@ -215,9 +215,9 @@ def options(props):
     return o
 
 
-def translate(path, monolith, mode, mine=None):
-    global MONOLITH
-    MONOLITH = monolith
+def translate(path, parallax, mode, mine=None):
+    global PARALLAX
+    PARALLAX = parallax
     yours, mod_key = user_keys(mine) if mine else ({}, "Super")
     defaults = {norm(k, mod_key): (k, v) for k, v in DEFAULTS.items()}
     # (your keys win, but not a key as Umbriel comes with it (a config copied from its packaged one
@@ -228,10 +228,10 @@ def translate(path, monolith, mode, mine=None):
         name, args = words[0], words[1:]
         shell = False
         if name in ("spawn", "spawn-sh"):
-            cmd = command_of(words, monolith)
+            cmd = command_of(words, parallax)
             if not cmd:
                 continue
-            if re.match(r"^\S*monolith desk maximize$", cmd):
+            if re.match(r"^\S*parallax desk maximize$", cmd):
                 got = "window-toggle-maximize"
             elif "niri msg" in cmd:
                 acts = re.findall(r"niri msg action ([a-z-]+)((?: [^;&|]+)?)", cmd)
@@ -252,7 +252,7 @@ def translate(path, monolith, mode, mine=None):
             continue
         seen.add(sig)
         if mode == "own":
-            # (Monolith's shell keys only; on one of Umbriel's, only where that starts Noctalia)
+            # (Parallax's shell keys only; on one of Umbriel's, only where that starts Noctalia)
             if not shell:
                 continue
             d = defaults.get(sig)
@@ -262,22 +262,22 @@ def translate(path, monolith, mode, mine=None):
                 chord = d[0]
         o = options(props)
         out[chord] = dict(action=got, **o) if o else got
-    # (Umbriel's Super tap opens Noctalia's launcher: Monolith's, unless your config says)
+    # (Umbriel's Super tap opens Noctalia's launcher: Parallax's, unless your config says)
     if mode == "own" or not any(norm(k, mod_key) == norm("Mod", mod_key) for k in out):
         sig = norm("Mod", mod_key)
         if sig not in taken and sig not in seen:
-            out["Mod"] = "spawn " + monolith + " msg toggle launcher"
-    # Alt+Tab: Umbriel has no window switcher, so Monolith's (the card Hyprland has: every window,
+            out["Mod"] = "spawn " + parallax + " msg toggle launcher"
+    # Alt+Tab: Umbriel has no window switcher, so Parallax's (the card Hyprland has: every window,
     # most recent first; letting go of Alt goes to the one picked). A key of yours there stays
     for chord, word in (("Alt+Tab", "alttab"), ("Alt+Shift+Tab", "alttab back")):
         sig = norm(chord, mod_key)
         if sig is not None and sig not in taken and sig not in seen:
             seen.add(sig)
-            out[chord] = "spawn %s msg %s" % (monolith, word)
+            out[chord] = "spawn %s msg %s" % (parallax, word)
     return {"keybinds": out}
 
 
 if __name__ == "__main__":
-    if len(sys.argv) < 4 or sys.argv[3] not in ("monolith", "own"):
+    if len(sys.argv) < 4 or sys.argv[3] not in ("parallax", "own"):
         sys.exit(__doc__)
     print(json.dumps(translate(sys.argv[1], sys.argv[2], sys.argv[3], sys.argv[4] if len(sys.argv) > 4 else None), indent=1))
