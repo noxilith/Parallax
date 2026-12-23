@@ -113,7 +113,7 @@ more (the checksums are in `packaging/umbriel-deps.lock`). Nothing else: the wor
 permissions they need (`contents: write` only in the job that publishes), so the repository's default
 token permission can stay read-only. Actions must be allowed to use `actions/*` (they are pinned to
 commit SHAs). The runner is `ubuntu-24.04`. A public repository's standard runner is free; on a private
-repository the build uses the account's Actions minutes (its length has not been measured: the seven
+repository the build uses the account's Actions minutes (its length has not been measured: the eight
 libraries and Umbriel are a C/C++ build of some minutes each, not the Parallax shell's hour).
 
 ### The signing key
