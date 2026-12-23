@@ -341,6 +341,7 @@ class Pack(unittest.TestCase):
                 "-Wl,--enable-new-dtags" if new_dtags else "-Wl,--disable-new-dtags", "-Wl,-rpath," + rpath)
         write(os.path.join(self.tmp, "stage" + self.PH, "bin", "start-umbriel"), "#!/bin/sh\nexec %s/bin/umbriel \"$@\"\n" % self.PH, 0o755)
         write(os.path.join(self.tmp, "stage" + self.PH, "share", "umbriel", "config.toml"), "# config\n")
+        write(os.path.join(self.tmp, "stage" + self.PH, "share", "foo", "data"), "data the library's compiled-in path names\n")
         write(os.path.join(self.tmp, "src", "LICENSE"), "MIT License\n")
         return exe
 
@@ -418,6 +419,8 @@ class Pack(unittest.TestCase):
         self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
         self.assertIn("0 problem(s)", r.stdout)
         self.assertIn("libfoo.so.1", r.stdout)                         # (the compiled-in path into the tree was found and exists)
+        self.assertNotIn("warning: lib/libfoo.so.1", r.stdout)
+        self.assertIn("checked against ldd", r.stdout)                 # (a real library list was had, ldd's or the loader's trace)
         r = run(["python3", "-I", tool, arch, "1.1.0", *big, "--forbid", "foo_value"])
         self.assertEqual(r.returncode, 1)
         self.assertIn("contains foo_value", r.stdout)

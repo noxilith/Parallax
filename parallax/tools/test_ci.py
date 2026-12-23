@@ -25,7 +25,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.normpath(os.path.join(HERE, "..", ".."))
 WORKFLOWS = os.path.join(REPO, ".github", "workflows")
-FILES = ["umbriel-release.yml", "parallax-release.yml"]
+FILES = ["umbriel-release.yml", "parallax-release.yml", "ci.yml"]
 
 try:
     import yaml
@@ -72,6 +72,7 @@ class Workflows(unittest.TestCase):
         self.assertEqual(load("parallax-release.yml")["on"]["push"]["tags"], ["v*"])
         self.assertIn("version", load("parallax-release.yml")["on"]["workflow_dispatch"]["inputs"])
         self.assertEqual(list(load("umbriel-release.yml")["on"]), ["workflow_dispatch"])
+        self.assertEqual(sorted(load("ci.yml")["on"]), ["pull_request", "push"])
 
     def test_run_blocks_are_valid_bash_and_take_no_expressions(self):
         n = 0

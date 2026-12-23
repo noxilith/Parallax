@@ -122,23 +122,48 @@ def main(argv):
             exe = os.path.join(real, "bin", "umbriel")
             env = {k: v for k, v in os.environ.items() if k != "LD_LIBRARY_PATH"}
             r = subprocess.run(["ldd", exe], capture_output=True, text=True, env=env)
-            for line in r.stdout.splitlines():
+            trace = r.stdout
+            if "=>" not in trace:
+                # (an ldd that gives no list, as in some sandboxes: the dynamic loader's own trace mode is what ldd runs)
+                env2 = dict(env, LD_TRACE_LOADED_OBJECTS="1")
+                r2 = subprocess.run([exe], capture_output=True, text=True, env=env2)
+                if "=>" in r2.stdout:
+                    trace = r2.stdout
+            # (ldd prints the path as the loader built it, `$ORIGIN` replaced and not tidied: .../bin/../lib/libx.so.1.
+            # Compare real paths, not strings.)
+            loaded = {}
+            for line in trace.splitlines():
+                m = re.match(r"\s*(\S+) => (\S+)", line)
+                if m:
+                    loaded[m.group(1)] = m.group(2)
                 if "=>" in line and "not found" in line:
                     problems.append("ldd: %s" % line.strip())
-                m = re.search(r"=> (\S+)", line)
-                if m:
-                    for s in forbid:
-                        if m.group(1).startswith(s):
-                            problems.append("ldd: %s is loaded from %s" % (line.split()[0], m.group(1)))
+            for name, path in loaded.items():
+                for s_ in forbid:
+                    if os.path.realpath(path).startswith(s_) or path.startswith(s_):
+                        problems.append("ldd: %s is loaded from %s" % (name, path))
             bundled = sorted(os.listdir(os.path.join(real, "lib"))) if os.path.isdir(os.path.join(real, "lib")) else []
-            if "=>" in r.stdout:
-                # (each library the packer bundled must be the one the program loads, not a system library of the same name)
+            if loaded:
+                libdir = os.path.realpath(os.path.join(real, "lib"))
                 for name in bundled:
-                    if os.path.join(real, "lib", name) not in r.stdout:
-                        problems.append("lib/%s is bundled but ldd does not load it from the tree" % name)
+                    got = loaded.get(name)
+                    if got is None:
+                        problems.append("lib/%s is bundled but the program does not load it (ldd lists no %s)" % (name, name))
+                    elif os.path.realpath(got) != os.path.join(libdir, name):
+                        problems.append("lib/%s is bundled but ldd loads %s from %s, not from the tree" % (name, name, got))
                 print("bundled: %d file(s), checked against ldd" % len(bundled))
             elif bundled:
-                warnings.append("ldd gave no library list here (%s): which libraries are loaded was not checked" % (r.stdout + r.stderr).strip()[:80])
+                warnings.append("no library list could be had here: which libraries are loaded was not checked")
+            bad_ld = [p_ for p_ in problems if p_.startswith(("ldd:", "lib/"))]
+            if bad_ld:
+                # (what the next person needs to see, whatever it was)
+                print("---- raw ldd (exit %s) ----\n%s%s" % (r.returncode, r.stdout, r.stderr))
+                print("---- loaded, as parsed ----")
+                for k_, v_ in sorted(loaded.items()):
+                    print("  %s -> %s" % (k_, v_))
+                for p in elfs:
+                    print("---- readelf -d %s ----" % os.path.relpath(p, real))
+                    print(subprocess.run(["readelf", "-d", p], capture_output=True, text=True).stdout)
     finally:
         shutil.rmtree(work, ignore_errors=True)
     for w in sorted(set(warnings)):

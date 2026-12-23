@@ -1,0 +1,68 @@
+# The fast check: on every push and pull request, in the same pinned debian:trixie image the release
+# workflows build in, with nothing published and no secret. It runs what can be run without a long build:
+# the Python self-tests of the packaging scripts and of the workflows (with PyYAML, shellcheck and
+# patchelf installed, so none of those tests is skipped), the lock file and the deps script's dry run,
+# and the Debian packaging's static checks. About a minute. A release workflow that would fail on
+# something these see fails here first.
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: "Self-tests and static checks (Debian 13)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    container:
+      image: ${{ vars.PARALLAX_BUILD_IMAGE || 'debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c' }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: Tools for the tests
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git gnupg gpgv xz-utils zstd python3 python3-yaml binutils \
+            build-essential patchelf shellcheck pkgconf meson ninja-build
+
+      - name: Check out this repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: "Python self-tests (a skipped test fails this step: the tools are installed)"
+        run: |
+          set -euo pipefail
+          for t in test_umbriel_update test_umbriel_pack test_ci; do
+            echo "== $t"
+            python3 "parallax/tools/$t.py" -v 2>&1 | tee "$RUNNER_TEMP/$t.log" | tail -n 40
+            test "${PIPESTATUS[0]}" -eq 0
+            if grep -q "skipped" "$RUNNER_TEMP/$t.log"; then echo "::error::$t skipped a test"; grep skipped "$RUNNER_TEMP/$t.log"; exit 1; fi
+          done
+
+      - name: Umbriel's libraries, as the release will build them (nothing is downloaded or built)
+        run: |
+          set -euo pipefail
+          bash scripts/build-umbriel-deps.sh --list
+          bash scripts/build-umbriel-deps.sh --dry-run > /dev/null
+
+      - name: The Debian packaging's static checks
+        run: |
+          set -euo pipefail
+          python3 -I scripts/check-deb-tree.py > /dev/null
+          bash scripts/build-deb.sh --check
