@@ -117,6 +117,7 @@ options_for() {
             OPTS=() ;;
         wlroots)
             # (the same set Umbriel's PACKAGING.md asks of it: session, libinput, DRM and Xwayland; the GLES2 renderer)
+            # shellcheck disable=SC2054  (the commas are inside Meson array values, not array separators)
             OPTS=(-Dexamples=false -Dwerror=false -Dbackends=drm,libinput -Dxwayland=enabled -Drenderers=gles2
                   -Dallocators=gbm,udmabuf -Dsession=enabled -Dcolor-management=enabled -Dlibliftoff=enabled
                   -Dxcb-errors=disabled -Dicon_directory=/usr/share/icons) ;;
