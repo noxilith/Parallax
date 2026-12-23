@@ -16,6 +16,25 @@ The source rewrites made in phase 1 so the tree builds with Debian 13's Rust 1.8
 syntax and the like) are still in the tree. 1.100.1 does not need them; they compile there too and
 were left alone.
 
+## The pinned toolchain of the release workflow
+
+`.github/workflows/parallax-release.yml` builds the release in a `debian:trixie` container with exactly
+this, from the values in the workflow's `env:`; `parallax/tools/test_ci.py` fails if this table and the
+workflow differ:
+
+| What | Value |
+|---|---|
+| Rust | 1.100.1 (`RUST_VERSION`), installed with `--profile minimal` |
+| rustup | 1.29.4 (`RUSTUP_VERSION`) |
+| `rustup-init` sha256, `x86_64-unknown-linux-gnu` | `dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13` (`RUSTUP_INIT_SHA256`) |
+
+The checksum is the one `https://static.rust-lang.org/rustup/archive/1.29.4/x86_64-unknown-linux-gnu/rustup-init.sha256`
+publishes (read 2026-12-23); the workflow downloads `rustup-init` from the archive path of that exact
+version and stops if the sha256 differs. To move to another Rust: change `RUST_VERSION` here and in the
+workflow, rebuild and run the tests locally first (this page's commands), then let the workflow build a
+pre-release. To move to another rustup: take the new version's `.sha256` from the same address and
+change both values here and in the workflow.
+
 ## Commands
 
 One machine, one build at a time: the machine has crashed from heavy parallel builds before, so

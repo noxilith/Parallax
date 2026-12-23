@@ -1,15 +1,17 @@
 # Releasing Parallax
 
 How the Parallax `.deb` and the self-update manifest are built and published to the GitHub releases
-of the Parallax repository. Nothing here is automatic: the scripts prepare files, a person with the
-repository's keys uploads them. The scripts never push and never create a repository.
+of the Parallax repository. Two ways: by hand (sections 5 and 6: the scripts prepare files, a person with
+the key uploads them) or by the release workflow (section 5a: a pushed tag `v<version>`, or a manual run,
+does the same in a `debian:trixie` container). The scripts never push and never create a repository.
 
 Parallax's own releases are separate from Umbriel's (`docs/UMBRIEL_UPDATER.md`): two products, two
 manifests, two signing keys, one machinery.
 
-**Status.** The package and the release scripts are written and statically checked
-(`scripts/build-deb.sh --check`). The release build of the shell, the real `dpkg-buildpackage` run and
-the client that reads the manifest were **not** run or written yet; section 8 lists what is open.
+**Status.** The package, the release scripts and the release workflow are written and statically
+checked (`scripts/build-deb.sh --check`, `parallax/tools/test_ci.py`). The release build of the shell, the
+real `dpkg-buildpackage` run, the workflow itself and the client that reads the manifest were **not**
+run or written yet; section 8 lists what is open.
 
 ## 1. What a release is
 
@@ -65,7 +67,21 @@ The repository is `noxilith/Parallax`.
    `/usr/share/parallax/keyrings/parallax-release.gpg`, the only key a client trusts (no
    trust-on-first-use). Two keys may be in the file during a rotation. Umbriel's key goes in
    `packaging/keyrings/umbriel-release.gpg` and travels the same way.
-3. **A build machine** with Rust 1.89 or newer (1.94 or newer for the default features; 1.100.1 was
+3. **The GitHub settings** the release workflow needs, in Settings -> Secrets and variables -> Actions
+   (exact names; nothing else is read):
+
+   | What | Name | Value |
+   |---|---|---|
+   | secret | `PARALLAX_RELEASE_GPG_KEY` | `gpg --armor --export-secret-keys KEYID` of the Parallax signing key: the one whose public half is the committed `packaging/keyrings/parallax-release.gpg` (`Parallax Releases <releases@parallax.invalid>`, fingerprint `8DD6 7A30 DC7C 4207 E35E  C436 1BA2 09FC 3C2B 1DEF`) |
+   | secret | `PARALLAX_RELEASE_GPG_PASSPHRASE` | its passphrase (create it empty for a key without one) |
+   | variable (optional) | `PARALLAX_BUILD_IMAGE` | another build image as `debian@sha256:<digest>`; unset: the digest written in the workflow (debian:trixie of 2026-12-20) |
+
+   The Umbriel workflow's secrets are in `UMBRIEL_RELEASES.md`. The workflows state their own permissions
+   (`contents: write` only in the job that publishes), so the default token permission may stay read-only;
+   Actions must be allowed to run `actions/*`. The secret must be the committed key: the workflow's first job
+   imports it, requires its fingerprint to be in the committed keyring and signs and verifies a test file
+   with it (`scripts/ci-gpg-setup.sh`), so a wrong key or passphrase fails in the first minute.
+4. **A build machine** (only for a build by hand) with Rust 1.89 or newer (1.94 or newer for the default features; 1.100.1 was
    tested), `dpkg-dev`, `debhelper` 13, `gcc`, `pkgconf`, `libpam0g-dev`, `libxkbcommon-dev`.
    On SingularitySYS: `sudo forge install dpkg-dev debhelper gcc pkgconf libpam0g-dev libxkbcommon-dev`
    and rustup for Rust (Debian 13's own is 1.85).
@@ -156,6 +172,61 @@ clients fail to download, which they handle, but wastes a check.
 A pre-release (`--prerelease`) is not served by `releases/latest`: use it to test a release without
 anyone's client seeing it.
 
+## 5a. A release by the workflow
+
+`.github/workflows/parallax-release.yml`. It does steps 2 to 6 above in a `debian:trixie` container pinned
+by digest, with the toolchain pinned in `docs/BUILD.md` (Rust 1.100.1, rustup 1.29.4, `rustup-init`'s
+sha256 checked), the committed `Cargo.lock` (`--locked`) and the default features, caching cargo's
+downloads and the build folder between runs (keyed by the Rust version and `Cargo.lock`).
+
+Order:
+
+1. **Umbriel first** (`UMBRIEL_RELEASES.md` section 4): the installer's Umbriel step needs a published
+   Umbriel release. Check it by hand (that document, section 5).
+2. Edit the three version places of section 5 step 1, commit, push the branch.
+3. **Either** push the tag: `git tag -a v0.2.0 -m "Parallax 0.2.0" && git push origin v0.2.0`
+   **or** run Actions -> Parallax release -> Run workflow with `version` `0.2.0` (and a one-line `notes`,
+   and `prerelease` to publish as a pre-release that `releases/latest` does not serve). For the manual run
+   the tag is made by the release at the commit the workflow ran on. A first release is best a pre-release:
+   download and install its `.deb` on a spare machine (step 3 of section 5), then run it again without.
+
+What it does, in three jobs: `check` (the version must equal `parallax/version.txt` and the top of
+`debian/changelog`, the packaging's static checks pass, the signing key works); `build` (no secrets,
+read-only token: installs the build dependencies, installs the pinned Rust, runs `scripts/build-deb.sh --check`
+and then `scripts/build-deb.sh` with `PARALLAX_ALLOW_ROOT=1` (the container is throw-away), runs `lintian`
+and prints its report and `dpkg-deb --info` into the job summary **without failing on it**; the
+packaging checks of `scripts/check-deb-tree.py` do fail it; uploads the `.deb` as a job artifact);
+`release` (on the runner, no build code, the key and a write token: downloads the last release's manifest
+to raise the serial, runs `scripts/make-release.sh --sign`, verifies the signature with `gpgv` against the
+committed keyring and `SHA256SUMS`, then creates the release `v<version>` with the `.deb`, `SHA256SUMS`,
+`parallax-manifest.json.sig` and `parallax-manifest.json` in one go, so nobody sees it half uploaded). A
+run for a version whose release exists replaces its files, the manifest last.
+
+The release build (fat LTO, one codegen unit) is the long step; the job's limit is 150 minutes, the
+build uses 3 jobs (`JOBS=3` for `build-deb.sh`). Not timed: it was never run.
+
+## 5b. Checking a release by hand
+
+On any machine, with `curl`, `gpgv`, `sha256sum`, `ar`/`dpkg-deb` and this repository for the keyring:
+
+```sh
+base=https://github.com/noxilith/Parallax/releases/download/v0.2.0
+curl -fLO $base/parallax-manifest.json -O $base/parallax-manifest.json.sig -O $base/SHA256SUMS
+curl -fLO $base/parallax_0.2.0_amd64.deb
+# 1. the signature, with the key the package itself carries
+gpgv --keyring packaging/keyrings/parallax-release.gpg parallax-manifest.json.sig parallax-manifest.json
+# 2. the hashes: the .deb against the file's own SHA256SUMS and against the signed manifest
+sha256sum -c SHA256SUMS
+python3 -c 'import json,hashlib;m=json.load(open("parallax-manifest.json"));r=m["releases"][0];a=r["artifacts"][0];d=open(a["url"],"rb").read();print(m["serial"],r["version"],len(d)==a["size"],hashlib.sha256(d).hexdigest()==a["sha256"])'
+# 3. the package: control data, what is inside, no setuid files
+dpkg-deb --info parallax_0.2.0_amd64.deb
+dpkg-deb --contents parallax_0.2.0_amd64.deb | less
+# 4. the same as the client will see: the newest serial, and that `releases/latest` serves these files
+curl -fsSL https://github.com/noxilith/Parallax/releases/latest/download/parallax-manifest.json | python3 -m json.tool | head -20
+```
+
+Then install it as in section 5 step 3, in a VM or a throw-away SingularitySYS.
+
 ## 6. What a client does with it (specified here, not written yet)
 
 1. read `release_url` (section 2); fetch `parallax-manifest.json` and `.sig` (https only, size
@@ -211,13 +282,19 @@ how `forge install ./file.deb` works, and the package was checked against it:
 
 ## 8. Open
 
-- The GitHub repository and its address (section 2), the signing key (3.2), and the maintainer line in
-  `debian/control` and `debian/changelog` (maintainer: noxilith <noxilith@proton.me>).
+- The GitHub repository and its address (section 2) and the maintainer line in `debian/control` and
+  `debian/changelog` (maintainer: noxilith <noxilith@proton.me>) are set. The signing key exists as a public
+  keyring in the tree (3.2); its secret half and passphrase still have to be set as repository secrets (3.3).
 - The release build has not been run: fat LTO, one codegen unit, so one core and several GB for a long
   stretch of the link. The debug build took 3 min 14 s at `-j1`; plan on a good half hour for the release
   one and run it when nothing else builds.
-- CI: a GitHub Actions workflow that does steps 2 to 4 of section 5 in a `debian:trixie` container with rustup would
-  make a release a tag push. Not written; the upstream workflow was removed in phase 1.
+- CI: `.github/workflows/parallax-release.yml` (section 5a) is written and statically checked but **has not
+  run**: nothing here may contact GitHub, and this machine has no container runtime. Not verified: that
+  the package builds in a bare `debian:trixie` with the packages the workflow installs (they are
+  `debian/control`'s Build-Depends and the checking tools), the time and memory of the release build on
+  a standard runner, `lintian`'s verdict on the package, the cache. Things a first run may show: a
+  missing build dependency (`apt` or a crate's `build.rs` says which), or `build-deb.sh` finding no `ar`
+  (`binutils` is installed for it).
 - The client (section 6), and `umbriel.conf`'s keyring (Umbriel's key does not exist yet).
 - Whether to name a repository of SingularitySYS's own (`forge` reads `/etc/apt/sources.list.d`) as the
   channel instead of GitHub assets: then `forge update` would carry Parallax and this document shrinks

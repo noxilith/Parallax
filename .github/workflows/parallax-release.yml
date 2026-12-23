@@ -1,0 +1,306 @@
+# Builds the Parallax shell (parallax-bar, release profile, the committed Cargo.lock, default features)
+# and the Debian package `parallax` in a debian:trixie container, signs the self-update manifest and
+# publishes the .deb, the manifest and its signature as the assets of the GitHub release v<version>.
+# docs/RELEASING.md is the person's side of it: the secrets, the order to run things, how to check.
+#
+# Runs on a push of a tag `v*`, or by hand (Actions -> Parallax release -> Run workflow) with the
+# version. Either way the version must be the one in parallax/version.txt and debian/changelog: the
+# workflow never makes a release of something other than the commit it runs on.
+#
+# Three jobs, so that code from the build never sees the signing key or a write token:
+#   check     the version, the signing key (it signs and verifies a test file) -- in the first minute
+#   build     the long one, in the container, no secrets, read-only token; makes the .deb
+#   release   on the runner itself, no build code: signs the manifest and uploads
+#
+# Needs, in this repository's settings:
+#   secret   PARALLAX_RELEASE_GPG_KEY         the signing key, `gpg --armor --export-secret-keys KEYID`
+#   secret   PARALLAX_RELEASE_GPG_PASSPHRASE  its passphrase (leave empty for a key without one)
+#   variable PARALLAX_BUILD_IMAGE             optional: another build image, pinned by digest
+# The public half is packaging/keyrings/parallax-release.gpg (committed); the secret must be its key.
+name: Parallax release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version to release, as in parallax/version.txt (for example 0.2.0)"
+        required: true
+        type: string
+      notes:
+        description: "One line for the update manifest (shown by the client)"
+        required: false
+        default: ""
+        type: string
+      prerelease:
+        description: "Publish as a pre-release (not served by releases/latest, so no client sees it)"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: parallax-release
+  cancel-in-progress: false
+
+env:
+  # The toolchain, pinned. docs/BUILD.md has the same three values and parallax/tools/test_ci.py
+  # fails if the two drift apart. rustup-init's checksum is the one static.rust-lang.org publishes
+  # next to it (rustup-init.sha256), read on 2026-12-23.
+  RUST_VERSION: "1.100.1"
+  RUSTUP_VERSION: "1.29.4"
+  RUSTUP_INIT_SHA256: "dd881cd289f588cae10e098b675fe77e2dc66cba7246a2ef2381f33a0f363c13"
+  RUSTUP_TRIPLE: "x86_64-unknown-linux-gnu"
+
+jobs:
+  check:
+    name: "Version and signing key"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - name: Check out the commit being released
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: The version must be the one in the tree
+        id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          INPUT_VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if [ "$REF_TYPE" = tag ]; then want=${REF_NAME#v}; [ "v$want" = "$REF_NAME" ] || { echo "::error::the tag $REF_NAME does not start with v"; exit 1; }
+          else want=$INPUT_VERSION; fi
+          [[ "$want" =~ ^[0-9]+\.[0-9]+\.[0-9]+([-.][0-9A-Za-z.]+)?$ ]] || { echo "::error::'$want' is not a version"; exit 1; }
+          have=$(tr -d '[:space:]' < parallax/version.txt)
+          [ "$want" = "$have" ] || { echo "::error::asked for $want but parallax/version.txt says $have: change the file (and debian/changelog) and commit first"; exit 1; }
+          log=$(sed -n '1s/^parallax (\([^)]*\)).*/\1/p' debian/changelog)
+          [ "$want" = "$log" ] || { echo "::error::debian/changelog says $log, parallax/version.txt says $have"; exit 1; }
+          python3 -I scripts/check-deb-tree.py > /dev/null
+          echo "version=$want" >> "$GITHUB_OUTPUT"
+          echo "releasing $want"
+
+      - name: The signing key works and is the committed one
+        env:
+          KEY: ${{ secrets.PARALLAX_RELEASE_GPG_KEY }}
+          PASS: ${{ secrets.PARALLAX_RELEASE_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          [ -n "$KEY" ] || { echo "::error::the secret PARALLAX_RELEASE_GPG_KEY is not set (docs/RELEASING.md)"; exit 1; }
+          bash scripts/ci-gpg-setup.sh packaging/keyrings/parallax-release.gpg
+          bash scripts/ci-gpg-setup.sh --clean
+
+  build:
+    name: "Build the .deb (amd64, Debian 13)"
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      contents: read
+    container:
+      # debian:trixie as of 2026-12-20 (the multi-arch index digest). Bump it on purpose, or set the
+      # repository variable PARALLAX_BUILD_IMAGE.
+      image: ${{ vars.PARALLAX_BUILD_IMAGE || 'debian@sha256:db311a288aef4e4e0a3c2c1de9a948150774c7a16ac449fc117c899faff8902c' }}
+    defaults:
+      run:
+        shell: bash
+    env:
+      # (outside the workspace: the caches below are made of these folders)
+      RUSTUP_HOME: /opt/rustup
+      CARGO_HOME: /opt/cargo
+      CARGO_TARGET_DIR: /opt/parallax-target
+      CARGO_TERM_COLOR: never
+    steps:
+      - name: Build tools (what debian/control's Build-Depends names, and the checking tools)
+        env:
+          DEBIAN_FRONTEND: noninteractive
+        run: |
+          set -euo pipefail
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git xz-utils zstd python3 binutils \
+            build-essential dpkg-dev debhelper gcc pkgconf libpam0g-dev libxkbcommon-dev \
+            lintian
+
+      - name: Check out the commit being released
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Rust toolchain (rustup-init pinned and checked, then the pinned Rust)
+        run: |
+          set -euo pipefail
+          curl --proto '=https' --tlsv1.2 --fail --silent --show-error --location --retry 3 \
+            -o "$RUNNER_TEMP/rustup-init" \
+            "https://static.rust-lang.org/rustup/archive/$RUSTUP_VERSION/$RUSTUP_TRIPLE/rustup-init"
+          echo "$RUSTUP_INIT_SHA256  $RUNNER_TEMP/rustup-init" | sha256sum -c -
+          chmod +x "$RUNNER_TEMP/rustup-init"
+          "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION"
+          echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
+          "$CARGO_HOME/bin/rustc" --version
+          "$CARGO_HOME/bin/rustc" --version | grep -q "^rustc $RUST_VERSION " \
+            || { echo "::error::the toolchain is not Rust $RUST_VERSION"; exit 1; }
+
+      - name: Cargo's downloads and the build folder (kept between runs)
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            /opt/cargo/registry
+            /opt/cargo/git
+            /opt/parallax-target
+          # (the key names the toolchain and the lock file: a new Rust or a changed Cargo.lock starts a
+          # new cache, with the last one for the same Rust as a starting point. v1 is a knob to bump to
+          # throw every cache away.)
+          key: cargo-v1-${{ runner.os }}-rust${{ env.RUST_VERSION }}-${{ hashFiles('parallax/native/bar/Cargo.lock') }}
+          restore-keys: |
+            cargo-v1-${{ runner.os }}-rust${{ env.RUST_VERSION }}-
+
+      - name: Static checks of the packaging (fails the job)
+        run: |
+          set -euo pipefail
+          bash scripts/build-deb.sh --check
+
+      - name: "Build the shell and the .deb (release profile, fat LTO: the long step)"
+        env:
+          # (build-deb.sh refuses root unless told: this is a throw-away container)
+          PARALLAX_ALLOW_ROOT: "1"
+          PARALLAX_RELEASE_URL: https://github.com/${{ github.repository }}/releases/latest/download
+          JOBS: "3"
+        run: |
+          set -euo pipefail
+          bash scripts/build-deb.sh
+          ls -l dist
+
+      - name: Lintian (reported, never fails the job)
+        run: |
+          set +e
+          deb=$(ls dist/parallax_*.deb | head -n 1)
+          {
+            echo "### lintian"
+            echo '```'
+            lintian --no-tag-display-limit --display-info "$deb"
+            echo "lintian exit status: $?"
+            echo '```'
+            echo "### package"
+            echo '```'
+            dpkg-deb --info "$deb"
+            ls -l dist
+            echo '```'
+          } 2>&1 | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 0
+
+      - name: Keep the package for the release job
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: parallax-dist
+          path: dist/parallax_*.deb
+          if-no-files-found: error
+          retention-days: 7
+
+  release:
+    name: "Sign the manifest and publish the release"
+    needs: [check, build]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: write        # the release v<version> is created and its files uploaded
+    defaults:
+      run:
+        shell: bash
+    env:
+      VERSION: ${{ needs.check.outputs.version }}
+    steps:
+      - name: Check out the commit being released (the scripts and the public keyring)
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Get the package the build job made
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: parallax-dist
+          path: dist
+
+      - name: Check the tools this job uses
+        run: |
+          set -euo pipefail
+          for t in python3 gpg gpgv gh sha256sum; do command -v "$t" >/dev/null || { echo "::error::$t is missing on this runner"; exit 1; }; done
+          ls -l dist
+
+      - name: Set up the signing key (checked against the committed keyring)
+        env:
+          KEY: ${{ secrets.PARALLAX_RELEASE_GPG_KEY }}
+          PASS: ${{ secrets.PARALLAX_RELEASE_GPG_PASSPHRASE }}
+        run: |
+          set -euo pipefail
+          bash scripts/ci-gpg-setup.sh packaging/keyrings/parallax-release.gpg
+
+      - name: The manifest of the last release, then the new one, signed
+        env:
+          NOTES: ${{ inputs.notes }}
+          PRERELEASE: ${{ inputs.prerelease }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # (the manifest of the newest release that is neither draft nor pre-release: the one clients fetch
+          # from releases/latest. No release yet is the first time; any other failure stops here, so a serial
+          # is never started over.)
+          mkdir -p previous
+          if gh release view --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name' > "$RUNNER_TEMP/assets" 2> "$RUNNER_TEMP/err"; then
+            if grep -qx parallax-manifest.json "$RUNNER_TEMP/assets"; then
+              gh release download --repo "$GITHUB_REPOSITORY" --pattern parallax-manifest.json --dir previous
+            else
+              echo "the newest release has no parallax-manifest.json: starting a new list"
+            fi
+          elif grep -qi 'release not found' "$RUNNER_TEMP/err"; then
+            echo "no release yet: this is the first list"
+          else
+            cat "$RUNNER_TEMP/err" >&2; exit 1
+          fi
+          channel=stable; [ "$PRERELEASE" = true ] && channel=beta
+          args=(--notes "${NOTES:-Parallax $VERSION}" --notes-url "https://github.com/$GITHUB_REPOSITORY/releases/tag/v$VERSION" --channel "$channel" --sign "$SIGN_KEYID")
+          [ -f previous/parallax-manifest.json ] && args+=(--previous previous/parallax-manifest.json)
+          bash scripts/make-release.sh "${args[@]}"
+          bash scripts/ci-gpg-setup.sh --clean
+          # (checked as a client does, with the keyring the package ships)
+          out="release/$VERSION"
+          gpgv --keyring packaging/keyrings/parallax-release.gpg "$out/parallax-manifest.json.sig" "$out/parallax-manifest.json"
+          (cd "$out" && sha256sum -c SHA256SUMS)
+          cat "$out/parallax-manifest.json"
+
+      - name: "Publish (the package first, the manifest last, so it never names a file that is not there)"
+        env:
+          NOTES: ${{ inputs.notes }}
+          PRERELEASE: ${{ inputs.prerelease }}
+          REF_TYPE: ${{ github.ref_type }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          out="release/$VERSION"
+          tag="v$VERSION"
+          debfile=$(ls "$out"/parallax_*.deb)
+          up() { gh release upload "$tag" --repo "$GITHUB_REPOSITORY" --clobber "$@"; }
+          if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            echo "the release $tag exists: its files are replaced, the manifest last"
+            up "$debfile"; up "$out/SHA256SUMS"; up "$out/parallax-manifest.json.sig"; up "$out/parallax-manifest.json"
+          else
+            printf '%s\n' "${NOTES:-Parallax $VERSION}" > "$RUNNER_TEMP/notes.md"
+            flags=(--title "Parallax $VERSION" --notes-file "$RUNNER_TEMP/notes.md")
+            [ "$PRERELEASE" = true ] && flags+=(--prerelease)
+            if [ "$REF_TYPE" = tag ]; then flags+=(--verify-tag); else flags+=(--target "$GITHUB_SHA"); fi
+            # (with files named, gh creates the release as a draft, uploads them all and publishes it only
+            # then: nobody sees a release without its package. Also what makes the tag for a manual run.)
+            gh release create "$tag" "$debfile" "$out/SHA256SUMS" "$out/parallax-manifest.json.sig" "$out/parallax-manifest.json" \
+              --repo "$GITHUB_REPOSITORY" "${flags[@]}"
+          fi
+          gh release view "$tag" --repo "$GITHUB_REPOSITORY" --json url,assets --jq '.url, (.assets[] | .name + " " + (.size|tostring))'

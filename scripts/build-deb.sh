@@ -12,13 +12,17 @@
 #                                where Parallax looks for its own releases (written into
 #                                /etc/parallax/update.conf of the package; empty: nothing is fetched)
 #   CARGO_TARGET_DIR             default ~/.cache/parallax_target_release
+#   PARALLAX_ALLOW_ROOT=1        let the build run as root. Only for a throw-away container such as the
+#                                release workflow's (.github/workflows/parallax-release.yml), where there is
+#                                no other user; never on a machine whose files matter
 #   JOBS                         cargo's -j, default 1 (the release profile is fat LTO, one codegen
 #                                unit: it uses one core for most of the time and several GB of memory;
 #                                a heavier setting has crashed this machine's session before)
 #
 # The release build has not been timed on the machine this was written on (docs/BUILD.md has the
 # debug build: 3 min 14 s at -j1). Expect a good half hour at -j1 and 6 GB or more of memory in the
-# link-time optimisation step; run it when nothing else is building. Never run as root.
+# link-time optimisation step; run it when nothing else is building. Never run as root, except in a
+# throw-away container (the release workflow's) with PARALLAX_ALLOW_ROOT=1.
 #
 # Needs for the package step (not for --check): dpkg-dev and debhelper (13); gcc, pkgconf,
 # libpam0g-dev and libxkbcommon-dev only when cargo builds the shell here. No fakeroot: the package
@@ -57,7 +61,7 @@ say "the packaging's own checks"
 python3 -I scripts/check-deb-tree.py || die "the packaging has problems (above)"
 [ "$mode" = check ] && { say "checked. Nothing was built."; exit 0; }
 
-[ "$(id -u)" -ne 0 ] || die "do not run this as root"
+[ "$(id -u)" -ne 0 ] || [ "${PARALLAX_ALLOW_ROOT:-}" = 1 ] || die "do not run this as root (in a throw-away container only: PARALLAX_ALLOW_ROOT=1)"
 
 # --- the toolchain ---------------------------------------------------------------------------------------
 case ":$PATH:" in *":$HOME/.cargo/bin:"*) ;; *) [ -d "$HOME/.cargo/bin" ] && PATH="$HOME/.cargo/bin:$PATH" ;; esac
