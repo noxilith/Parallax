@@ -12,7 +12,7 @@ keep the previous version for rollback. No step of an update needs root.
 
 | Piece | Where | Use |
 |---|---|---|
-| `PARALLAX_UMBRIEL_HOME` (default `~/.local/share/parallax/umbriel`), `current/bin/umbriel` lookup | `install/modules/umbriel.sh` (`umb_bin`, `umb_present`), `install/modules/deps.sh` (`compositor_present`, `umbriel_bin`), `parallax umbriel_exe` in the command | the layout below is what these already look for |
+| `PARALLAX_UMBRIEL_HOME` (default `~/.local/share/parallax/umbriel`), `current/bin/umbriel` lookup | `install/modules/umbriel.sh` (`umb_bin`, `umb_present`), `install/modules/deps.sh` (`compositor_present`, `umbriel_bin`), `umbriel_exe` in the command | the layout below is what these already look for |
 | `parallax umbriel on\|off\|keys` | `install/modules/umbriel.sh`, `shell/scripts/umbriel_conf.py` | Umbriel's **config** (backed up, merged, validated). Untouched; the updater manages the **program** |
 | `parallax session` | `parallax/bin/parallax` | starts Umbriel from a console (`start-umbriel` next to the binary, else `dbus-run-session -- umbriel`) |
 | `umb_session_install` / `umb_session_remove` | `install/modules/umbriel.sh` | the login screen entry; the updater calls it after the first install |
