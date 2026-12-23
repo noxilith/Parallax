@@ -148,8 +148,8 @@ jobs:
           "$RUNNER_TEMP/rustup-init" -y --no-modify-path --profile minimal --default-toolchain "$RUST_VERSION"
           echo "$CARGO_HOME/bin" >> "$GITHUB_PATH"
           "$CARGO_HOME/bin/rustc" --version
-          "$CARGO_HOME/bin/rustc" --version | grep -q "^rustc $RUST_VERSION " \
-            || { echo "::error::the toolchain is not Rust $RUST_VERSION"; exit 1; }
+          rv=$("$CARGO_HOME/bin/rustc" --version)
+          case "$rv" in "rustc $RUST_VERSION "*) ;; *) echo "::error::the toolchain is not Rust $RUST_VERSION"; exit 1 ;; esac
 
       - name: Cargo's downloads and the build folder (kept between runs)
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -184,7 +184,7 @@ jobs:
       - name: Lintian (reported, never fails the job)
         run: |
           set +e
-          deb=$(ls dist/parallax_*.deb | head -n 1)
+          debs=(dist/parallax_*.deb); deb=${debs[0]}
           {
             echo "### lintian"
             echo '```'

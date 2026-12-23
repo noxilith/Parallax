@@ -49,13 +49,16 @@ export GNUPGHOME="$home"
 echo "allow-loopback-pinentry" > "$home/gpg-agent.conf"
 printf 'pinentry-mode loopback\n' > "$home/gpg.conf"
 printf '%s\n' "$KEY" | gpg --batch --quiet --import 2>/dev/null || { echo "ci-gpg-setup: the secret is not a key gpg can import" >&2; exit 1; }
-keyid=$(gpg --batch --list-secret-keys --with-colons | awk -F: '$1 == "fpr" { print $10; exit }')
+# (output captured whole before it is cut: a reader that stops early would kill the writer with SIGPIPE under pipefail)
+secret_list=$(gpg --batch --list-secret-keys --with-colons)
+keyid=$(awk -F: '$1 == "fpr" { print $10; exit }' <<< "$secret_list")
 [ -n "$keyid" ] || { echo "ci-gpg-setup: no secret key came out of the secret" >&2; exit 1; }
-nsecret=$(gpg --batch --list-secret-keys --with-colons | grep -c '^sec:' || true)
+nsecret=$(grep -c '^sec:' <<< "$secret_list" || true)
 [ "$nsecret" = 1 ] || { echo "ci-gpg-setup: the secret holds $nsecret keys; it must hold exactly one" >&2; exit 1; }
 
 # the key must be one the shipped keyring trusts
-if ! gpg --batch --show-keys --with-colons "$ring" | awk -F: '$1 == "fpr" { print $10 }' | grep -qx "$keyid"; then
+ring_list=$(gpg --batch --show-keys --with-colons "$ring")
+if ! grep -qx "$keyid" <<< "$(awk -F: '$1 == "fpr" { print $10 }' <<< "$ring_list")"; then
     echo "ci-gpg-setup: the secret key $keyid is not in $ring: a manifest signed with it would be refused by every client" >&2
     exit 1
 fi

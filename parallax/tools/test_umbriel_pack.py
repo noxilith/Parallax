@@ -186,6 +186,9 @@ case "$cmd" in
     name=$(basename "$bld")
     mkdir -p "$DESTDIR$prefix/lib/pkgconfig"
     echo x > "$DESTDIR$prefix/lib/lib$name.so.1"
+    if [ -n "${FAKE_STRAY:-}" ]; then
+      mkdir -p "$DESTDIR/usr/stray"; for i in $(seq 1 "$FAKE_STRAY"); do echo x > "$DESTDIR/usr/stray/f$i"; done
+    fi
     if [ -n "$datadir" ]; then
       mkdir -p "$DESTDIR$datadir/libinput"; echo quirk > "$DESTDIR$datadir/libinput/50-test.quirks"
       mkdir -p "$DESTDIR/etc/libinput"; echo stray > "$DESTDIR/etc/libinput/stray.txt"
@@ -242,7 +245,8 @@ class DepsScript(unittest.TestCase):
         for line in re.findall(r"^meson setup .*$", log, re.M):
             self.assertIn("--prefix=" + prefix, line)
             self.assertIn("--libdir=lib", line)
-            self.assertIn("--wrap-mode=nofallback", line)
+            self.assertIn("--wrap-mode=nodownload", line)         # (nofallback would let libdisplay-info's explicit subproject("v4l-utils") download it)
+            self.assertNotIn("nofallback", line)
             self.assertIn("--buildtype=release", line)
         # (the next library is configured to find the earlier ones)
         self.assertIn(prefix + "/lib/pkgconfig", log)
@@ -264,6 +268,48 @@ class DepsScript(unittest.TestCase):
         deps = slurp(os.path.join(lic, "DEPENDENCIES.txt"))
         for n in self.names:
             self.assertIn(n + " 1.0 ", deps)
+
+    def test_many_stray_files_are_reported_not_fatal(self):
+        # (a library that installs more than 20 files outside the prefix once killed the script with SIGPIPE, silently)
+        prefix = os.path.join(self.tmp, "prefix")
+        r = self.script("--prefix", prefix, "--work", os.path.join(self.tmp, "work"), "--only", "wayland", env={"FAKE_STRAY": "45"})
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertIn("45 file(s)", r.stdout)
+        self.assertEqual(r.stdout.count("/usr/stray/f"), 20)      # (only the first 20 are listed)
+        self.assertTrue(os.path.isfile(os.path.join(prefix, "lib", "libwayland.so.1")))
+        self.assertFalse(os.path.exists(os.path.join(prefix, "usr")))
+
+    def test_no_recipe_lets_meson_download(self):
+        r = run(["bash", os.path.join(SCRIPTS, "build-umbriel-deps.sh"), "--dry-run"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for block in r.stdout.split("\n\n")[1:]:
+            self.assertIn("--wrap-mode=nodownload", block, block.splitlines()[0])
+        self.assertNotIn("nofallback", r.stdout)
+
+    def test_libdisplay_infos_recipe(self):
+        # its test/meson.build calls subproject('v4l-utils') unconditionally (a git wrap, needing the network and
+        # building v4l-utils): only the project's own wrap_mode=nodownload keeps that from happening, and our
+        # --wrap-mode must not weaken it
+        r = run(["bash", os.path.join(SCRIPTS, "build-umbriel-deps.sh"), "--dry-run", "--only", "libdisplay-info"])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("--wrap-mode=nodownload", r.stdout)
+        self.assertNotIn("v4l", r.stdout)
+
+    def test_pipelines_do_not_die_of_sigpipe(self):
+        # under `set -o pipefail` a reader that stops early (head, grep -q, awk exit) fails the pipeline when the
+        # writer is still writing: none of those may read a pipe in a script or run block that has pipefail
+        bad = []
+        files = [os.path.join(SCRIPTS, f) for f in os.listdir(SCRIPTS) if f.endswith(".sh")]
+        files += [os.path.join(REPO, ".github", "workflows", f) for f in os.listdir(os.path.join(REPO, ".github", "workflows"))]
+        for f in files:
+            text = slurp(f)
+            if "pipefail" not in text:
+                continue
+            for n, line in enumerate(text.splitlines(), 1):
+                code = line.split("#", 1)[0]
+                if re.search(r"\|\s*(head\b|grep\s+-\w*q|grep\s+-m|sed\s+-n\s+\S*q)", code) or re.search(r"\|\s*awk\b.*\bexit\b", code):
+                    bad.append("%s:%d: %s" % (os.path.basename(f), n, line.strip()))
+        self.assertEqual(bad, [])
 
     def test_wrong_checksum_builds_nothing(self):
         text = slurp(self.lock)

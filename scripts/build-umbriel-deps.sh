@@ -19,7 +19,7 @@
 #
 # Every archive is fetched over https only and its sha256 is checked against the lock file BEFORE it
 # is unpacked: a mismatch stops the build. Nothing is built from a branch, a "latest" or a submodule,
-# and Meson is told not to download anything (--wrap-mode=nofallback).
+# and Meson is told not to download anything (--wrap-mode=nodownload).
 #
 # The relocation problem (docs/UMBRIEL_RELEASES.md): the tarball is unpacked at a folder the user's
 # updater chooses, so nothing built here may keep a path into this prefix. The libraries carry no
@@ -163,7 +163,7 @@ take_licence() { # source tree, spec, name, version
 }
 
 build_one() { # index
-    local i=$1 name version sha url lic tarball src bld stage stray
+    local i=$1 name version sha url lic tarball src bld stage
     name=${NAMES[$i]} version=${VERSIONS[$i]} sha=${SHAS[$i]} url=${URLS[$i]} lic=${LICS[$i]}
     say "$name $version"
     tarball="$work/dl/$name-$version.archive"
@@ -185,7 +185,7 @@ build_one() { # index
     bld="$work/build/$name"
     stage="$work/stage/$name"
     rm -rf "$bld" "$stage"; mkdir -p "$stage"
-    meson setup "$bld" "$src" --buildtype=release "--prefix=$prefix" --libdir=lib --wrap-mode=nofallback \
+    meson setup "$bld" "$src" --buildtype=release "--prefix=$prefix" --libdir=lib --wrap-mode=nodownload \
         -Dwarning_level=0 "${OPTS[@]}"
     meson compile -C "$bld"
     DESTDIR="$stage" meson install -C "$bld" --no-rebuild
@@ -199,8 +199,12 @@ build_one() { # index
         mkdir -p "$prefix/bundled-data"
         cp -a "$stage$placeholder/." "$prefix/bundled-data/"
     fi
-    stray=$(cd "$stage" && find . \( -type f -o -type l \) ! -path ".$prefix/*" ! -path ".$placeholder/*" | head -n 20 | tr '\n' ' ')
-    [ -z "$stray" ] || echo "  (installed outside the prefix and dropped: $stray)"
+    # (collected whole and cut with bash: a `| head` here dies of SIGPIPE under pipefail exactly when there are many)
+    strays=()
+    mapfile -t strays < <(cd "$stage" && find . \( -type f -o -type l \) ! -path ".$prefix/*" ! -path ".$placeholder/*")
+    if [ "${#strays[@]}" -gt 0 ]; then
+        echo "  (installed outside the prefix and dropped: ${#strays[@]} file(s), the first 20: ${strays[*]:0:20})"
+    fi
     printf '%s %s %s %s\n' "$name" "$version" "$sha" "$url" >> "$work/DEPENDENCIES.txt"
 }
 
@@ -211,7 +215,7 @@ if [ "$mode" = dry ]; then
     for i in "${!NAMES[@]}"; do
         wanted "${NAMES[$i]}" || continue
         options_for "${NAMES[$i]}"
-        printf '\n%s %s\n  fetch  %s\n  sha256 %s\n  licence %s\n  meson  --buildtype=release --prefix=%s --libdir=lib --wrap-mode=nofallback -Dwarning_level=0' \
+        printf '\n%s %s\n  fetch  %s\n  sha256 %s\n  licence %s\n  meson  --buildtype=release --prefix=%s --libdir=lib --wrap-mode=nodownload -Dwarning_level=0' \
             "${NAMES[$i]}" "${VERSIONS[$i]}" "${URLS[$i]}" "${SHAS[$i]}" "${LICS[$i]}" "$prefix"
         printf ' %s' "${OPTS[@]}"
         printf '\n'

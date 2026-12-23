@@ -160,7 +160,7 @@ jobs:
           export GNUPGHOME="$RUNNER_TEMP/umbriel-signers"; mkdir -p "$GNUPGHOME"; chmod 700 "$GNUPGHOME"
           for k in "$keys"/.github/release_keys/*.asc; do gpg --batch --quiet --import "$k"; done
           out=$(git verify-tag --raw "$REF" 2>&1) || { echo "$out"; echo "the tag $REF is not signed by a key in the project's release keys" >&2; exit 1; }
-          fpr=$(printf '%s\n' "$out" | awk '/VALIDSIG/ { print $NF; exit }')
+          fpr=$(awk '/VALIDSIG/ { print $NF; exit }' <<< "$out")
           found=0
           for ok in $UMBRIEL_SIGNER_FPRS; do [ "$fpr" = "$ok" ] && found=1; done
           [ "$found" = 1 ] || { echo "signed by $fpr, who is not one of: $UMBRIEL_SIGNER_FPRS" >&2; exit 1; }
@@ -196,7 +196,7 @@ jobs:
           PREFIX=$(sh parallax-repo/scripts/make-umbriel-release.sh --print-placeholder)
           cd src
           # (no rpath here: the packer sets $ORIGIN-relative ones with patchelf and checks them)
-          meson setup build --buildtype=release --prefix="$PREFIX" --wrap-mode=nofallback \
+          meson setup build --buildtype=release --prefix="$PREFIX" --wrap-mode=nodownload \
             -Dtests=disabled -Dharness=disabled -Dinit=none -Djemalloc=enabled -Dlcms2=enabled
           meson compile -C build
           DESTDIR="$GITHUB_WORKSPACE/stage" meson install -C build
