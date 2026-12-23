@@ -106,6 +106,33 @@ backends and their scripts, drop the `hyprland-*` protocol XML and the `wayland-
 output-power use if Umbriel does not need it, and drop the niri-format key map in favour of an
 Umbriel-native one.
 
+### Step 2 addendum: what was cut beyond the table, and what was found
+
+- `monolith/bin/monolith` (the command): the verbs `strata`, `vessel`, `new wm`, `niri-config`,
+  `migrate`, `hyprland`, `mango`, `driftwm`, `sway` are gone, with their helpers and the
+  NixOS-only first-login machinery (`packaged`, `niri_first`, `system_settings`,
+  `seed_wallpapers`, `first_login`, `login_once`, `login_wait`), the "stop other shells" loop
+  (`other_shells.py`) and the Bedrock key step. `session` starts Umbriel only. `native on` no
+  longer downloads from GitHub. New: `umbriel_exe` helper, and `umbriel check|update|rollback|status`
+  as stubs that say they are not written (design: `docs/UMBRIEL_UPDATER.md`).
+- `shell/scripts/updates.sh`: the GitHub update source is gone (an install has no source; a git
+  checkout still follows its upstream branch if it has one). `pages.rs` no longer fetches
+  upstream's changelog from GitHub.
+- The Settings **Extras** category (Strata, Vessel, other desktops) is removed from the shell
+  (`prefs_data.rs`, `prefs_order.rs`, `prefs.rs`, `pages.rs`, `main.rs`), with the two logos.
+  The `onefont.rs` test that compared the file with Bedrock's copy is removed.
+- `tools/i18n_check.py` lost its Strata mode; the installer lost 90 unused i18n keys.
+- Kept on purpose, dead on Umbriel, for the phase 2 backend removal: `carry.rs` and the
+  `new wm` settings hand-over in `main.rs` (it stays harmless: nothing triggers a save any
+  more), `keys.py`'s mango/DriftWM key writers (they `isfile`-guard the deleted modules),
+  `profiles.rs::bedrock_rekey` (Bedrock only), `underscan.py` and its niri/aquamarine patch
+  comments.
+- **Left alone, flagged**: the shell's community **theme gallery** talks to upstream's website
+  (`monolith-shell.apollonkapa.workers.dev`: browse, open a theme link, publish). It only runs
+  when the user clicks. It is not switched off in phase 1 (it needs the gallery's profile
+  format, `{"monolith": "profile"}`, left unrenamed on purpose) but Parallax should not publish
+  users' themes to somebody else's server: open question, phase 2.
+
 ## 3. Strata and Vessel: read, decided
 
 - **Strata** (`native/strata`, ~41k lines, GPL-3.0-or-later): a stand-alone egui/eframe file

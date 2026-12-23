@@ -53,15 +53,10 @@ stage_shell() {
     mkdir -p "$new" "$BIN_DIR" \
         && cp -r "$project_root/monolith/bin" "$project_root/monolith/shell" "$project_root/monolith/LICENSE" "$project_root/monolith/version.txt" "$new/" \
         && cp -r "$project_root/install" "$new/install" \
-        && printf 'REPO_SLUG="%s"\nMONOLITH_BRANCH="%s"\n' "$REPO_SLUG" "$MONOLITH_BRANCH" > "$new/install/source.env" \
         || { rm -rf "$new"; return 1; }
-    # (Strata's own installer: `monolith strata install`, Settings → Extras → Strata)
-    cp "$project_root/monolith/native/strata/get.sh" "$new/install/strata-get.sh" 2>/dev/null || true
-    # (Vessel's: `monolith vessel install`, Settings → Extras → Vessel)
-    cp "$project_root/monolith/native/vessel/get.sh" "$new/install/vessel-get.sh" 2>/dev/null || true
     # (this version's login theme, for `monolith login-theme`: login-theme.sh)
     cp -r "$project_root/sddm" "$new/sddm" 2>/dev/null || rm -rf "$new/sddm"
-    # Monolith's niri keymap, which Hyprland's key layout is made from (modules/hyprland.sh)
+    # Monolith's key map (niri's format), which Umbriel's key layout is made from (shell/scripts/umbriel_conf.py)
     cp "$project_root/config/niri/config/keybinds.kdl" "$new/install/niri-keybinds.kdl" 2>/dev/null || true
     chmod +x "$new"/bin/* "$new"/install/*.sh "$new"/shell/scripts/* || true
     for f in bin/monolith version.txt install/install.sh install/uninstall.sh install/modules/deploy.sh shell/scripts/app_colours.py; do
@@ -83,9 +78,7 @@ stage_drop() {
 deploy_shell() {
     local project_root="$1" new="$SHELL_HOME.new" old="$SHELL_HOME.old"
     [ -s "$new/version.txt" ] || stage_shell "$project_root" || return 1
-    # (shells Monolith replaced were backed up in here: moved out, to where they're kept now
-    # (replace.sh). What couldn't be moved comes along, and is never deleted)
-    if declare -f keep_replaced_backups >/dev/null; then keep_replaced_backups || true; fi
+    # (a backup of a replaced shell an older install left in here is carried over, never deleted)
     if [ -n "$(ls -A "$SHELL_HOME/replaced" 2>/dev/null)" ]; then
         mv "$SHELL_HOME/replaced" "$new/replaced" || { stage_drop; return 1; }
     fi
@@ -207,8 +200,7 @@ setup_kitty_config() {
     fi
 }
 
-# foot: the terminal where kitty can't run (OpenBSD's kitty is X11 only, FreeBSD's needs Linux
-# emulation; pm_fix_keys puts it on the terminal key there). Without a foot.ini it opened at
+# foot: the terminal where kitty can't run (a VM without OpenGL, say). Without a foot.ini it opened at
 # foot's own 8 pt, tiny next to everything else: Monolith's, as kitty's (JetBrains Mono 14,
 # scaled with the screen), and the wallpaper's colours (app_colours.py writes colors.ini). One of
 # your own: kept as it is.
@@ -313,22 +305,7 @@ fi
 # <<< monolith fastfetch <<<" || return 0
             echo -e "  ${C_GREEN}kitty:${RESET} fastfetch shows when kitty opens (end of $rc)"
             ;;
-        ksh)
-            # (OpenBSD's own shell: ksh reads ~/.kshrc when ENV names it, from ~/.profile)
-            rc="$HOME/.kshrc"
-            fastfetch_block "$rc" "$fresh" "# >>> monolith fastfetch (added by the Monolith installer: fastfetch when the terminal opens) >>>
-case \$- in *i*)
-    if [ -n \"\$KITTY_WINDOW_ID\" ] || case \$TERM in foot*) true ;; *) false ;; esac; then
-        if [ -x ~/.local/bin/monolith ]; then ~/.local/bin/monolith fastfetch; else fastfetch; fi
-    fi ;;
-esac
-# <<< monolith fastfetch <<<" || return 0
-            if ! grep -qs '^[[:space:]]*\(export[[:space:]]\+\)\?ENV=' "$HOME/.profile"; then
-                printf '\n%s\n' 'export ENV=$HOME/.kshrc # added by Monolith' >> "$HOME/.profile"
-            fi
-            echo -e "  ${C_GREEN}terminal:${RESET} fastfetch shows when the terminal opens (end of $rc)"
-            ;;
-        *) return 0 ;;
+       *) return 0 ;;
     esac
     grep -qsx "$login_shell" "$flag" || { mkdir -p "$STATE_DIR" && echo "$login_shell" >> "$flag"; }
 }
@@ -349,9 +326,9 @@ fastfetch_block() {
     printf '\n%s\n' "$3" >> "$rc"
 }
 
-# niri (via niri-session) gets its PATH from the systemd user manager, which on a fresh PC has
-# no ~/.local/bin: `spawn-at-startup "monolith"` found nothing and the shell never started
-# (the plain grey niri screen), and every `spawn "monolith" ...` keybind did nothing.
+# A session gets its PATH from the systemd user manager, which on a fresh PC has no
+# ~/.local/bin: Monolith's start line found nothing and the shell never started, and every
+# `monolith ...` keybind did nothing.
 # environment.d puts it on the PATH of everything the session starts, from the next login.
 ensure_bin_on_path() {
     local conf="${XDG_CONFIG_HOME:-$HOME/.config}/environment.d/60-monolith-path.conf"
@@ -411,7 +388,7 @@ write_version_state() {
     cat > "$VERSION_FILE" <<EOF
 MONOLITH_VERSION="$(repo_version "$project_root")"
 MONOLITH_COMMIT="$(repo_commit "$project_root")"
-SELECTED_COMPOSITORS="${DESKTOP:-niri}"
+SELECTED_COMPOSITORS="${DESKTOP:-umbriel}"
 EOF
 }
 
@@ -456,4 +433,28 @@ install_desktop_entry() {
         "MimeType=x-scheme-handler/monolith;" > "$apps_dir/monolith-theme.desktop"
     command -v update-desktop-database >/dev/null && update-desktop-database "$apps_dir" >/dev/null 2>&1
     return 0
+}
+
+# the wallpaper folder: the one set in Settings, else Wallpapers in your Pictures folder. (Nothing is
+# downloaded: wallpapers are yours, or the distro puts them there.)
+get_wallpaper_dir() {
+    local user_pics="" set_dir="" conf="$HOME/.config/monolith"
+    if [ "${IS_REINSTALL:-false}" != true ] && command -v jq >/dev/null 2>&1; then
+        set_dir=$(jq -r '.wallpaper.dir // empty | strings' "$conf/next.json" 2>/dev/null)
+        [ -n "$set_dir" ] || set_dir=$(jq -r 'if length > 0 then (.wallpaperDir // empty | strings) else empty end' "$conf/settings.json" 2>/dev/null)
+        if [[ "$set_dir" == /* ]]; then echo "${set_dir%/}"; return; fi
+    fi
+    if [ -f "$HOME/.config/user-dirs.dirs" ]; then
+        user_pics=$(grep '^XDG_PICTURES_DIR' "$HOME/.config/user-dirs.dirs" 2>/dev/null | cut -d= -f2 | tr -d '"' | sed "s|\$HOME|$HOME|g")
+    fi
+    if [[ -z "$user_pics" || "$user_pics" == "$HOME" ]]; then
+        if command -v xdg-user-dir &>/dev/null; then
+            user_pics="$(xdg-user-dir PICTURES 2>/dev/null || true)"
+        fi
+    fi
+    if [[ -z "$user_pics" || "$user_pics" == "$HOME" ]]; then
+        user_pics="$HOME/Pictures"
+    fi
+    user_pics="${user_pics%/}"
+    echo "$user_pics/Wallpapers"
 }

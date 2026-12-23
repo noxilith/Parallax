@@ -7,20 +7,8 @@ setup_pam_service() {
     local base=""
 
     [ -d "$pam_dir" ] || return 0
-    [ -e /etc/NIXOS ] && return 0
 
-    # (FreeBSD: OpenPAM, which has no "-auth" lines; the password only, as the lock needs. Checked
-    # by monolith-auth, which runs as root there)
-    if [ "$(uname -s)" = FreeBSD ]; then
-        local fb="auth        required     pam_unix.so   no_warn try_first_pass"$'\n'"account     required     pam_unix.so"
-        [ "$(cat "$target" 2>/dev/null)" = "$fb" ] && return 0
-        printf '%s\n' "$fb" | sudo tee "$target" >/dev/null 2>&1 || true
-        sudo chmod 644 "$target" 2>/dev/null || true
-        return 0
-    fi
-
-    # (openSUSE: the system's own files are in /usr/lib/pam.d, /etc/pam.d has only what was changed;
-    # and what everything there checks a password with is split in two, common-auth and common-account)
+    # (Debian: common-auth and common-account, unless a system-auth is there)
     local vendor=/usr/lib/pam.d account="" d
     if [ ! -f "$pam_dir/system-auth" ]; then
         for d in "$pam_dir" "$vendor"; do

@@ -23,7 +23,6 @@ pub static CATS: &[Cat] = &[
     Cat { id: "capture", title: "Screenshots", icon: "screenshot_region", desc: "Screenshots and recordings", gap: false, tabs: &[("capture", "Screenshots", "Capture")] },
     Cat { id: "sysmon", title: "System monitor", icon: "monitoring", desc: "Live graphs, the busiest apps, and warnings when it runs hot or full", gap: false, tabs: &[("sysmon", "System monitor", "SysMon")] },
     Cat { id: "software", title: "Apps & startup", icon: "deployed_code", desc: "Default apps, apps that start with you, and AppImages", gap: false, tabs: &[("defaults", "Default apps", "DefaultApps"), ("software", "Startup apps & AppImages", "Software")] },
-    Cat { id: "extras", title: "Extras", icon: "category", desc: "Monolith's own apps, and Monolith on your other desktops", gap: true, tabs: &[("ownapps", "Software", "OwnApps"), ("otherwms", "Other desktops", "OtherWms")] },
 ];
 
 pub static ROWS: &[Row] = &[

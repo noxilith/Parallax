@@ -347,14 +347,6 @@ mod tests {
     }
     fn shell() -> bool { env!("CARGO_PKG_NAME") == "monolith-bar" }
 
-    /// the shell's copy and Bedrock's are the same file
-    #[test]
-    fn both_copies_are_the_same() {
-        let other = format!("{}/../{}/src/onefont.rs", env!("CARGO_MANIFEST_DIR"), if shell() { "bedrock" } else { "bar" });
-        let Ok(theirs) = std::fs::read_to_string(other) else { return };
-        assert!(theirs == include_str!("onefont.rs"), "onefont.rs differs between native/bar and native/bedrock: copy the newer one over");
-    }
-
     /// every character the font names, drawn both ways at these sizes: how many, and the first
     /// that differs
     fn compare(name: &str, bytes: Vec<u8>, sizes: &[f32], limit: usize) -> (usize, Option<String>) {

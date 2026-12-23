@@ -6,17 +6,10 @@
 # are left as they are, and nothing is removed. Asks before doing anything; sudo asks your password.
 
 INSTALL_DIR="$(dirname "$(realpath "${BASH_SOURCE[0]}")")"
-[ -f "$INSTALL_DIR/source.env" ] && source "$INSTALL_DIR/source.env"
-REPO_SLUG="$(printf '%s' "${REPO_SLUG:-apolloKapa/monolith}" | tr -cd 'a-zA-Z0-9_./-')"
-case "$REPO_SLUG" in kasc0b3r/monolith|kasc0b3r/dotfiles) REPO_SLUG="apolloKapa/monolith" ;; esac
-MONOLITH_BRANCH="$(printf '%s' "${MONOLITH_BRANCH:-main}" | tr -cd 'a-zA-Z0-9_./-')"
-CACHE_REPO="${XDG_CACHE_HOME:-$HOME/.cache}/monolith-installer"
-
 die() { printf '\e[31m[ ERROR ]\e[0m %s\n' "$1" >&2; exit 1; }
 ask() { local a; printf '%s [y/N] ' "$1"; read -r a; case "$a" in y | Y | yes | Yes) return 0 ;; esac; return 1; }
 
 [ "$EUID" -eq 0 ] && die "Run it as your normal user, not root (it asks for sudo itself)."
-[ -e /etc/NIXOS ] && die "On NixOS, Monolith's login screen is set in your system's configuration: programs.monolith.loginScreen."
 [ -f "$INSTALL_DIR/modules/sddm.sh" ] || die "Monolith's installer files aren't here; run: monolith install"
 source "$INSTALL_DIR/modules/sddm.sh"
 
@@ -30,41 +23,14 @@ done
 case "${MONOLITH_SDDM:-}" in yes) sddm_found=true ;; no) sddm_found=false ;; esac
 [ "$sddm_found" = true ] || die "SDDM isn't installed. Install it from your distribution first (or pick Login screen in: monolith install)."
 
-# the theme's files: beside this script (a checkout, or the installed Monolith's own copy). An older
-# install has none: the installer's download then, when it's the version that's installed,
-# else downloaded as `monolith install` does
+# the theme's files: beside this script (a checkout, or the installed Monolith's own copy)
 root=""; r="$(dirname "$INSTALL_DIR")"
 [ -f "$r/sddm/themes/monolith/Main.qml" ] && root="$r"
-have="$(head -n 1 "$r/version.txt" 2>/dev/null)"
-have_commit="$(sed -n 's/^MONOLITH_COMMIT="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p' "$HOME/.local/state/monolith/version" 2>/dev/null)"
-cached="$(head -n 1 "$CACHE_REPO/monolith/version.txt" 2>/dev/null)"
-[ -f "$CACHE_REPO/sddm/themes/monolith/Main.qml" ] || cached=""
-if [ -z "$root" ] && [ -n "$cached" ] && [ "$cached" = "$have" ]; then
-    [ -n "$have_commit" ] && [ "$(git -C "$CACHE_REPO" rev-parse --short HEAD 2>/dev/null)" = "$have_commit" ] && root="$CACHE_REPO"
-fi
+[ -n "$root" ] || die "The login theme's files aren't here ($r/sddm). Nothing was changed."
 
 echo "This puts Monolith's login theme in place. Your password is asked once."
 echo "SDDM's other settings, your display manager and its services stay as they are."
 ask "Continue?" || { echo "Nothing was changed."; exit 0; }
-
-if [ -z "$root" ]; then
-    command -v git >/dev/null 2>&1 || [ -n "$cached" ] || die "The login theme's files aren't on this computer, and git (to download them) isn't installed."
-    got=false
-    echo "Downloading Monolith's login theme ($REPO_SLUG, $MONOLITH_BRANCH)..."
-    if [ -d "$CACHE_REPO/.git" ]; then
-        git -C "$CACHE_REPO" remote set-url origin "https://github.com/$REPO_SLUG.git" 2>/dev/null
-        GIT_TERMINAL_PROMPT=0 git -C "$CACHE_REPO" fetch --depth 1 origin "$MONOLITH_BRANCH" 2>/dev/null \
-            && git -C "$CACHE_REPO" reset --hard FETCH_HEAD >/dev/null && got=true
-    elif [ ! -e "$CACHE_REPO" ]; then
-        GIT_TERMINAL_PROMPT=0 git clone --depth 1 -b "$MONOLITH_BRANCH" "https://github.com/$REPO_SLUG.git" "$CACHE_REPO" 2>/dev/null && got=true
-    fi
-    [ -f "$CACHE_REPO/sddm/themes/monolith/Main.qml" ] || die "Couldn't download the login theme. Nothing was changed."
-    if [ "$got" != true ]; then
-        echo "Couldn't get the newest one (no connection?). The copy from last time is Monolith ${cached:-of an unknown version}'s${have:+; you have $have}."
-        ask "Use that one?" || { echo "Nothing was changed."; exit 0; }
-    fi
-    root="$CACHE_REPO"
-fi
 
 sudo -v || die "No password given. Nothing was changed."
 sddm_put_theme "$root" || die "The login theme couldn't be copied. The login screen you have stays as it is."

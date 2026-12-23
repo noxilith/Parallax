@@ -14,8 +14,8 @@ APP_PICKS_FILE="${XDG_CONFIG_HOME:-$HOME/.config}/monolith/app-picks"
 APP_NEXT_JSON="$HOME/.config/monolith/next.json"
 APP_DEFAULTS_STATE="${XDG_STATE_HOME:-$HOME/.local/state}/monolith/app-defaults"
 
-# group;option;name;package (an Arch name, pm/*-map.txt turns it into the distro's; "a|b" the first
-# the repos have, else the AUR; "-" none, Monolith builds it);.desktop ids (the first one there);
+# group;option;name;package (an Arch name, pm/apt-map.txt turns it into Debian's; "a|b" the first
+# the repos have; "-" none);.desktop ids (the first one there);
 # what Settings → Search → Terminal app gets (terminals: the command a program is run in)
 APP_CATALOG=(
     "terminal;kitty;kitty;kitty;kitty.desktop;kitty -e"
@@ -31,7 +31,6 @@ APP_CATALOG=(
     "browser;chromium;Chromium;chromium;chromium.desktop org.chromium.Chromium.desktop;"
     "browser;zen;Zen;zen-browser-bin;zen.desktop app.zen_browser.zen.desktop;"
     "browser;vivaldi;Vivaldi;vivaldi;vivaldi-stable.desktop vivaldi.desktop com.vivaldi.Vivaldi.desktop;"
-    "files;strata;Strata, Monolith's own;-;strata.desktop;"
     "files;thunar;Thunar;thunar;thunar.desktop org.xfce.Thunar.desktop;"
     "files;dolphin;Dolphin;dolphin;org.kde.dolphin.desktop;"
     "files;nautilus;Nautilus;nautilus;org.gnome.Nautilus.desktop;"
@@ -46,10 +45,6 @@ APP_CATALOG=(
 # what an app brings with it (its helpers: previews, archives, drives)
 app_helpers() {
     case "$1" in
-        # (archives: 7z; PDF previews and pages: poppler; mounting drives: udisks; phones and
-        # cameras: gvfs's MTP and PTP parts. ffmpeg and ImageMagick, for sound, video and
-        # pictures, are the shell's already)
-        strata) printf '%s\n' 7zip poppler udisks2 gvfs-mtp gvfs-gphoto2 ;;
         thunar) printf '%s\n' tumbler ffmpegthumbnailer ;;
     esac
 }
@@ -71,22 +66,13 @@ apps_parse
 app_field() { [[ -v APP_F["$1;$2;$3"] ]] || return 1; printf '%s' "${APP_F[$1;$2;$3]}"; }
 app_name() { [ "$2" = none ] && { echo "None"; return; }; app_field "$1" "$2" 3; }
 
-# can it be installed here? (the AUR on Arch; elsewhere the distro's map has to know it)
+# can it be installed here? (the apt map has to know it)
 declare -gA APP_AVAIL=()
 app_available() {
     local key="$1;$2" pkg ok=1
     [[ -v APP_AVAIL["$key"] ]] && return "${APP_AVAIL[$key]}"
     pkg="${APP_F[$1;$2;4]:-}"
-    if [ "$2" = strata ]; then
-        # (Linux: the release's build, or built here. FreeBSD: built here, tried there. OpenBSD
-        # isn't tried yet: Thunar)
-        case "$(uname -s)" in Linux|FreeBSD) ok=0 ;; esac
-    elif [ "$1;$2" = "terminal;kitty" ] && { [ "${PM_NAME:-}" = fbsd ] || [ "${PM_NAME:-}" = pkg ]; }; then
-        # (there kitty can't run on Wayland: the maps give foot for it, foot is offered as itself)
-        ok=1
-    elif [ "${PM_NAME:-}" = pacman ]; then
-        ok=0
-    elif declare -f pm_has_pkg >/dev/null && pm_has_pkg "${pkg%%|*}"; then
+    if declare -f pm_has_pkg >/dev/null && pm_has_pkg "${pkg%%|*}"; then
         ok=0
     fi
     APP_AVAIL["$key"]=$ok
@@ -111,9 +97,7 @@ app_default() {
     case "$1" in
         terminal) app_first terminal kitty foot alacritty konsole ;;
         browser) app_first browser librewolf firefox chromium ;;
-        # (an update of an install from before Strata: Thunar, which it had)
-        files) if [ "${UPDATE_ONLY:-false}" = true ] && [ ! -x "${STRATA_BIN:-/nonexistent}" ]; then app_first files thunar
-               else app_first files strata thunar; fi ;;
+        files) app_first files thunar nautilus dolphin nemo pcmanfm-qt ;;
         tasks) app_first tasks mission-center gnome-system-monitor btop ;;
     esac
 }
@@ -188,15 +172,13 @@ app_is_a() {
 }
 # is it installed (for the page's New / Installed)?
 app_installed() {
-    [ "$2" = strata ] && { [ -x "${STRATA_BIN:-$HOME/.local/bin/strata}" ]; return; }
     app_desktop_id "$1" "$2" >/dev/null
 }
 
-# what Monolith made each default before (app-defaults; Strata's earlier file read too)
+# what Monolith made each default before (app-defaults)
 app_last() {
     local v
     v="$(awk -v g="$1" '$1 == g { $1 = ""; sub(/^ /, ""); print; exit }' "$APP_DEFAULTS_STATE" 2>/dev/null)"
-    [ -z "$v" ] && [ "$1" = files ] && v="$(cat "${XDG_STATE_HOME:-$HOME/.local/state}/monolith/files-default" 2>/dev/null)"
     printf '%s' "$v"
 }
 app_remember() {
@@ -295,10 +277,7 @@ app_keeps() {
     [ -n "$cur" ] || return 1
     [ "$cur" = "$last" ] && return 1
     case "$g" in
-        # (nothing noted yet, an install from before Monolith kept that: Thunar is what it set up
-        # before Strata, so it isn't counted as yours)
-        files) [ -n "$last" ] || case "$cur" in thunar.desktop | Thunar.desktop | org.xfce.Thunar.desktop | strata.desktop) return 1 ;; esac
-               app_is_a "$cur" FileManager ;;
+        files) app_is_a "$cur" FileManager ;;
         browser) app_is_a "$cur" WebBrowser ;;
         # (a terminal that's not there any more doesn't count)
         terminal) command -v "${cur%% *}" >/dev/null 2>&1 ;;
@@ -337,7 +316,6 @@ app_dock() {
     [ -f "$f" ] || return 0
     for g in terminal files browser; do
         o="${APP_PICK[$g]:-none}"
-        [ "$g" = files ] && o="${APP_FELL_BACK:-$o}"
         [ "$o" = none ] && continue
         id="$(app_desktop_id "$g" "$o")" || continue
         file="$(app_desktop_file "$id")"
@@ -373,57 +351,11 @@ os.replace(tmp, path)
 PY
 }
 
-# Strata couldn't be had: another file manager for now, as none at all would leave Mod+E doing
-# nothing. One that's here already, else Thunar (as before Strata), else the next one that installs.
-# APP_FELL_BACK: which; "none" (and 1) when there's none
-app_files_fallback() {
-    for APP_FELL_BACK in $(app_options files); do
-        [ "$APP_FELL_BACK" != strata ] && app_installed files "$APP_FELL_BACK" && return 0
-    done
-    for APP_FELL_BACK in thunar pcmanfm-qt nemo; do
-        app_available files "$APP_FELL_BACK" || continue
-        pm_install_pkg "$(app_field files "$APP_FELL_BACK" 4)" && app_installed files "$APP_FELL_BACK" && return 0
-    done
-    APP_FELL_BACK=none
-    return 1
-}
-
-# the step, after the packages and the shell: Strata (built or downloaded), then the defaults.
-# 1: there's no file manager
+# the step, after the packages and the shell: the picks made the defaults
 install_apps() {
-    local project_root="$1" version picked="${APP_PICK[files]:-none}" touched="${APP_TOUCHED[files]:-}" r=0
-    APP_FELL_BACK=""
-    if [ "$picked" = strata ]; then
-        version="$(repo_version "$project_root")"
-        if strata_download "$version"; then
-            echo -e "  ${C_GREEN:-}Strata:${RESET:-} installed ($version)"
-        elif strata_build "$project_root"; then
-            echo -e "  ${C_GREEN:-}Strata:${RESET:-} built and installed"
-        elif [ -x "$STRATA_BIN" ]; then
-            echo -e "  ${C_RED:-}Strata:${RESET:-} couldn't install this version's; the one already there stays"
-        else
-            # (only for now: the pick kept is Strata, so the next update tries it again. And only
-            # where you have no other default: this one isn't your pick)
-            FAILED_PKGS+=("Strata")
-            unset 'APP_TOUCHED[files]'
-            if app_files_fallback; then
-                echo -e "  ${C_RED:-}Strata:${RESET:-} couldn't download or build it; $(app_name files "$APP_FELL_BACK") instead, till an update can"
-            else
-                r=1
-                install_warn "$(T "No file manager could be installed, so Mod+E has nothing to open. Run the installer again and pick another one (Packages → File manager).")"
-            fi
-            APP_PICK[files]="$APP_FELL_BACK"
-        fi
-    fi
-    [ "${APP_PICK[files]:-}" = strata ] && strata_integrate "$project_root"
     local g
     for g in "${APP_GROUPS[@]}"; do app_apply "$g"; done
-    # ("show in folder" goes with the folders: Strata's where they open in it)
-    if [ "$(app_cur files)" = strata.desktop ] && [ -x "$STRATA_BIN" ]; then strata_service "${touched:+picked}"
-    elif [ "${APP_PICK[files]:-none}" != strata ] && [ "${APP_PICK[files]:-none}" != none ]; then strata_unservice; fi
-    APP_PICK[files]="$picked"
     apps_save
-    return $r
+    return 0
 }
-
 apps_load

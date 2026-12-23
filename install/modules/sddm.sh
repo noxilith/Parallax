@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# (FreeBSD keeps sddm's settings and themes under /usr/local)
-if [ "$(uname -s)" = FreeBSD ]; then SDDM_ETC=/usr/local/etc; SDDM_SHARE=/usr/local/share/sddm; else SDDM_ETC=/etc; SDDM_SHARE=/usr/share/sddm; fi
+SDDM_ETC=/etc; SDDM_SHARE=/usr/share/sddm
 # (other places for tests only: a scratch folder in place of /etc, /usr/share/sddm, the fonts and
 # /var/lib/monolith/login)
 SDDM_ETC="${MONOLITH_SDDM_ETC:-$SDDM_ETC}"; SDDM_SHARE="${MONOLITH_SDDM_SHARE:-$SDDM_SHARE}"
@@ -48,14 +47,15 @@ resolve_sddm_backend() {
 
 # The pointer for the login screen. Without a CursorTheme SDDM's greeter (and the X server or
 # weston under it) had no cursor theme on some PCs, and showed no pointer at all. Picks the
-# theme niri uses when it's installed system-wide (SDDM runs as its own user, so ~/.icons
-# themes don't count), else a common one, else the first theme that has cursors.
+# theme the user's cursor setting names when it's installed system-wide (SDDM runs as its own user,
+# so ~/.icons themes don't count), else a common one, else the first theme that has cursors.
 sddm_cursor_theme() {
     local want="" size="" t dir
-    local niri_input="$HOME/.config/niri/config/input.kdl"
-    if [ -f "$niri_input" ]; then
-        want=$(sed -n 's/^[[:space:]]*xcursor-theme[[:space:]]*"\([^"]*\)".*/\1/p' "$niri_input" | head -n 1)
-        size=$(sed -n 's/^[[:space:]]*xcursor-size[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$niri_input" | head -n 1)
+    # (the cursor the shell set up for Umbriel, in its config.toml: cursor_theme / cursor_size)
+    local umb="${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/config.toml"
+    if [ -f "$umb" ]; then
+        want=$(sed -n 's/^[[:space:]]*cursor_theme[[:space:]]*=[[:space:]]*"\([^"]*\)".*/\1/p' "$umb" | head -n 1)
+        size=$(sed -n 's/^[[:space:]]*cursor_size[[:space:]]*=[[:space:]]*\([0-9][0-9]*\).*/\1/p' "$umb" | head -n 1)
     fi
     for t in "$want" breeze_cursors Breeze_Light Adwaita; do
         [ -n "$t" ] || continue
@@ -87,36 +87,15 @@ dm_service_here() {
         systemd)
             for d in /etc /run /usr/local/lib /usr/lib /lib; do [ -e "$d/systemd/system/$n.service" ] && return 0; done
             return 1 ;;
-        # (Gentoo: one "display-manager" service for all of them, told which in its conf.d file)
-        openrc) [ -e "/etc/init.d/$n" ] || { [ -e /etc/init.d/display-manager ] && [ -f "/usr/bin/$n" ]; } ;;
-        dinit) [ -e "/etc/dinit.d/$n" ] || [ -e "/usr/lib/dinit.d/$n" ] ;;
-        runit) read -r sv on <<< "$(runit_dirs)"; [ -d "$sv/$n" ] ;;
-        s6) [ -d "/etc/s6/sv/$n" ] || [ -d "/etc/s6/sv/$n-srv" ] ;;
-        fbsdrc) [ -e "/etc/rc.d/$n" ] || [ -e "/usr/local/etc/rc.d/$n" ] ;;
         *) return 1 ;;
     esac
 }
-# Gentoo: the login manager its shared service runs
-dm_shared_name() { sed -n 's/^DISPLAYMANAGER="\{0,1\}\([^"]*\)"\{0,1\}[[:space:]]*$/\1/p' /etc/conf.d/display-manager 2>/dev/null | tail -n 1; }
 
 # is login manager $1 set to start at boot?
 dm_at_boot() {
     local n="$1" sv on
     case "$2" in
         systemd) case "$(systemctl is-enabled "$n.service" 2>/dev/null)" in enabled | enabled-runtime) return 0 ;; esac; return 1 ;;
-        openrc)
-            if [ ! -e "/etc/init.d/$n" ] && [ -e /etc/init.d/display-manager ]; then
-                [ "$(dm_shared_name)" = "$n" ] || return 1
-                n=display-manager
-            fi
-            rc-update show default 2>/dev/null | awk -v n="$n" '$1 == n { f = 1 } END { exit !f }' ;;
-        dinit) [ -e "/etc/dinit.d/boot.d/$n" ] || [ -L "/etc/dinit.d/boot.d/$n" ] ;;
-        runit) read -r sv on <<< "$(runit_dirs)"; [ -e "$on/$n" ] && [ ! -e "$sv/$n/down" ] ;;
-        s6) s6-rc-db contents default 2>/dev/null | grep -qxE "$n(-srv)?" ;;
-        fbsdrc)
-            [[ "$n" == *[!a-zA-Z0-9_]* ]] && return 1
-            case "$(sysrc -n "${n}_enable" 2>/dev/null)" in [Yy][Ee][Ss] | [Tt][Rr][Uu][Ee] | [Oo][Nn] | 1) return 0 ;; esac
-            return 1 ;;
         *) return 1 ;;
     esac
 }
@@ -169,9 +148,6 @@ current_login_manager() {
             n="${f##*/}"; n="${n%.service}"
             [[ "$boot" == *" $n "* ]] || boot+="$n "
         done
-    elif [ "$init" = openrc ] && [ -e /etc/init.d/display-manager ]; then
-        n="$(dm_shared_name)"
-        [ -n "$n" ] && dm_at_boot "$n" openrc && boot+="$n "
     fi
     for n in "${LOGIN_MANAGERS[@]}"; do
         dm_service_here "$n" "$init" || continue
@@ -198,12 +174,8 @@ replace_dm() {
 }
 
 # --- what the menus may offer ---
-# (OpenBSD has no SDDM: the desktop starts from the first console)
-sddm_offered() { [ "${PM_NAME:-}" != pkg ]; }
-# (FreeBSD: its packages bring X only, so Wayland is a choice only with weston or kwin there already)
-sddm_wayland_offered() {
-    [ "${PM_NAME:-}" != fbsd ] || find_sddm_binary weston >/dev/null || find_sddm_binary kwin_wayland >/dev/null
-}
+sddm_offered() { return 0; }
+sddm_wayland_offered() { return 0; }
 # the display server the login screen will really run on with these choices: Wayland or X11
 sddm_way_planned() {
     local p
@@ -479,12 +451,9 @@ setup_sddm() {
     sddm_switch_on
 }
 
-# proven to start at boot? (runit switches it on at the very end of the install: queued, and there)
+# proven to start at boot?
 sddm_set_to_start() {
     case "$1" in
-        runit) dm_at_boot sddm runit || { dm_service_here sddm runit && [[ " ${SVC_LATER[*]} " == *" sddm "* ]]; } ;;
-        # (asked for again: both say 0 only when the set with sddm in it is whole)
-        s6) if command -v s6 >/dev/null 2>&1; then { sudo s6 set enable sddm && sudo s6 set commit; } >/dev/null 2>&1; else dm_at_boot sddm s6; fi ;;
         *) dm_at_boot sddm "$1" ;;
     esac
 }

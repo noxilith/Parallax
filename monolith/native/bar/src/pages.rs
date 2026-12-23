@@ -411,8 +411,7 @@ pub fn upcoming_found(newer: bool) {
     if let Ok(mut u) = UPCOMING.lock() { *u = Some(parse_changelog(&text)); }
 }
 
-/// the changelog as GitHub has it: the upstream branch's in a git checkout, else the branch the
-/// install follows (install/source.env, as updates.sh reads it)
+/// the changelog as the upstream has it: the tracked branch's in a git checkout; none otherwise
 fn fetch_upcoming() -> Option<String> {
     let dir = crate::helper::shell_dir()?;
     let git = std::process::Command::new("git").arg("-C").arg(&dir).args(["rev-parse", "--show-prefix"]).output().ok().filter(|o| o.status.success());
@@ -423,13 +422,9 @@ fn fetch_upcoming() -> Option<String> {
         let o = std::process::Command::new("git").arg("-C").arg(&dir).args(["show", &format!("@{{u}}:{top}native/bar/CHANGELOG.md")]).output().ok()?;
         return o.status.success().then(|| String::from_utf8_lossy(&o.stdout).to_string());
     }
-    let src = std::fs::read_to_string(format!("{}/.local/share/monolith/install/source.env", std::env::var("HOME").unwrap_or_default())).unwrap_or_default();
-    let val = |k: &str| src.lines().find_map(|l| l.trim().strip_prefix(&format!("{k}="))).map(|v| v.trim().trim_matches('"').to_string()).filter(|v| !v.is_empty());
-    let safe = |v: &str| v.chars().all(|c| c.is_ascii_alphanumeric() || "-_./".contains(c)) && !v.contains("..");
-    let slug = val("REPO_SLUG").filter(|v| safe(v)).unwrap_or_else(|| "apolloKapa/monolith".into());
-    let branch = val("MONOLITH_BRANCH").filter(|v| safe(v)).unwrap_or_else(|| "main".into());
-    let o = crate::net::curl().args(["-fsSL", "--proto", "=https", "--max-time", "20", &format!("https://raw.githubusercontent.com/{slug}/{branch}/monolith/native/bar/CHANGELOG.md")]).output().ok()?;
-    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).to_string())
+    // (an installed copy has no upstream to ask: monolith's own installer followed a GitHub branch
+    // here; this fork's updates come from whatever installed it)
+    None
 }
 
 thread_local! {
@@ -707,74 +702,6 @@ fn wordmark(pm: &mut PixmapMut, x: f32, y: f32, cw: f32, top: tiny_skia::Color, 
         }
     }
 }
-/// the About card's spec lines: (label, value), the ones known
-// ── Extras: Strata, and Monolith on the other desktops ──
-
-/// what Extras shows, looked up in the background: Strata (installed, its version, folders open in
-/// it) and each desktop (its key, and "set up", "new" or "not installed", as new-wm.sh --list says)
-#[derive(Clone, Default)]
-pub struct Extras {
-    at: Option<std::time::Instant>,
-    busy: bool,
-    pub strata: Option<(bool, String, bool)>,
-    /// Vessel: installed, its version
-    pub vessel: Option<(bool, String)>,
-    pub wms: Option<Vec<(String, String)>>,
-}
-static EXTRAS: std::sync::Mutex<Extras> = std::sync::Mutex::new(Extras { at: None, busy: false, strata: None, vessel: None, wms: None });
-
-/// looked up again (on the page, every few seconds; at once after the terminal it opened closes)
-pub fn extras_look(now: bool) {
-    {
-        let mut e = EXTRAS.lock().unwrap_or_else(|e| e.into_inner());
-        if e.busy || (!now && e.at.is_some_and(|t| t.elapsed() < std::time::Duration::from_secs(5))) { return; }
-        e.busy = true;
-        e.at = Some(std::time::Instant::now());
-    }
-    std::thread::spawn(|| {
-        let home = std::env::var("HOME").unwrap_or_default();
-        let own = std::path::PathBuf::from(format!("{home}/.local/bin/strata"));
-        let bin = if own.is_file() { Some(own) } else {
-            std::env::var("PATH").unwrap_or_default().split(':').map(|d| std::path::Path::new(d).join("strata")).find(|p| p.is_file())
-        };
-        let strata = match bin {
-            Some(b) => {
-                let v = std::process::Command::new(&b).arg("--version").stdin(std::process::Stdio::null()).output().ok()
-                    .map(|o| String::from_utf8_lossy(&o.stdout).split_whitespace().last().unwrap_or("").to_string()).unwrap_or_default();
-                let def = std::process::Command::new("xdg-mime").args(["query", "default", "inode/directory"]).output().ok()
-                    .is_some_and(|o| String::from_utf8_lossy(&o.stdout).trim() == "strata.desktop");
-                (true, v, def)
-            }
-            None => (false, String::new(), false),
-        };
-        // (Vessel: Monolith's own install is asked its version. One of your own elsewhere on the
-        // PATH is only seen, never run: an old Vessel opened its window for any argument)
-        let vown = std::path::PathBuf::from(format!("{home}/.local/bin/vessel"));
-        let vessel = if vown.is_file() {
-            let v = std::process::Command::new(&vown).arg("--version").stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output().ok()
-                .map(|o| String::from_utf8_lossy(&o.stdout).split_whitespace().last().unwrap_or("").to_string()).unwrap_or_default();
-            (true, v)
-        } else {
-            (std::env::var("PATH").unwrap_or_default().split(':').any(|d| !d.is_empty() && std::path::Path::new(d).join("vessel").is_file()), String::new())
-        };
-        let wms = std::process::Command::new("monolith").args(["new", "wm", "--list"]).stdin(std::process::Stdio::null()).stderr(std::process::Stdio::null()).output().ok().map(|o| {
-            String::from_utf8_lossy(&o.stdout).lines().filter_map(|l| {
-                let mut f = l.split('\t');
-                let k = f.next()?.trim().to_string();
-                let st = f.next()?.trim().to_string();
-                (!k.is_empty() && k.chars().all(|c| c.is_ascii_alphanumeric())).then_some((k, st))
-            }).collect::<Vec<_>>()
-        });
-        let mut e = EXTRAS.lock().unwrap_or_else(|e| e.into_inner());
-        e.strata = Some(strata);
-        e.vessel = Some(vessel);
-        if wms.as_ref().is_some_and(|w| !w.is_empty()) || e.wms.is_none() { e.wms = wms; }
-        e.busy = false;
-        drop(e);
-        redraw();
-    });
-}
-fn extras_now() -> Extras { EXTRAS.lock().unwrap_or_else(|e| e.into_inner()).clone() }
 
 /// one block's height in the About card's band (side by side: the band's; stacked: each's)
 fn band_one(side: bool, band: f32) -> f32 { if side { band } else { 44.0 } }
@@ -796,8 +723,6 @@ fn logo_svg(key: &str) -> Option<&'static [u8]> {
         "mango" => include_bytes!("../logos/mango.svg"),
         "driftwm" => include_bytes!("../logos/driftwm.svg"),
         "umbriel" => include_bytes!("../logos/umbriel.svg"),
-        "strata" => include_bytes!("../logos/strata.svg"),
-        "vessel" => include_bytes!("../logos/vessel.svg"),
         "bedrock" => include_bytes!("../logos/bedrock.svg"),
         _ => return None,
     })
@@ -3608,128 +3533,6 @@ pub fn part(p: &mut Painter, pm: Option<&mut PixmapMut>, kind: &str, x: f32, y: 
         "look:themes" => return Some(theme_cards_all(p, pm, x, y, w, s, st, hits)),
         "look:icons" => return Some(theme_cards(p, pm, false, x, y, w, s, st, hits)),
         "look:cursors" => return Some(theme_cards(p, pm, true, x, y, w, s, st, hits)),
-        // Extras → Strata: its logo, what it does, whether it's here, and the buttons
-        // Extras → Strata, Extras → Vessel: the app with its logo, whether it's installed, and the
-        // buttons that install, update, open or remove it (`monolith strata …`, `monolith vessel …`)
-        "extras:strata" | "extras:vessel" => {
-            extras_look(false);
-            let e = extras_now();
-            let vessel = kind == "extras:vessel";
-            let pad = 22.0;
-            let (container, _, _, text, sub, accent) = tones(p);
-            let room = w - 2.0 * pad - 96.0;
-            let about = crate::i18n::tr(if vessel { "Monolith's launcher for the games and apps you have outside Steam: Windows games through Proton or Wine, and native ones, each with its cover, its own prefix and its settings. It follows your theme's colours and style, like Strata, and gets new GE-Proton releases by itself." }
-                else { "Monolith's own file manager, in your theme's colours and icons. It converts anything (a song into a video, a video small enough to send, photos into one PDF), opens phones, cameras and archives like folders, finds duplicate files and shows what fills your disk." });
-            let lines = wrap(p, &about, 12.5 * s, room * s);
-            // (installed, its version, and for Strata whether your folders open in it)
-            let found: Option<(bool, String, bool)> = if vessel { e.vessel.clone().map(|(on, v)| (on, v, false)) } else { e.strata.clone() };
-            let state = match &found {
-                None => crate::i18n::tr("Looking…").to_string(),
-                Some((false, _, _)) => crate::i18n::tr("Not installed").to_string(),
-                Some((true, v, def)) => {
-                    let mut t = if v.is_empty() { crate::i18n::tr("Installed").to_string() } else { crate::i18n::trf("Installed: version {}", &[v]) };
-                    if *def { t += &format!("  ·  {}", crate::i18n::tr("your folders open in it")); }
-                    t
-                }
-            };
-            let installed = found.as_ref().is_some_and(|x| x.0);
-            let note = crate::i18n::tr(match (installed, vessel) {
-                (true, true) => "Update gets the newest build. Remove takes it off this computer; your library, covers, settings and game prefixes stay.",
-                (true, false) => "Update gets the newest build. Remove takes it off this computer; its settings stay.",
-                (false, true) => "Downloads the newest build from Monolith's releases (or builds it, where that can't run) and puts it in your apps. A library you already have in Vessel is kept. Nothing needs your password.",
-                (false, false) => "Downloads the newest build from Monolith's releases (or builds it, where that can't run), makes it the app your folders open in, and Mod+E opens it. Nothing needs your password.",
-            });
-            let notes = wrap(p, &note, 11.5 * s, (w - 2.0 * pad) * s);
-            let text_h = 26.0 + 20.0 + lines.len() as f32 * 18.0 + 10.0 + 20.0;
-            let top_h = text_h.max(96.0);
-            let total = pad + top_h + 16.0 + 40.0 + 12.0 + notes.len() as f32 * 16.0 + pad;
-            let mut pm = pm;
-            if let Some(pm) = pm.as_deref_mut() {
-                let (ow, oc) = crate::draw::outline(text, accent);
-                crate::prefs::boxed(pm, x, y, w, total, 20.0, container, ow, oc, s);
-                let lp = (80.0 * s).round() as u32;
-                if let Some(pic) = logo_pic(if vessel { "vessel" } else { "strata" }, lp) {
-                    pm.draw_pixmap(((x + pad) * s).round() as i32, ((y + pad) * s).round() as i32, pic.as_ref().as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
-                }
-                let tx = x + pad + 96.0;
-                p.text_k(pm, if vessel { "Vessel" } else { "Strata" }, tx * s, (y + pad + 12.0) * s, 20.0 * s, text, 5);
-                p.text_k(pm, &state, tx * s, (y + pad + 34.0) * s, 12.0 * s, if installed { accent } else { sub }, 0);
-                for (i, l) in lines.iter().enumerate() {
-                    p.text_k(pm, l, tx * s, (y + pad + 58.0 + i as f32 * 18.0) * s, 12.5 * s, text, 0);
-                }
-                for (i, l) in notes.iter().enumerate() {
-                    p.text_k(pm, l, (x + pad) * s, (y + pad + top_h + 16.0 + 40.0 + 12.0 + 8.0 + i as f32 * 16.0) * s, 11.5 * s, sub, 0);
-                }
-            }
-            let mid = y + pad + top_h + 16.0 + 20.0;
-            let mut bx = x + pad;
-            let (open, put, out) = if vessel { ("vessel-open", "vessel-install", "vessel-remove") } else { ("strata-open", "strata-install", "strata-remove") };
-            if installed {
-                bx += press(p, pm.as_deref_mut(), bx, mid, if vessel { "Open Vessel" } else { "Open Strata" }, if vessel { "sports_esports" } else { "folder_open" }, true, Hit::Set("extras:do", open), st, hits, s) + 8.0;
-                bx += press(p, pm.as_deref_mut(), bx, mid, "Update", "download", false, Hit::Set("extras:do", put), st, hits, s) + 8.0;
-                press(p, pm.as_deref_mut(), bx, mid, "Remove", "delete", false, Hit::Set("extras:do", out), st, hits, s);
-            } else {
-                press(p, pm.as_deref_mut(), bx, mid, if vessel { "Install Vessel" } else { "Install Strata" }, "download", true, Hit::Set("extras:do", put), st, hits, s);
-            }
-            return Some(total);
-        }
-        // Extras → Other desktops: each desktop with its logo and whether Monolith is on it; the
-        // button starts `monolith new wm` (sets Monolith up there, settings carried, installs it)
-        "extras:wms" => {
-            extras_look(false);
-            let e = extras_now();
-            let pad = 22.0;
-            let (container, _, highest, text, sub, accent) = tones(p);
-            let packaged = crate::helper::packaged();
-            let intro = crate::i18n::tr(if packaged { "Monolith is part of this system's configuration here (NixOS): its desktops are set there, in programs.monolith." } else { "Monolith on your other window managers: set up there the way the installer would (its config backed up first, Monolith started at login, its keys), with your settings brought along: screens, keyboard, mouse, touchpad, cursor, gaps and borders. Desktops you don't have yet can be installed from it too." });
-            let lines = wrap(p, &intro, 12.5 * s, (w - 2.0 * pad) * s);
-            let here = wm_key();
-            let list: Vec<(String, String)> = e.wms.clone().unwrap_or_default();
-            let cols = if w >= 640.0 { 3 } else if w >= 420.0 { 2 } else { 1 };
-            let tw = (w - 2.0 * pad - (cols - 1) as f32 * 10.0) / cols as f32;
-            let th = 62.0;
-            let rows_n = list.len().div_ceil(cols);
-            let grid_h = if list.is_empty() { 24.0 } else { rows_n as f32 * (th + 10.0) - 10.0 };
-            let total = pad + lines.len() as f32 * 18.0 + 14.0 + grid_h + if packaged { 0.0 } else { 16.0 + 40.0 } + pad;
-            let mut pm = pm;
-            if let Some(pm) = pm.as_deref_mut() {
-                let (ow, oc) = crate::draw::outline(text, accent);
-                crate::prefs::boxed(pm, x, y, w, total, 20.0, container, ow, oc, s);
-                for (i, l) in lines.iter().enumerate() {
-                    p.text_k(pm, l, (x + pad) * s, (y + pad + 9.0 + i as f32 * 18.0) * s, 12.5 * s, text, 0);
-                }
-                let gy = y + pad + lines.len() as f32 * 18.0 + 14.0;
-                if list.is_empty() {
-                    let t = crate::i18n::tr(if e.wms.is_none() { "Looking for your desktops…" } else { "Couldn't list your desktops" });
-                    p.text_k(pm, &t, (x + pad) * s, (gy + 10.0) * s, 12.0 * s, sub, 0);
-                }
-                for (i, (k, st_)) in list.iter().enumerate() {
-                    let (cx, cy) = (x + pad + (i % cols) as f32 * (tw + 10.0), gy + (i / cols) as f32 * (th + 10.0));
-                    Painter::pill(pm, cx * s, cy * s, tw * s, th * s, 14.0 * s, fade(highest, 0.7));
-                    let lp = (34.0 * s).round() as u32;
-                    if let Some(pic) = logo_pic(k, lp) {
-                        pm.draw_pixmap(((cx + 14.0) * s).round() as i32, ((cy + th / 2.0) * s - lp as f32 / 2.0).round() as i32, pic.as_ref().as_ref(), &tiny_skia::PixmapPaint::default(), tiny_skia::Transform::identity(), None);
-                    }
-                    let nx = cx + 60.0;
-                    let fit_w = (tw - 70.0).max(20.0) * s;
-                    let name = p.fit(wm_name(k), 14.0 * s, 5, fit_w);
-                    p.text_k(pm, &name, nx * s, (cy + 22.0) * s, 14.0 * s, text, 5);
-                    let (label, lit) = match st_.as_str() {
-                        _ if k == here => (crate::i18n::tr("You're on it now"), true),
-                        "set up" => (crate::i18n::tr("Monolith is on it"), true),
-                        "new" => (crate::i18n::tr("Installed, without Monolith"), false),
-                        _ => (crate::i18n::tr("Not installed: can be added"), false),
-                    };
-                    let label = p.fit(&label, 11.5 * s, 0, fit_w);
-                    p.text_k(pm, &label, nx * s, (cy + 42.0) * s, 11.5 * s, if lit { accent } else { sub }, 0);
-                }
-            }
-            if !packaged {
-                let mid = y + total - pad - 20.0;
-                press(p, pm.as_deref_mut(), x + pad, mid, "Set up Monolith on another desktop", "swap_horiz", true, Hit::Set("extras:do", "newwm"), st, hits, s);
-            }
-            return Some(total);
-        }
         // General → Information: Monolith's wordmark and version, then this computer: its distro
         // (logo and name, the kernel under it) and its specs, line by line
         "about:pc" => {

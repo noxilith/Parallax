@@ -5,9 +5,7 @@
 #
 #   bash install/preview.sh            the whole wizard, as on a PC without Monolith
 #   bash install/preview.sh current    as on a PC that has Monolith (Update / Change / Reinstall)
-#   bash install/preview.sh gentoo     Gentoo's package page (Compile / Binary / Off)
 #   bash install/preview.sh fail       the install stopping halfway
-#   bash install/preview.sh unavailable  desktops this system can't have, shown as Unavailable
 #   MONOLITH_NO_ANIM=1 …               without the animations; --lang CODE starts in a language
 INSTALL_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$INSTALL_DIR")"
@@ -21,10 +19,8 @@ done
 BOLD=$'\e[1m'; RESET=$'\e[0m'
 tui_ok() { [ -t 0 ] && [ -t 1 ] && [ "${TERM:-dumb}" != dumb ]; }
 source "$INSTALL_DIR/modules/wizard.sh"
-# (the apps to pick: their names and texts; nothing in it runs anything. Offered as on Arch)
+# (the apps to pick: their names and texts; nothing in it runs anything)
 BIN_DIR=/nonexistent
-source "$INSTALL_DIR/modules/files.sh"
-source "$INSTALL_DIR/modules/vessel.sh"; VESSEL_BIN=/nonexistent/vessel
 source "$INSTALL_DIR/modules/deps.sh"
 source "$INSTALL_DIR/modules/sddm.sh"
 APP_PICKS_FILE=/nonexistent/app-picks
@@ -38,49 +34,28 @@ TARGET_VERSION="$(cat "$PROJECT_ROOT/monolith/version.txt" 2>/dev/null || echo 0
 OLD_VERSION=""; INSTALL_STATE=new
 [ "$KIND" = current ] && { INSTALL_STATE=current; OLD_VERSION="7.4.0"; }
 USER_NAME=you; OS_NAME="Example Linux"; CPU_INFO="Example CPU 8-Core"; GPU_INFO="Example Graphics"
-PM_NAME=pacman; [ "$KIND" = gentoo ] && PM_NAME=portage
+PM_NAME=apt
 pm_has_pkg() { return 0; }; APP_AVAIL=(); apps_load
-DESKTOP=bedrock; HYPR_KEYS=mine; DRIFT_KEYS=monolith; UMB_KEYS=monolith; SWAY_KEYS=monolith; NIRI_MODE=replace; WALLPAPERS=random
+DESKTOP=umbriel; UMB_KEYS=monolith
 OPT_SDDM=true; REPLACE_DM=""; SDDM_LOOK=wallpaper; SDDM_ANIM=true; SDDM_WAYLAND=true
-OPT_HDMI=false; OPT_NIRI_EXTRAS=false; OPT_VESSEL=false; IS_REINSTALL=false; UPDATE_ONLY=false; MONOLITH_STARTED=false
-OTHER_SHELLS_FOUND="Waybar"; OTHER_SHELLS_ELSEWHERE=""; OPT_REPLACE_SHELLS=true
-FAILED_PKGS=()
+IS_REINSTALL=false; UPDATE_ONLY=false; MONOLITH_STARTED=false
+FAILED_PKGS=(); SETUP_FAILED=()
 CURRENT_DM=gdm; OTHER_DMS=gdm; EARLY_DONE=()
 current_login_manager() { :; }
-other_shells_refresh() { case $DESKTOP in niri) OTHER_SHELLS_FOUND="Waybar" ;; *) OTHER_SHELLS_FOUND="" ;; esac; OPT_REPLACE_SHELLS=$([ -n "$OTHER_SHELLS_FOUND" ] && echo true || echo false); }
-update_plan() { IS_REINSTALL=false; if [ "$1" = on ]; then NIRI_MODE=keep OPT_SDDM=false WALLPAPERS=none OPT_REPLACE_SHELLS=false; else NIRI_MODE=replace OPT_SDDM=true WALLPAPERS=random; other_shells_refresh; fi; }
-other_shells_toggle() { OPT_REPLACE_SHELLS=$([ "$OPT_REPLACE_SHELLS" = true ] && echo false || echo true); }
-compositor_present() { [ "${DESKTOP:-niri}" = niri ]; }
-# (Bedrock: not installed yet, offered first, Linux)
-bedrock_present() { return 1; }
-bedrock_installable() { return 0; }
-bedrock_packages() { echo "seatd libinput libdisplay-info mesa pixman libxkbcommon libdrm wayland xorg-xwayland xdg-desktop-portal-wlr "; }
-compositor_name() { case "${DESKTOP:-niri}" in bedrock) echo Bedrock ;; hyprland) echo Hyprland ;; mango) echo mango ;; driftwm) echo DriftWM ;; umbriel) echo Umbriel ;; sway) echo sway ;; *) echo niri ;; esac; }
-compositor_packages() { case "${DESKTOP:-niri}" in bedrock) bedrock_packages ;; hyprland) echo "hyprland xdg-desktop-portal-hyprland " ;; mango) echo "mangowm xdg-desktop-portal-wlr " ;; umbriel) echo "umbriel xdg-desktop-portal-wlr " ;; driftwm) echo "driftwm xwayland-satellite xdg-desktop-portal-wlr " ;; sway) echo "swayfx xdg-desktop-portal-wlr " ;; *) echo "niri xwayland-satellite " ;; esac; }
-# (DriftWM and Umbriel: from the AUR on Arch, built from their source on the other Linux systems)
-umb_installable() { return 0; }
-drift_installable() { return 0; }
-desktop_built() { return 1; }
-# (`preview.sh unavailable`: as on a system without Hyprland or Umbriel (Chimera, say): shown as
-# Unavailable, not picked)
-if [ "$KIND" = unavailable ]; then
-    desktop_missing() { [ "$1" = hyprland ]; }
-    umb_installable() { return 1; }
-    KIND=install
-fi
-portage_atoms() { :; }
-swayfx_offered() { case "$PM_NAME" in pacman | portage | xbps) return 0 ;; *) return 1 ;; esac; }
-hdmi_target() { case "${DESKTOP:-niri}" in hyprland) echo aquamarine ;; mango | bedrock) echo none ;; *) echo niri ;; esac; }
-patched_rebuild_possible() { return 0; }; wm_src_partial() { return 1; }
-hypr_present() { return 1; }; hypr_switched() { return 1; }; gpu_node_here() { return 0; }; vm_here() { return 1; }
-PKGS=(niri xwayland-satellite qt6-wayland python matugen jq git wl-clipboard pipewire wireplumber grim procps-ng
+update_plan() { IS_REINSTALL=false; if [ "$1" = on ]; then OPT_SDDM=false; else OPT_SDDM=true; fi; }
+compositor_present() { return 1; }   # (Umbriel isn't installed: its note is shown)
+umb_present() { return 1; }
+apt_spec() { :; }   # (the real one reads apt-map.txt)
+gpu_node_here() { return 0; }; vm_here() { return 1; }
+compositor_name() { echo Umbriel; }
+compositor_packages() { echo "xdg-desktop-portal-wlr xwayland "; }
+PKGS=(xwayland xdg-desktop-portal-wlr qt6-wayland python matugen jq git wl-clipboard pipewire wireplumber grim procps-ng
       slurp cliphist brightnessctl playerctl ffmpeg mpv imagemagick networkmanager bluez upower power-profiles-daemon
       fontconfig noto-fonts noto-fonts-cjk noto-fonts-emoji kitty librewolf 7zip poppler udisks2 mission-center sddm qt6-svg
       qt6-multimedia xdg-desktop-portal-gtk wf-recorder cava ddcutil libnotify polkit unzip curl)
 declare -A PKG_PICK=()
 all_target_packages() { printf '%s\n' $(compositor_packages) "${PKGS[@]:2}"; }
 pm_missing_pkgs() { local p i=0; for p in "$@"; do i=$(( i + 1 )); (( i % 3 == 0 )) && echo "$p"; done; sleep 0.6; }
-pm_binary_pkgs() { local p i=0; for p in "$@"; do i=$(( i + 1 )); (( i % 4 )) && echo "$p"; done; sleep 0.6; }
 pick_of_r() { REPLY=${PKG_PICK[$1]:-c}; }
 pkg_needed() { [[ " qt6-wayland python matugen jq git wl-clipboard pipewire wireplumber grim procps-ng $(compositor_packages)" == *" $1 "* ]]; }
 picks_save() { :; }
@@ -96,10 +71,8 @@ wizard_run || { wizard_stop; echo "The display stopped."; cat "${WIZ_DIR:-/dev/n
 # --- a made-up install ------------------------------------------------------------------------
 LOG=$(mktemp); trap 'wizard_stop; rm -f "$LOG"' EXIT
 STEP_PLAN=("Packages")
-[ "$OPT_REPLACE_SHELLS" = true ] && STEP_PLAN+=("Other shells")
 STEP_PLAN+=("Monolith shell" "Apps" "$(compositor_name)")
 [ "$OPT_SDDM" = true ] && STEP_PLAN+=("Login screen")
-[ "$WALLPAPERS" != none ] && STEP_PLAN+=("Wallpapers")
 STEP_PLAN+=("Settings" "Services")
 ui_send progress "$(T "Installing Monolith {}" "$TARGET_VERSION")" "$LOG" "" "$(IFS=$'\x1d'; printf '%s' "${STEP_PLAN[*]}")" || exit 1
 n=0
@@ -111,7 +84,6 @@ for s in "${STEP_PLAN[@]}"; do
         case $s in
             Packages) printf '(%d/8) installing %s\n' "$i" "${PKGS[$(( n % ${#PKGS[@]} ))]}" >> "$LOG" ;;
             "Monolith shell") printf 'copying shell files … %d%%\n' $(( i * 12 )) >> "$LOG" ;;
-            Wallpapers) printf 'wallpaper %d of 8 downloaded\n' "$i" >> "$LOG" ;;
             *) printf '%s: part %d done\n' "$s" "$i" >> "$LOG" ;;
         esac
         sleep "${PREVIEW_PACE:-0.18}"

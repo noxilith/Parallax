@@ -1,14 +1,4 @@
-# generated per machine by the installer
-config/niri/config/output.kdl
-config/niri/config/workspaces.kdl
-
-# my personal package lists (kept local, not shared)
-packages.txt
-packages-aur.txt
-# personal launch scripts (kept local)
-bin/osu-wine
-bin/cosu-launch.sh
-bin/roblox-studio-mcp
-bin/gparted-dark
+# Python bytecode
 __pycache__/
-__pycache__/
+# Rust build output (the target dir is normally kept outside the tree: CARGO_TARGET_DIR)
+target/

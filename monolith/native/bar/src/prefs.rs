@@ -2477,8 +2477,6 @@ impl Prefs {
     }
 
     pub fn new(at: &str) -> Prefs {
-        // (Extras' apps were a tab each: those names open their page now)
-        let at = match at { "strata" | "vessel" => "ownapps", a => a };
         DISPLAY_SHOWN.store(false, std::sync::atomic::Ordering::Relaxed);
         let cats = cats_now();
         let tab = place(at).map(|(_, t)| t.0).or_else(|| cats.iter().find(|c| c.id == at).map(|c| c.tabs[0].0)).unwrap_or(cats[0].tabs[0].0);

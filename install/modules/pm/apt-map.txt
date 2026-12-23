@@ -1,7 +1,7 @@
 # Arch package name -> Debian package(s), for the apt backend (apt.sh). Ubuntu's are the same names.
 #   <arch name>  <deb> [<deb>...]       all of them (a|b: either one does; the first this release has is installed)
 #   <arch name>  -                      nothing to install (part of another package, or nothing in the shell uses it)
-#   <arch name>  src:<name>             not packaged: built from its source into /usr/local (apt.sh, wmsrc.sh)
+#   <arch name>  src:<name>             not packaged: built from its source into /usr/local (apt.sh)
 #   <arch name>  flatpak:<app id>       not packaged: the app from Flathub, installed for you (--user)
 #   <arch name>  <deb> ... ||<other>    these where the first of them is installed or the release has it, else what comes after ||
 #   <arch name>  none                   can't be had
@@ -97,25 +97,10 @@ qadwaitadecorations-qt6   -                    # not in Debian
 xdg-utils                 xdg-utils
 
 # --- KEYBIND_PKGS ---
-niri                      src:niri             # not in Debian: built from its source (wmsrc.sh)
-xwayland-satellite        src:xwayland-satellite   # the same
-xdg-desktop-portal-gnome  xdg-desktop-portal-gnome
-hyprland                  hyprland xwayland ||none   # testing and unstable; Debian 13 has none
-xdg-desktop-portal-hyprland xdg-desktop-portal-hyprland ||none
-mangowm                   src:mango            # not packaged: built from its source (wmsrc.sh); not on Debian 13 (apt.sh)
-driftwm                   src:driftwm          # not packaged: built from its source
-umbriel                   src:umbriel          # the same; not on Debian 13
 xdg-desktop-portal-wlr    xdg-desktop-portal-wlr
 swaylock                  swaylock
-sway                      sway xwayland
 thunar                    thunar
 tumbler                   tumbler
-7zip                      7zip                 # Strata: zip/7z/rar
-poppler                   poppler-utils        # Strata: PDF previews
-udisks2                   udisks2              # Strata: drives
-gvfs-mtp                  gvfs-backends        # Strata: phones (MTP)
-gvfs-gphoto2              gvfs-backends        # Strata: cameras (PTP), in the same package
-libarchive                libarchive-tools     # Vessel: archives dropped on it (bsdtar)
 ffmpegthumbnailer         ffmpegthumbnailer
 mission-center            flatpak:io.missioncenter.MissionCenter
 librewolf                 flatpak:io.gitlab.librewolf-community
@@ -123,7 +108,7 @@ librewolf-bin             flatpak:io.gitlab.librewolf-community
 wooz                      src:wooz             # C (meson), from its source
 ttf-jetbrains-mono        fonts-jetbrains-mono
 noto-fonts-cjk            fonts-noto-cjk
-breeze                    breeze-cursor-theme  # the pointer niri is set to (breeze_cursors)
+breeze                    breeze-cursor-theme  # the pointer the shell is set to (breeze_cursors)
 
 # --- login screen (sddm.sh) ---
 sddm                      sddm
@@ -169,7 +154,7 @@ gnome-system-monitor      gnome-system-monitor
 plasma-systemmonitor      plasma-systemmonitor
 btop                      btop
 
-# --- Bedrock, Monolith's compositor (bedrock.sh): the libraries it runs on (their headers only when it's built here) ---
+# --- Umbriel: the libraries a prebuilt Umbriel runs on (deps.sh: compositor_packages). Umbriel itself isn't a package ---
 seatd                     libseat1
 libinput                  libinput10
 libdisplay-info           libdisplay-info3|libdisplay-info2   # (named by its version: testing has 3, Debian 13 has 2)

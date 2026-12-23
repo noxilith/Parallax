@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
-# Safe copies of your config folders, shared by the desktop modules (niri.sh, hyprland.sh, mango.sh,
-# drift.sh, umbriel.sh, sway.sh): a copy counts only once it has been compared with the original, a
-# folder is swapped by renaming, and a copy that's already there is never deleted to make room.
+# Safe copies of your config folders, shared by the desktop modules (umbriel.sh): a copy counts only once it has been
+# compared with the original, a folder is swapped by renaming, and a copy that's already there is never deleted to make room.
 
 # a name nothing has yet: $1, else $1-<date>, else $1-<date>-2 …
 ks_free() {
@@ -149,7 +148,7 @@ ks_has_lines() { [ -f "$1" ] && grep -v "^[[:space:]]*$2" "$1" | grep -q '[^[:sp
 ks_short() { case "$1" in "$HOME"/*) printf '~%s' "${1#"$HOME"}" ;; *) printf '%s' "$1" ;; esac; }
 
 # what went wrong, as a sentence with {} for each value: on the installer's finish page too
-# (install_warn, ui.sh); `monolith hyprland on` and the like run without that file, printed there
+# (install_warn, ui.sh); `monolith umbriel on` and the like run without that file, printed there
 ks_warn() {
     if declare -f install_warn T >/dev/null 2>&1; then install_warn "$(T "$@")"; return; fi
     local out="$1" a

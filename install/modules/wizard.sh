@@ -16,10 +16,10 @@ WIZ_DIR=""
 WIZ_PID=""
 INSTALL_LANG="${INSTALL_LANG:-}"
 LANG_PICKED=false
-# (a backend whose root can't take a password from a page (OpenBSD's doas) set it true already)
+# (true: this sudo can't be asked from a page; the terminal asks instead)
 WIZ_PW_PLAIN=${WIZ_PW_PLAIN:-false}
 WIZ_MODE=install          # install, update or reinstall (what the last page's button says)
-WIZ_STEPS="lang:Language"$'\x1d'"welcome:Welcome"$'\x1d'"desktop:Desktop"$'\x1d'"extras:Extras"$'\x1d'"packages:Packages"$'\x1d'"review:Review"$'\x1d'"install:Install"$'\x1d'"done:Done"
+WIZ_STEPS="lang:Language"$'\x1d'"welcome:Welcome"$'\x1d'"extras:Extras"$'\x1d'"packages:Packages"$'\x1d'"review:Review"$'\x1d'"install:Install"$'\x1d'"done:Done"
 
 T() { local IFS=$'\x1e'; printf '%s' "$*"; }
 # a T sentence filled in, in English (the plain screens)
@@ -128,9 +128,6 @@ wiz_next() {
     if [ "${UI_ARG2:-}" = back ]; then echo "${o[$(( (i + n - 1) % n ))]}"; else echo "${o[$(( (i + 1) % n ))]}"; fi
 }
 
-# the wallpaper choice's name
-wp_name() { case "$WALLPAPERS" in full) echo "All" ;; more) echo "20 + 5 live" ;; random) echo "10 + 2 live" ;; *) echo "None" ;; esac; }
-
 # leave? 0 when yes (nothing has been changed yet at any point the wizard asks this, but for what
 # was needed to show these pages, asked about before them: ui.sh, early_ask)
 wiz_leave() {
@@ -164,13 +161,12 @@ wiz_lang() {
 }
 
 wiz_welcome() {
-    local cpu=${CPU_INFO// Processor/} gpu=${GPU_INFO#Advanced Micro Devices, Inc. } pm
+    local cpu=${CPU_INFO// Processor/} gpu=${GPU_INFO#Advanced Micro Devices, Inc. } pm=apt
     # (what's left of the card's id when its name was cut at the colon: " [1002")
     gpu=$(sed -E 's/ *\[[0-9a-f]{4}$//' <<<"$gpu")
-    case "$PM_NAME" in pacman) pm="pacman and the AUR" ;; portage) pm="Portage" ;; dnf) pm="dnf" ;; zypper) pm="zypper" ;; apt) pm="apt" ;; xbps) pm="xbps" ;; apk) pm="apk" ;; fbsd) pm="pkg" ;; pkg) pm="pkg_add" ;; *) pm=$PM_NAME ;; esac
     while true; do
         rows_reset
-        row text "" "Monolith is a desktop: the bar, the menus, the settings, the lock screen and everything around them, on Bedrock, its own compositor, or on niri, Hyprland, sway, mango, DriftWM or Umbriel."
+        row text "" "Monolith is a desktop shell: the bar, the menus, the settings, the lock screen and everything around them, running on the Umbriel compositor."
         row gap
         row kv "" "Version" "$TARGET_VERSION ($TARGET_COMMIT)"
         [ -n "$OLD_VERSION" ] && row kv "" "Installed now" "$OLD_VERSION"
@@ -184,13 +180,13 @@ wiz_welcome() {
         else row good "" "Nothing on this PC is changed until you say so on the last page."; fi
         if [ "$INSTALL_STATE" = current ]; then
             row btn update "Update" "" primary "Bring Monolith up to date. Your settings and your choices stay as they are."
-            row btn setup "Change the setup" "" plain "Go through the choices again: desktop, login screen, wallpapers, packages."
+            row btn setup "Change the setup" "" plain "Go through the choices again: login screen, keybinds, packages."
             row btn reinstall "Reinstall" "" danger "Install again from scratch, with fresh settings. Yours are backed up first."
         else
             row btn start "Start" "" primary "Go through a few choices, then install."
         fi
         row btn exit "Exit" "" plain "Leave without changing anything."
-        form welcome welcome "Welcome to Monolith" "Pick your distro. Pick your window manager. Keep your desktop :3" || return 1
+        form welcome welcome "Welcome to Monolith" "The desktop shell for Umbriel" || return 1
         case "$UI_PICK" in
             back) return 2 ;;
             quit) return 3 ;;
@@ -205,176 +201,17 @@ wiz_welcome() {
     done
 }
 
-# is this desktop here already? (compositor_present asks about $DESKTOP)
-desktop_here() { local keep=$DESKTOP rc; DESKTOP=$1; compositor_present; rc=$?; DESKTOP=$keep; return $rc; }
-# not installed, and this system has no package for it (Hyprland on Void, OpenBSD and Chimera):
-# shown as Unavailable, not offered. DriftWM and Umbriel are sorted out on their own
-# (drift_installable, umb_installable); a "src:" one is built (desktop_built)
-desktop_missing() {
-    local main
-    case "$1" in hyprland) main=hyprland ;; mango) main=mangowm ;; sway) main=sway ;; niri) main=niri ;; *) return 1 ;; esac
-    desktop_here "$1" && return 1
-    # (only where a package map says it: Arch's AUR and Gentoo's overlays aren't asked here)
-    case "$PM_NAME" in xbps | pkg | fbsd | apk | dnf | zypper | apt) ;; *) return 1 ;; esac
-    ! pm_has_pkg "$main"
-}
-# not packaged here, built from its source by the installer (DriftWM and Umbriel outside Arch, mango
-# on Fedora, openSUSE, Debian, Void and Chimera, niri on Debian: wmsrc.sh)
-desktop_built() {
-    local main spec
-    case "$1" in mango) main=mangowm ;; driftwm | umbriel | niri) main=$1 ;; *) return 1 ;; esac
-    desktop_here "$1" && return 1
-    case "$PM_NAME" in
-        dnf) spec="$(dnf_spec "$main")" ;;
-        zypper) spec="$(zypper_spec "$main")" ;;
-        apt) spec="$(apt_spec "$main")" ;;
-        xbps) spec="$(xbps_spec "$main")" ;;
-        apk) spec="$(apk_spec "$main")" ;;
-        portage) spec="$(portage_atoms "$main")" ;;
-        *) return 1 ;;
-    esac
-    [[ "$spec" == src:* ]]
-}
-
-wiz_desktop() {
-    local d tag extra
-    while true; do
-        rows_reset
-        for d in bedrock niri hyprland sway mango driftwm umbriel; do
-            tag="Will be installed"; extra=warn
-            desktop_here "$d" && { tag="Installed"; extra=""; }
-            desktop_missing "$d" && { tag="Unavailable"; extra=off; }
-            desktop_built "$d" && { tag="Built here"; extra=warn; }
-            [ "$d" = driftwm ] && ! drift_installable && { tag="Unavailable"; extra=off; }
-            [ "$d" = umbriel ] && ! umb_installable && { tag="Unavailable"; extra=off; }
-            if [ "$d" = bedrock ]; then
-                bedrock_present && { tag="Installed"; extra=""; } || { tag="Recommended"; extra=""; }
-                bedrock_installable || { tag="Unavailable"; extra=off; }
-            fi
-            case $d in
-                bedrock) row card bedrock "Bedrock" "$([ "$DESKTOP" = bedrock ] && echo 1)" "$tag" "Monolith's own compositor, made for it. Tiling, Hyprland-style and Drift layouts in one, switched with Super+Alt+P. Your other desktops stay on the login screen." "$extra" ;;
-                niri) row card niri "niri" "$([ "$DESKTOP" = niri ] && echo 1)" "$tag" "A scrolling desktop: windows side by side on an endless strip. Monolith's own keys and layout." "$extra" ;;
-                hyprland) row card hyprland "Hyprland" "$([ "$DESKTOP" = hyprland ] && echo 1)" "$tag" "A tiling desktop with rich animations. Monolith runs as its shell." "$extra" ;;
-                mango) row card mango "mango" "$([ "$DESKTOP" = mango ] && echo 1)" "$tag" "A light, fast tiling desktop. Monolith runs as its shell, with the same keys as on niri." "$extra" ;;
-                sway) row card sway "sway" "$([ "$DESKTOP" = sway ] && echo 1)" "$tag" "A tiling desktop, i3's way, steady and light. Monolith runs as its shell." "$extra" ;;
-                umbriel) row card umbriel "Umbriel" "$([ "$DESKTOP" = umbriel ] && echo 1)" "$tag" "Scrolling, tiling and floating layouts in one, with blur and smooth animations. Monolith runs as its shell." "$extra" ;;
-                driftwm) row card driftwm "DriftWM" "$([ "$DESKTOP" = driftwm ] && echo 1)" "$tag" "An endless canvas you pan and zoom around, made for touchpads. Monolith runs as its shell." "$extra" ;;
-            esac
-        done
-        row gap
-        if [ "$DESKTOP" = hyprland ]; then
-            row item hyprkeys "Keybinds" "$([ "$HYPR_KEYS" = monolith ] && echo "Monolith's" || echo "Keep mine")" word \
-                "$([ "$HYPR_KEYS" = monolith ] && echo "Monolith's keys, the same as on niri. Your other Hyprland keys are turned off." || echo "Your own Hyprland keybinds stay as they are.")"
-        elif [ "$DESKTOP" = sway ]; then
-            row item swaykeys "Keybinds" "$([ "$SWAY_KEYS" = monolith ] && echo "Monolith's" || echo "Keep mine")" word \
-                "$([ "$SWAY_KEYS" = monolith ] && echo "Monolith's keys, the same as on niri. Your other sway keys stay." || echo "Your sway keys stay; Monolith adds its shell's keys where they're free, and your menu key opens its launcher.")"
-        elif [ "$DESKTOP" = driftwm ]; then
-            row item driftkeys "Keybinds" "$([ "$DRIFT_KEYS" = monolith ] && echo "Monolith's" || echo "DriftWM's")" word \
-                "$([ "$DRIFT_KEYS" = monolith ] && echo "Monolith's keys, the same as on niri; DriftWM's own stay where Monolith has none. Keys in your config win." || echo "DriftWM's own keys; Monolith adds its shell's keys where they're free. Keys in your config win.")"
-        elif [ "$DESKTOP" = umbriel ]; then
-            row item umbkeys "Keybinds" "$([ "$UMB_KEYS" = monolith ] && echo "Monolith's" || echo "Umbriel's")" word \
-                "$([ "$UMB_KEYS" = monolith ] && echo "Monolith's keys, the same as on niri; Umbriel's own stay where Monolith has none. Keys in your config win." || echo "Umbriel's own keys; Monolith adds its shell's keys where they're free. Keys in your config win.")"
-        elif [ "$DESKTOP" = niri ]; then
-            row item niri_mode "niri config" "$([ "$NIRI_MODE" = replace ] && echo "Monolith's" || echo "Keep mine")" word \
-                "$([ "$NIRI_MODE" = replace ] && echo "Monolith's keybinds, screens and workspaces for niri. Your config is backed up first." || echo "Your niri config stays. Monolith only adds what it needs.")"
-        fi
-        if [ "$DESKTOP" = sway ]; then
-            if swayfx_offered; then row text "" "sway comes as SwayFX: the same sway, with round window corners. It takes the place of plain sway."
-            else row text "" "$(T "SwayFX (sway with round corners) isn't packaged for {}: plain sway is installed, with square window corners." "${OS_NAME:-this system}")"; fi
-        fi
-        if [ "$DESKTOP" = bedrock ]; then
-            if bedrock_present; then row text "" "Bedrock is brought up to date with Monolith. Your other desktops stay on the login screen."
-            else row text "" "Bedrock is downloaded with Monolith, or built here when the download doesn't run on this system (a few minutes). It's added to the login screen; your other desktops stay there too."; fi
-        elif desktop_built "$DESKTOP"; then
-            row warn "" "$(T "{} isn't packaged for {}: Monolith builds it from its source here (a few minutes; it goes in /usr/local). Your other desktops and their shells are left as they are." "$(compositor_name)" "${OS_NAME:-this system}")"
-        elif ! compositor_present; then
-            local pk; pk="$(compositor_packages | sed 's/ $//; s/ /, /g')"
-            row warn "" "$(T "{} isn't installed on this PC. Monolith installs it too ({}). Your other desktops and their shells are left as they are." "$(compositor_name)" "$pk")"
-        else
-            row text "" "$(T "Your {} config is backed up before anything is changed." "$(compositor_name)")"
-        fi
-        row btn next "Next" "" primary "On to the extras."
-        row btn back "Back" "" plain "Back to the welcome page."
-        form desktop desktop "Desktop" "Which desktop Monolith is set up on. Enter picks the one you're on." || return 1
-        case "$UI_PICK" in
-            back) return 2 ;;
-            quit) return 3 ;;
-            pick) case "$UI_ARG" in
-                    driftwm)
-                        # (Unavailable here: not picked)
-                        if drift_installable && [ "$DESKTOP" != driftwm ]; then
-                            DESKTOP=driftwm; other_shells_refresh; WIZ_PKG_KEY=""
-                        fi ;;
-                    umbriel)
-                        if umb_installable && [ "$DESKTOP" != umbriel ]; then
-                            DESKTOP=umbriel; other_shells_refresh; WIZ_PKG_KEY=""
-                        fi ;;
-                    bedrock)
-                        if bedrock_installable && [ "$DESKTOP" != bedrock ]; then
-                            DESKTOP=bedrock; other_shells_refresh; WIZ_PKG_KEY=""
-                        fi ;;
-                    umbkeys) UMB_KEYS=$([ "$UMB_KEYS" = monolith ] && echo own || echo monolith) ;;
-                    swaykeys) SWAY_KEYS=$([ "$SWAY_KEYS" = monolith ] && echo own || echo monolith) ;;
-                    driftkeys) DRIFT_KEYS=$([ "$DRIFT_KEYS" = monolith ] && echo own || echo monolith) ;;
-                    niri|hyprland|mango|sway)
-                        if [ "$DESKTOP" != "$UI_ARG" ] && ! desktop_missing "$UI_ARG"; then
-                            DESKTOP=$UI_ARG
-                            # (which other shells are on this desktop: those, and only those, offered for removal)
-                            other_shells_refresh
-                            WIZ_PKG_KEY=""
-                        fi ;;
-                    hyprkeys) HYPR_KEYS=$([ "$HYPR_KEYS" = monolith ] && echo mine || echo monolith) ;;
-                    niri_mode) NIRI_MODE=$([ "$NIRI_MODE" = replace ] && echo keep || echo replace) ;;
-                    next) return 0 ;;
-                    back) return 2 ;;
-                esac ;;
-        esac
-    done
-}
-
 wiz_extras() {
     declare -f current_login_manager >/dev/null && current_login_manager
     local dm; dm="$(other_dms_named)"
-    # (Strata off: the file manager it was, else the first other one there is)
-    local files_other
-    files_other=$(app_pick files)
-    [ "$files_other" = strata ] && files_other=$(app_first files thunar dolphin nautilus nemo pcmanfm-qt)
     while true; do
         sddm_wayland_offered || SDDM_WAYLAND=false
         rows_reset
-        if app_available files strata; then
-            row logo strata "Strata" "" "" \
-                "Monolith's own file manager, in your colours and icons. It converts anything: a song into a video, a video small enough to send, photos into one PDF. It opens phones and archives like folders, finds duplicates and shows what fills your disk."
-            if [ -x "${STRATA_BIN:-/nonexistent}" ]; then
-                row item strata "Install Strata" "" "$(onoff "$([ "$(app_pick files)" = strata ] && echo true || echo false)")" \
-                    "$(T "Installed: updated along with Monolith, and Mod+E opens it. Off: {} opens folders instead." "$(app_name files "$files_other")")"
-            else
-                row item strata "Install Strata" "" "$(onoff "$([ "$(app_pick files)" = strata ] && echo true || echo false)")" \
-                    "$(T "On: installed, and Mod+E and your folders open in it. Off: {} is your file manager instead." "$(app_name files "$files_other")")"
-            fi
-            row gap
-        fi
-        if declare -f vessel_installable >/dev/null && vessel_installable; then
-            row logo vessel "Vessel" "" "" \
-                "Monolith's launcher for the games and apps you have outside Steam, in your colours and style. It runs Windows games with Proton or Wine, each in its own prefix, gets GE-Proton by itself, and keeps covers and playtime."
-            if vessel_present; then
-                row item vessel "Install Vessel" "" "$(onoff "${OPT_VESSEL:-false}")" \
-                    "Installed: brought up to date along with Monolith. Off: it's left as it is this time."
-            else
-                row item vessel "Install Vessel" "" "$(onoff "${OPT_VESSEL:-false}")" \
-                    "On: installed, and it's in your app menu. Off: not installed; Settings → Extras can add it later."
-            fi
-            row gap
-        fi
-        row head "" "Your desktop"
-        row item wallpapers "Wallpapers" "$(wp_name)" word \
-            "10 random wallpapers and 2 live ones (about 80 MB), 20 and 5 (about 200 MB), all of them (about 1.1 GB), or none."
-        if [ -n "${OTHER_SHELLS_FOUND:-}" ]; then
-            row item replace "Other shells" "$([ "$OPT_REPLACE_SHELLS" = true ] && echo Remove || echo Keep)" word \
-                "$(T "{}: {}" "$OTHER_SHELLS_FOUND" "$([ "$OPT_REPLACE_SHELLS" = true ] && echo "Uninstalled, their files backed up, their keybinds become Monolith's." || echo "They stay installed, kept out of Monolith's sessions.")")"
-        fi
-        [ -n "${OTHER_SHELLS_FOUND:-}" ] && [ -n "${OTHER_SHELLS_SHARED:-}" ] && row text "" "$(T "Another desktop starts it too: {}. Remove takes it from there as well." "$OTHER_SHELLS_SHARED")"
-        [ -n "${OTHER_SHELLS_ELSEWHERE:-}" ] && row text "" "$(T "Left as they are (on another desktop): {}" "$OTHER_SHELLS_ELSEWHERE")"
+        row head "" "Umbriel"
+        row item umbkeys "Keybinds" "$([ "$UMB_KEYS" = monolith ] && echo "Monolith's" || echo "Umbriel's")" word \
+            "$([ "$UMB_KEYS" = monolith ] && echo "Monolith's keys, the same as on niri; Umbriel's own stay where Monolith has none. Keys in your config win." || echo "Umbriel's own keys; Monolith adds its shell's keys where they're free. Keys in your config win.")"
+        if compositor_present; then row text "" "$(T "Your {} config is backed up before anything is changed." "Umbriel")"
+        else row warn "" "Umbriel isn't installed on this PC. The installer doesn't install it: \`monolith umbriel update\` does (not written yet). Monolith's config for it is made once it is there."; fi
         row gap
         row head "" "Login screen"
         if ! sddm_offered; then
@@ -397,27 +234,14 @@ wiz_extras() {
             else row item way "Runs on" "$([ "$SDDM_WAYLAND" = true ] && echo Wayland || echo X11)" word \
                 "Wayland is newer and smoother. X11 works on more graphics drivers: pick it if the login screen stays black."; fi
         fi
-        if [ "$(hdmi_target)" != none ] && patched_rebuild_possible; then
-            row gap
-            row head "" "Rebuilds (take a while)"
-            row item hdmi "HDMI scaling for TVs" "" "$(onoff "$OPT_HDMI")" \
-                "$(T "For a TV that cuts off the edges of the picture: rebuilds {} with Monolith's patch, then Settings → Displays can shrink the picture to fit." "$(hdmi_target)")"
-            if [ "$DESKTOP" = niri ]; then
-                row item niriextras "niri extras" "" "$(onoff "$OPT_NIRI_EXTRAS")" \
-                    "Minimise buttons, windows tiled when dragged to a screen's edge, shown on both screens while dragged across. niri is built from source for them: the first build can take 10 minutes or more."
-            fi
-        fi
         row btn next "Next" "" primary "On to the packages."
-        row btn back "Back" "" plain "Back to the desktop."
+        row btn back "Back" "" plain "Back to the welcome page."
         form extras extras "Extras" "What else Monolith sets up. Enter changes the one you're on." || return 1
         case "$UI_PICK" in
             back) return 2 ;;
             quit) return 3 ;;
             pick) case "$UI_ARG" in
-                    strata) if [ "$(app_pick files)" = strata ]; then app_set files "$files_other"; else app_set files strata; fi ;;
-                    vessel) OPT_VESSEL=$([ "$OPT_VESSEL" = true ] && echo false || echo true); WIZ_PKG_KEY="" ;;
-                    wallpapers) WALLPAPERS=$(wiz_next "$WALLPAPERS" random more full none) ;;
-                    replace) other_shells_toggle ;;
+                    umbkeys) UMB_KEYS=$([ "$UMB_KEYS" = monolith ] && echo own || echo monolith) ;;
                     sddm)
                         OPT_SDDM=$([ "$OPT_SDDM" = true ] && echo false || echo true); WIZ_PKG_KEY=""
                         # (what you picked about the other one stays picked)
@@ -426,8 +250,6 @@ wiz_extras() {
                     look) SDDM_LOOK_PICKED=true; SDDM_LOOK=$(wiz_next "$SDDM_LOOK" wallpaper mono colours black) ;;
                     anim) SDDM_ANIM_PICKED=true; SDDM_ANIM=$([ "$SDDM_ANIM" = true ] && echo false || echo true) ;;
                     way) SDDM_WAYLAND=$([ "$SDDM_WAYLAND" = true ] && echo false || echo true) ;;
-                    hdmi) OPT_HDMI=$([ "$OPT_HDMI" = true ] && echo false || echo true) ;;
-                    niriextras) OPT_NIRI_EXTRAS=$([ "$OPT_NIRI_EXTRAS" = true ] && echo false || echo true) ;;
                     next) return 0 ;;
                     back) return 2 ;;
                 esac ;;
@@ -436,34 +258,25 @@ wiz_extras() {
 }
 
 # the packages Monolith wants with these choices: WIZ_PKGS (still to install first), which are
-# missing (WIZ_MISSING) and, on Gentoo, which it prebuilds (WIZ_HASBIN; WIZ_BIN_KNOWN). Worked
+# missing (WIZ_MISSING). Worked
 # out again only when a choice that changes the list did
 WIZ_PKG_KEY=""
-declare -A WIZ_MISSING=() WIZ_HASBIN=() WIZ_APP_HERE=()
+declare -A WIZ_MISSING=() WIZ_APP_HERE=()
 WIZ_PKGS=()
 WIZ_NOPKG=()
-WIZ_BIN_KNOWN=false
 wiz_pkg_gather() {
-    local key="$DESKTOP $OPT_SDDM $SDDM_WAYLAND ${OPT_VESSEL:-false} ${APP_PICK[*]}"
+    local key="$DESKTOP $OPT_SDDM $SDDM_WAYLAND ${APP_PICK[*]}"
     [ "$key" = "$WIZ_PKG_KEY" ] && return 0
     ui_send busy "Looking at what's installed" || return 1
-    local names=() p missing_raw got=()
+    local names=() p missing_raw
     mapfile -t names < <(all_target_packages "$PROJECT_ROOT" | awk '!seen[$0]++')
     # (the ones this system has no package for: said on the last page, not counted as to install)
     if declare -f pkg_drop_unavailable >/dev/null; then pkg_drop_unavailable names; WIZ_NOPKG=("${PKG_UNAVAILABLE[@]}"); fi
     missing_raw=$(pm_missing_pkgs "${names[@]}" 2>/dev/null)
-    WIZ_MISSING=(); WIZ_HASBIN=(); WIZ_PKGS=(); WIZ_BIN_KNOWN=false
+    WIZ_MISSING=(); WIZ_PKGS=()
     while IFS= read -r p; do [[ -n "$p" ]] && WIZ_MISSING["$p"]=1; done <<<"$missing_raw"
     for p in "${names[@]}"; do [[ -n "${WIZ_MISSING[$p]:-}" ]] && WIZ_PKGS+=("$p"); done
     for p in "${names[@]}"; do [[ -z "${WIZ_MISSING[$p]:-}" ]] && WIZ_PKGS+=("$p"); done
-    if [ "$PM_NAME" = portage ] && declare -f pm_binary_pkgs >/dev/null; then
-        ui_send busy "Checking which packages Gentoo prebuilds" || return 1
-        mapfile -t got < <(pm_binary_pkgs "${WIZ_PKGS[@]}")
-        if [ ${#got[@]} -gt 0 ]; then
-            WIZ_BIN_KNOWN=true
-            for p in "${got[@]}"; do WIZ_HASBIN["$p"]=1; done
-        fi
-    fi
     # (which of the apps offered are here already)
     WIZ_APP_HERE=()
     local g o
@@ -472,18 +285,11 @@ wiz_pkg_gather() {
     done
     WIZ_PKG_KEY=$key
 }
-wiz_no_bin() { [ "$WIZ_BIN_KNOWN" = true ] && [ -z "${WIZ_HASBIN[$1]:-}" ]; }
-
 wiz_packages() {
     wiz_pkg_gather || return 1
     local modes sub p m ok rows=() changed kv g o st S=$'\x1d'
-    if [ "$PM_NAME" = portage ]; then
-        modes="c=Compile,b=Binary,x=Off"
-        sub="The apps Monolith's keys open, one of each, then everything else it installs. Binary: Gentoo's prebuilt package when its version and USE flags match, else compiled. Off: Monolith doesn't install it."
-    else
-        modes="c=Install,x=Off"
-        sub="The apps Monolith's keys open, one of each, then everything else it installs. Off: it isn't installed (what the shell needs can't be turned off)."
-    fi
+    modes="c=Install,x=Off"
+    sub="The apps Monolith's keys open, one of each, then everything else it installs. Off: it isn't installed (what the shell needs can't be turned off)."
     # the apps, one of each group (None: nothing installed, the key opens the one you have)
     for g in "${APP_GROUPS[@]}"; do
         rows+=("H$S$(app_group_title "$g")$S$(app_group_about "$g")")
@@ -501,10 +307,8 @@ wiz_packages() {
         rows+=("H$S$(pkg_group_title "$g")$S$(pkg_group_about "$g")")
         for p in ${by[$g]}; do
             pick_of_r "$p"; m=$REPLY
-            wiz_no_bin "$p" && [ "$m" = b ] && m=c
-            if pkg_needed "$p"; then ok="!"
-            elif [ "$PM_NAME" = portage ]; then ok="cbx"; wiz_no_bin "$p" && ok="cx"
-            else ok="cx"; [ "$m" = b ] && m=c; fi
+            [ "$m" = b ] && m=c
+            if pkg_needed "$p"; then ok="!"; else ok="cx"; fi
             rows+=("P$S$p$S$([ -n "${WIZ_MISSING[$p]:-}" ] && echo m || echo i)$S$m$S$ok")
         done
     done
@@ -517,7 +321,7 @@ wiz_packages() {
             # (an app picked: "@group=option")
             if [ "${p:0:1}" = @ ]; then app_set "${p:1}" "$m"; apps_changed=true; continue; fi
             pkg_needed "$p" && continue
-            case $m in c|b|x) PKG_PICK["$p"]=$m ;; esac
+            case $m in c|x) PKG_PICK["$p"]=$m ;; esac
         done
         unset IFS
         # (kept in memory: install.sh saves them once you've said Install)
@@ -543,12 +347,8 @@ wiz_review() {
         rows_reset
         row kv "" "Monolith" "$TARGET_VERSION ($TARGET_COMMIT)"
         if compositor_present; then row kv "" "Desktop" "$dname"
-        else row kv "" "Desktop" "$(T "{} (will be installed)" "$dname")" warn; fi
-        if [ "$DESKTOP" = sway ]; then row kv "" "Keybinds" "$([ "$SWAY_KEYS" = monolith ] && echo "Monolith's" || echo "Keep mine")"; fi
-        if [ "$DESKTOP" = driftwm ]; then row kv "" "Keybinds" "$([ "$DRIFT_KEYS" = monolith ] && echo "Monolith's" || echo "DriftWM's")"; fi
-        if [ "$DESKTOP" = umbriel ]; then row kv "" "Keybinds" "$([ "$UMB_KEYS" = monolith ] && echo "Monolith's" || echo "Umbriel's")"; fi
-        if [ "$DESKTOP" = hyprland ]; then row kv "" "Keybinds" "$([ "$HYPR_KEYS" = monolith ] && echo "Monolith's" || echo "Keep mine")"
-        elif [ "$DESKTOP" = niri ]; then row kv "" "niri config" "$([ "$NIRI_MODE" = replace ] && echo "Monolith's" || echo "Keep mine")"; fi
+        else row kv "" "Desktop" "$(T "{} (not installed: \`monolith umbriel update\`)" "$dname")" warn; fi
+        row kv "" "Keybinds" "$([ "$UMB_KEYS" = monolith ] && echo "Monolith's" || echo "Umbriel's")"
         row kv "" "Packages" "$(T "{} to install, {} here already, {} off" "$n_new" "$n_here" "$n_off")"
         local g
         for g in "${APP_GROUPS[@]}"; do row kv "" "$(app_group_title "$g")" "$(app_name "$g" "$(app_pick "$g")")"; done
@@ -559,11 +359,6 @@ wiz_review() {
             [ -n "$OTHER_DMS" ] && row kv "" "$(T "Turn off {}" "$(other_dms_named)")" "$(replace_dm && echo Yes || echo No)"
         elif ! sddm_offered; then row kv "" "Login screen" "The first text console"
         else row kv "" "Login screen" "Off"; fi
-        [ "${OPT_VESSEL:-false}" = true ] && row kv "" "Vessel" "On"
-        row kv "" "Wallpapers" "$(wp_name)"
-        [ -n "${OTHER_SHELLS_FOUND:-}" ] && row kv "" "Other shells" "$([ "$OPT_REPLACE_SHELLS" = true ] && echo Remove || echo Keep)"
-        [ "$(hdmi_target)" != none ] && [ "$OPT_HDMI" = true ] && row kv "" "HDMI scaling for TVs" "On"
-        [ "$DESKTOP" = niri ] && [ "$OPT_NIRI_EXTRAS" = true ] && row kv "" "niri extras" "On"
         row gap
         if [ "$WIZ_MODE" = reinstall ]; then
             row warn "" "Reinstall: your Monolith settings are backed up, then made fresh."
@@ -598,11 +393,6 @@ wiz_password() {
     sudo -n true 2>/dev/null && return 0
     [ "$WIZ_PW_PLAIN" = true ] && return 0
     local title="Your password" text="Monolith needs it once, to install its packages and set up the login screen. It goes to sudo and nowhere else."
-    # (openSUSE's sudo asks for root's (#68))
-    if declare -F pm_sudo_asks_root >/dev/null && pm_sudo_asks_root; then
-        title="Root's password"
-        text="On openSUSE, sudo asks for root's password (yours, if you've changed that). Monolith needs it once, to install its packages and set up the login screen. It goes to sudo and nowhere else."
-    fi
     ui_send auth "$title" "$text" || return 1
     # (plain: this sudo can't be asked from a page; the terminal asks, install.sh)
     case "$UI_PICK" in ok) return 0 ;; plain) WIZ_PW_PLAIN=true; return 0 ;; quit) return 3 ;; *) return 2 ;; esac
@@ -611,13 +401,13 @@ wiz_password() {
 # The wizard: 0 with every choice made (install.sh goes on), 1 when the display is gone (the plain
 # menu takes over); leaving closes the installer here
 wizard_run() {
-    local pages=(lang welcome desktop extras packages review) i=0 quick=false
+    local pages=(lang welcome extras packages review) i=0 quick=false
     while (( i < ${#pages[@]} )); do
         "wiz_${pages[$i]}"
         case $? in
             0) i=$(( i + 1 )); [ "${pages[$i]:-}" = review ] || quick=false ;;
             2) if [ "$quick" = true ]; then i=1; quick=false; elif (( i > 0 )); then i=$(( i - 1 )); fi ;;
-            4) i=5; quick=true ;;
+            4) i=4; quick=true ;;
             3) if wiz_leave "${pages[$i]}"; then wizard_stop; early_said; exit 0; fi
                [ "$WIZ_ON" = true ] || return 1 ;;
             *) return 1 ;;
@@ -644,107 +434,35 @@ completion_msgs() {
         msg warn "$(T "These packages failed to install: {}" "${FAILED_PKGS[*]}")"
     fi
     for k in "${INSTALL_WARNINGS[@]}"; do msg warn "$k"; done
-    # (a desktop that's here, but whose config couldn't be made or was refused: why is in the warnings
-    # above. One that isn't installed has its own words below)
-    local unset_here=false again
+    # (Umbriel here, but its config couldn't be made or was refused: why is in the warnings above)
+    local unset_here=false
     for k in "${SETUP_FAILED[@]}"; do
-        (DESKTOP=$k; compositor_present) || continue
-        [ "$k" = niri ] && again="monolith install" || again="monolith $k on"
-        msg warn "$(T "Monolith couldn't be set up on {} (what went wrong is above). To try again: {}" "$(DESKTOP=$k; compositor_name)" "$again")"
-        [ "$k" = "$DESKTOP" ] && unset_here=true
+        msg warn "$(T "Monolith couldn't be set up on {} (what went wrong is above). To try again: {}" "Umbriel" "monolith umbriel on")"
+        unset_here=true
     done
     [ -n "$here" ] && msg good "$(T "Monolith is running again here, on {}." "$here")"
     [ -n "${SETTINGS_BACKUP:-}" ] && msg text "$(T "Your settings from before are in {}. To have them back: Settings → Profiles → Bring back from a file, and pick next.json there." "${SETTINGS_BACKUP/#$HOME/\~}")"
     if [ "$UPDATE_ONLY" = true ]; then
         msg text "A restart makes sure everything (keybinds, login screen, services) uses the new version."
     elif [ "$unset_here" = true ]; then :
-    elif [ "$DESKTOP" = bedrock ] && [ "$started" = true ]; then
-        msg good "Monolith is running again on Bedrock, updated."
-        msg text "A new Bedrock (when there is one) starts at your next login."
-    elif [ "$DESKTOP" = bedrock ]; then
-        # (not on the login screen: bedrock_install has said so, in the warnings above)
-        if bedrock_present && ! bedrock_login_ok; then :
-        elif bedrock_present; then
-            msg text "Log out and pick Bedrock on the login screen: it starts Monolith by itself."
-            msg text "Super+Alt+P switches its layout: Tiling, Hyprland-style or Drift. Your other desktops are still on the login screen."
-        else
-            msg warn "Bedrock couldn't be downloaded or built (what went wrong is in the install log). Run the installer again, or pick another desktop."
-        fi
-    elif [ "$DESKTOP" = sway ] && [ "$started" = true ]; then
-        msg good "Monolith is running again on sway, updated."
-        msg text "Your keys are in the welcome tour (monolith welcome). \`monolith sway off\` takes Monolith's part out of your sway config."
-    elif [ "$DESKTOP" = sway ]; then
-        if command -v sway >/dev/null 2>&1; then
-            msg text "Log out and pick sway on the login screen: Monolith starts there."
-            msg text "Your sway config stays yours: Monolith's part is one line at its end. \`monolith sway off\` takes it out."
-        else
-            msg warn "sway isn't installed (it couldn't be installed from your distribution's packages). Install sway, then run \`monolith sway on\`."
-        fi
-    elif [ "$DESKTOP" = umbriel ] && [ "$started" = true ]; then
+    elif [ "$started" = true ]; then
         msg good "Monolith is running again on Umbriel, updated."
         msg text "Your keys are in the welcome tour (monolith welcome). \`monolith umbriel off\` puts your old config back."
-    elif [ "$DESKTOP" = umbriel ]; then
-        if command -v umbriel >/dev/null 2>&1; then
-            msg text "Log out and pick Umbriel on the login screen: Monolith starts there."
-            msg text "Your Umbriel config is now ~/.config/umbriel/monolith/my-config.toml: edit that one. \`monolith umbriel off\` undoes the switch."
-        else
-            msg warn "Umbriel isn't installed (it couldn't be installed). Install Umbriel, then run \`monolith umbriel on\`."
-        fi
-    elif [ "$DESKTOP" = driftwm ] && [ "$started" = true ]; then
-        msg good "Monolith is running again on DriftWM, updated."
-        msg text "Your keys are in the welcome tour (monolith welcome). \`monolith driftwm off\` puts your old config back."
-    elif [ "$DESKTOP" = driftwm ]; then
-        if command -v driftwm >/dev/null 2>&1 && ! wm_src_partial driftwm; then
-            msg text "Log out and pick DriftWM on the login screen: Monolith starts there."
-            msg text "Your DriftWM config is now ~/.config/driftwm/monolith/my-config.toml: edit that one. \`monolith driftwm off\` undoes the switch."
-        else
-            msg warn "DriftWM isn't installed (it couldn't be installed). Install DriftWM, then run \`monolith driftwm on\`."
-        fi
-    elif [ "$DESKTOP" = mango ] && [ "$started" = true ]; then
-        msg good "Monolith is running again on mango, updated."
-        msg text "Your keys are in the welcome tour (monolith welcome). \`monolith mango off\` puts your old config back."
-    elif [ "$DESKTOP" = mango ]; then
-        if command -v mango >/dev/null 2>&1; then
-            msg text "Log out and pick Mango on the login screen: Monolith starts there, with the same keys as on niri."
-            msg text "Your own keys go in ~/.config/mango/monolith/my-keys.conf. \`monolith mango off\` undoes the switch."
-        else
-            msg warn "mango isn't installed (it couldn't be installed from your distribution's packages). Install mango (mangowm), then run \`monolith mango on\`."
-        fi
-    elif [ "$DESKTOP" = hyprland ] && [ "$started" = true ]; then
-        msg good "Monolith is running again on Hyprland, updated."
-        msg text "Your keys are in the welcome tour (monolith welcome). \`monolith hyprland off\` puts your old config back."
-    elif [ "$DESKTOP" = hyprland ]; then
-        msg text "Log out of Hyprland and back in: Monolith starts there instead of your old shell."
-        msg text "Your keys are in the welcome tour (monolith welcome). \`monolith hyprland off\` undoes the switch."
-    elif [ "$PM_NAME" = pkg ] && [ "$started" != true ]; then
-        # (OpenBSD: no login screen; and seatd's group counts from the next login)
-        msg text "Log out, log in again on the text console and run \`monolith session\` to start the desktop."
-        msg text "Super+Space opens the hub: search, settings and everything else."
-    elif [ "$started" = true ]; then
-        msg good "Monolith is running now. Next time you log in, pick niri for Monolith's keybinds and layout."
-        msg text "Super+Space opens the hub: search, settings and everything else."
+    elif umb_present; then
+        msg text "Log out and pick Umbriel on the login screen: Monolith starts there."
+        msg text "Your Umbriel config is now ~/.config/umbriel/monolith/my-config.toml: edit that one. \`monolith umbriel off\` undoes the switch."
     else
-        msg text "Log in to niri and Monolith starts by itself."
-        msg text "Super+Space opens the hub: search, settings and everything else."
+        msg warn "Umbriel isn't installed on this PC. It is installed and updated by \`monolith umbriel update\` (not written yet); once it is there, run \`monolith umbriel on\`."
     fi
-    # (FreeBSD: the login screen is X11's, and may not come up on a new graphics card; the text
-    # console always does)
-    if [ "${PM_NAME:-}" = fbsd ]; then
-        msg text "From the text console: log in and run \`monolith session\`. It lists the desktops installed here to pick from (Enter starts the one you used last)."
-    fi
-    # niri chosen, Hyprland here too: Hyprland is left as it was (its own default config)
-    if [ "$UPDATE_ONLY" != true ] && [ "$DESKTOP" = niri ] && hypr_present && ! hypr_switched; then
-        msg text "Monolith is set up on niri only. Hyprland is left as it was, so logging in to it shows Hyprland's own default config. To use Monolith there too: \`monolith hyprland on\` (it backs up ~/.config/hypr first)."
-    fi
-    # niri can't draw without a GPU: a black screen at login (a VM without 3D acceleration)
-    if [ "$DESKTOP" = niri ] && ! gpu_node_here; then
+    # Umbriel can't draw without a GPU: a black screen at login (a VM without 3D acceleration)
+    if ! gpu_node_here; then
         if vm_here; then
-            msg warn "This virtual machine has no 3D acceleration: niri needs it, and logging in to niri shows a black screen without it. Turn on 3D acceleration in the VM's settings (GNOME Boxes: Preferences → 3D acceleration; VirtualBox: Display → Enable 3D acceleration; virt-manager: Video Virtio with 3D, OpenGL display), then restart the VM."
+            msg warn "This virtual machine has no 3D acceleration: Umbriel needs it, and logging in shows a black screen without it. Turn on 3D acceleration in the VM's settings."
         else
-            msg warn "No graphics driver found (nothing in /dev/dri): niri needs one, and logging in to niri shows a black screen without it. Install your GPU's driver, then restart."
+            msg warn "No graphics driver found (nothing in /dev/dri): Umbriel needs one, and logging in shows a black screen without it. Install your GPU's driver, then restart."
         fi
-    elif [ "$DESKTOP" = niri ] && vm_here; then
-        msg text "In a virtual machine: if niri shows a black screen, turn on 3D acceleration in the VM's settings."
+    elif vm_here; then
+        msg text "In a virtual machine: if Umbriel shows a black screen, turn on 3D acceleration in the VM's settings."
     fi
     [ "$UPDATE_ONLY" = true ] || msg text "Run \`monolith install\` any time to update or change these choices."
     unset -f msg

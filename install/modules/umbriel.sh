@@ -17,7 +17,15 @@ UMB_BACKUP="${XDG_CONFIG_HOME:-$HOME/.config}/umbriel.before-monolith"
 UMB_MODULES="$(cd "$(dirname "${BASH_SOURCE[0]:-$0}")" && pwd)"
 . "$UMB_MODULES/keepsafe.sh"
 
-umb_present() { command -v umbriel >/dev/null 2>&1; }
+# Umbriel on PATH, or in the updater's versioned directory (current -> the installed version; the
+# updater, `monolith umbriel update`, isn't written yet)
+umb_bin() {
+    local home="${PARALLAX_UMBRIEL_HOME:-$HOME/.local/share/monolith/umbriel}"
+    if command -v umbriel >/dev/null 2>&1; then command -v umbriel
+    elif [ -x "$home/current/bin/umbriel" ]; then echo "$home/current/bin/umbriel"
+    else return 1; fi
+}
+umb_present() { umb_bin >/dev/null 2>&1; }
 
 umb_switched() { [ -f "$UMB_DIR/monolith/keys" ]; }
 
@@ -86,7 +94,8 @@ umb_portals_off() {
 umb_switch() {
     local mode="${1:-}"
     if ! umb_present; then
-        echo -e "  ${C_YELLOW}Umbriel:${RESET} umbriel isn't installed, nothing changed"
+        echo -e "  ${C_YELLOW:-}Umbriel:${RESET:-} Umbriel isn't installed yet: nothing changed."
+        echo -e "  It is installed and updated by \`monolith umbriel update\` (not written yet); then run this again."
         return 1
     fi
     ks_try "$UMB_DIR" _umb_switch "$mode"
@@ -124,7 +133,7 @@ _umb_switch() {
     fi
     umb_build --keys "${mode:-monolith}" 2>/dev/null || { ks_warn "{}: the new config wasn't accepted, so yours is as it was ({})." Umbriel "$KS_WHY"; return 1; }
     umb_portals
-    # (no D-Bus hint as for DriftWM: Umbriel's own start-umbriel starts a session bus when there's none)
+    # (no D-Bus hint: Umbriel's own start-umbriel starts a session bus when there's none)
     echo -e "  ${C_GREEN}Umbriel:${RESET} Monolith starts there from your next login. Your config is now ${UMB_DIR/#$HOME/\~}/monolith/my-config.toml"
     echo -e "  (edit that one). Keys: $([ "${mode:-monolith}" = own ] && echo "Umbriel's own" || echo "Monolith's") (monolith umbriel keys own|monolith). Backup: ${UMB_BACKUP/#$HOME/\~}. Undo: monolith umbriel off"
 }

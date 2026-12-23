@@ -4,9 +4,9 @@
 # Gone: the shell and the `monolith` command, its state, caches, fonts, icon packs and launcher
 # entries, the lines it added to your shell's startup files, its colours in GTK, Qt and kitty, and
 # (with your password) its login screen theme and lock screen PAM file.
-# Kept as you have them: your niri and Hyprland configs (only Monolith's own lines come out of them).
-# Kept: your wallpapers, your AppImages, the packages it installed (they're yours to remove: some,
-# like niri itself, you may want to keep), and your settings unless you say otherwise.
+# Kept: your Umbriel config as it was before Monolith (it comes back as config.toml), your
+# wallpapers, your AppImages, the packages it installed (they're yours to remove), Umbriel itself,
+# and your settings unless you say otherwise.
 #
 #   monolith remove          asks before anything is touched
 #   monolith remove --yes    no questions: the answers in [brackets] (settings kept)
@@ -36,11 +36,7 @@ CACHE="${XDG_CACHE_HOME:-$HOME/.cache}"
 BIN="$HOME/.local/bin"
 # (the installer always puts the shell there, whatever XDG_DATA_HOME says)
 SHELL_HOME="$HOME/.local/share/monolith"
-NIRI_DIR="$CONF/niri"
-HYPR_DIR="$CONF/hypr"
-# (FreeBSD keeps sddm's settings and themes under /usr/local)
 SDDM_ETC=/etc; SDDM_SHARE=/usr/share/sddm
-[ "$(uname -s)" = FreeBSD ] && { SDDM_ETC=/usr/local/etc; SDDM_SHARE=/usr/local/share/sddm; }
 SDDM_CONF="$SDDM_ETC/sddm.conf.d/10-monolith.conf"
 SDDM_THEME="$SDDM_SHARE/themes/monolith"
 
@@ -68,29 +64,11 @@ warn() { echo "  ${Y}!${X} $*"; }
 installed=false
 for p in "$SHELL_HOME" "$BIN/monolith" "$BIN/monolith-bar" "$STATE/monolith" "$HOME/.local/state/monolith"; do [ -e "$p" ] || [ -L "$p" ] && installed=true; done
 login_theme=false
-{ [ -e "$SDDM_THEME" ] || [ -e "$SDDM_CONF" ] || [ -e /etc/pam.d/monolith ] || [ -e /usr/local/libexec/monolith-auth ] || [ -d /var/lib/monolith ]; } && login_theme=true
-niri_backup="$(ls -d "${NIRI_DIR}_backup"/backup_* 2>/dev/null | sort | head -n 1)"
-mango_on=false
-[ -f "$CONF/mango/monolith/init.conf" ] && mango_on=true
-drift_on=false
-[ -f "$CONF/driftwm/monolith/keys" ] && drift_on=true
-sway_on=false
-[ -f "$CONF/sway/monolith/keys" ] && sway_on=true
+{ [ -e "$SDDM_THEME" ] || [ -e "$SDDM_CONF" ] || [ -e /etc/pam.d/monolith ] || [ -d /var/lib/monolith ]; } && login_theme=true
 umb_on=false
 [ -f "$CONF/umbriel/monolith/keys" ] && umb_on=true
-hypr_on=false
-{ [ -f "$HYPR_DIR/monolith/init.lua" ] || [ -f "$HYPR_DIR/monolith/init.conf" ] || [ -f "$HYPR_DIR/monolith.lua" ] || [ -f "$HYPR_DIR/monolith.conf" ]; } && hypr_on=true
 
-# (the desktops Monolith was on, before its lines come out of them: for the autostart entries below)
-was_on=""
-grep -rqs monolith "$NIRI_DIR" && was_on="niri Niri "
-[ "$hypr_on" = true ] && was_on="${was_on}Hyprland "
-[ "$mango_on" = true ] && was_on="${was_on}mango "
-[ "$drift_on" = true ] && was_on="${was_on}driftwm DriftWM "
-[ "$sway_on" = true ] && was_on="${was_on}sway "
-[ "$umb_on" = true ] && was_on="${was_on}umbriel Umbriel "
-
-if [ "$installed" = false ] && [ "$login_theme" = false ] && [ "$hypr_on" = false ] && [ "$mango_on" = false ] && [ "$drift_on" = false ] && [ "$sway_on" = false ] && [ "$umb_on" = false ]; then
+if [ "$installed" = false ] && [ "$login_theme" = false ] && [ "$umb_on" = false ]; then
     echo "Monolith doesn't seem to be installed for $USER (nothing of it in ~/.local or the login screen)."
     exit 0
 fi
@@ -104,16 +82,11 @@ echo "  • its state, caches, fonts, icon packs and launcher entries"
 echo "  • the lines it added to your shell's startup files (PATH, fastfetch in kitty)"
 echo "  • its colours in GTK, Qt and kitty (and fastfetch's config from before it, when there is one)"
 [ "$login_theme" = true ] && echo "  • its login screen theme and lock screen sign-in file (asks for your password)"
-[ -d "$NIRI_DIR" ] && echo "  • niri: your config stays as it is; only Monolith's startup line and keybinds come out of it"
-[ "$hypr_on" = true ] && echo "  • Hyprland: your config stays as it is; only Monolith's part comes out (and lines it turned off are on again)"
-[ "$mango_on" = true ] && echo "  • mango: your config stays as it is; only Monolith's part comes out (and lines it turned off are on again)"
-[ "$drift_on" = true ] && echo "  • DriftWM: your own config (monolith/my-config.toml) becomes config.toml again"
 [ "$umb_on" = true ] && echo "  • Umbriel: your own config (monolith/my-config.toml) becomes config.toml again"
-[ "$sway_on" = true ] && echo "  • sway: your config stays as it is; only Monolith's line and folder come out (and lines it turned off are on again)"
 echo
-echo "Kept: your wallpapers, your AppImages and the packages Monolith installed (niri, kitty, …)."
+echo "Kept: your wallpapers, your AppImages, Umbriel and the packages Monolith installed (kitty, …)."
 echo "Your settings (~/.config/monolith) are kept unless you say otherwise below."
-if [ -n "${NIRI_SOCKET:-}" ] || [ -n "${HYPRLAND_INSTANCE_SIGNATURE:-}" ]; then
+if [ -n "${UMBRIEL_SOCKET:-}" ]; then
     if pgrep -u "$(id -u)" -f 'quickshell -p [^ ]*/shell/shell\.qml' >/dev/null 2>&1 || pgrep -u "$(id -u)" -x monolith-bar >/dev/null 2>&1; then
         echo
         warn "You're using Monolith right now: its bar, dock and menus close when it's removed."
@@ -138,67 +111,14 @@ if [ "$login_theme" = true ]; then
         sddm_undo
         sudo rm -rf /var/lib/monolith
         [ -e /etc/pam.d/monolith ] && sudo rm -f /etc/pam.d/monolith && done_ "lock screen sign-in file removed (/etc/pam.d/monolith)"
-        # (OpenBSD and FreeBSD: the lock screen's password helper)
-        [ -e /usr/local/libexec/monolith-auth ] && sudo rm -f /usr/local/libexec/monolith-auth && done_ "lock screen password helper removed (/usr/local/libexec/monolith-auth)"
-        # (Bedrock's login-screen entry and what it starts, when Monolith's installer made them. One
-        # entry serves every account: kept while another account has Bedrock)
-        other="$({ getent passwd 2>/dev/null || cat /etc/passwd; } | awk -F: -v me="$HOME" '$3 >= 1000 && $6 != me && $6 != "/" {print $6}' | sort -u \
-            | while IFS= read -r h; do sudo -n test -x "$h/.local/bin/start-bedrock" </dev/null 2>/dev/null && { echo "$h"; break; }; done)"
-        for f in /usr/share/wayland-sessions/bedrock.desktop /usr/local/share/wayland-sessions/bedrock.desktop /usr/local/bin/monolith-start-bedrock; do
-            grep -qs "Made by Monolith's installer (Bedrock)" "$f" || continue
-            if [ -n "$other" ]; then note "Bedrock stays on the login screen: another account uses it ($other)"; break; fi
-            sudo rm -f "$f" && case "$f" in *.desktop) done_ "Bedrock taken off the login screen ($f)" ;; esac
-        done
     else
         warn "skipped (no password given): remove these by hand later:"
-        note "sudo rm -rf $SDDM_THEME /var/lib/monolith; sudo rm -f $SDDM_CONF /etc/pam.d/monolith /usr/local/libexec/monolith-auth /usr/share/wayland-sessions/bedrock.desktop /usr/local/bin/monolith-start-bedrock"
+        note "sudo rm -rf $SDDM_THEME /var/lib/monolith; sudo rm -f $SDDM_CONF /etc/pam.d/monolith"
     fi
     echo
 fi
 
-echo "${B}Your desktops${X}"
-# Hyprland: its own undo (the installer's), which puts the backed-up config back
-if [ "$hypr_on" = true ]; then
-    mod=""
-    for m in "$SHELL_HOME/install/modules/hyprland.sh" "$(dirname "$0")/modules/hyprland.sh"; do [ -f "$m" ] && { mod="$m"; break; }; done
-    if [ -n "$mod" ]; then
-        # (your config as it is now, only Monolith's part out: the backup from before Monolith
-        # isn't swapped in, and stays where it is)
-        ( C_GREEN=$G; C_YELLOW=$Y; C_RED=$R; C_CYAN=$C; RESET=$X; . "$mod"; HYPR_BACKUP="/nonexistent/monolith-keep-current"; hypr_undo >/dev/null ) \
-            && done_ "Monolith's part taken out of your Hyprland config" \
-            || warn "Hyprland: Monolith's part couldn't be taken out of its config"
-        [ -d "$CONF/hypr.before-monolith" ] && note "your Hyprland config from before Monolith is still in ~/.config/hypr.before-monolith, if you ever want it"
-    else
-        warn "Hyprland: Monolith's part is in $HYPR_DIR/monolith; remove it and the lines that load it from hyprland.conf"
-    fi
-fi
-# mango: the same (the installer's own undo, without swapping in the backup)
-if [ "$mango_on" = true ]; then
-    mod=""
-    for m in "$SHELL_HOME/install/modules/mango.sh" "$(dirname "$0")/modules/mango.sh"; do [ -f "$m" ] && { mod="$m"; break; }; done
-    if [ -n "$mod" ]; then
-        ( C_GREEN=$G; C_YELLOW=$Y; C_RED=$R; C_CYAN=$C; RESET=$X; . "$mod"; MANGO_BACKUP="/nonexistent/monolith-keep-current"; mango_undo >/dev/null ) \
-            && done_ "Monolith's part taken out of your mango config" \
-            || warn "mango: Monolith's part couldn't be taken out of its config"
-        [ -d "$CONF/mango.before-monolith" ] && note "your mango config from before Monolith is still in ~/.config/mango.before-monolith, if you ever want it"
-    else
-        warn "mango: Monolith's part is in $CONF/mango/monolith; remove it and the line that loads it from config.conf"
-    fi
-fi
-# DriftWM: your own config back as config.toml, Monolith's folder out (the backup from before
-# Monolith stays where it is)
-if [ "$drift_on" = true ]; then
-    mod=""
-    for m in "$SHELL_HOME/install/modules/drift.sh" "$(dirname "$0")/modules/drift.sh"; do [ -f "$m" ] && { mod="$m"; break; }; done
-    if [ -n "$mod" ]; then
-        ( C_GREEN=$G; C_YELLOW=$Y; C_RED=$R; C_CYAN=$C; RESET=$X; . "$mod"; DRIFT_BACKUP="/nonexistent/monolith-keep-current"; drift_undo >/dev/null ) \
-            && done_ "Your own DriftWM config is config.toml again" \
-            || warn "DriftWM: Monolith's part couldn't be taken out of its config"
-        [ -d "$CONF/driftwm.before-monolith" ] && note "your DriftWM config from before Monolith is still in ~/.config/driftwm.before-monolith, if you ever want it"
-    else
-        warn "DriftWM: your own config is $CONF/driftwm/monolith/my-config.toml; copy it over config.toml"
-    fi
-fi
+echo "${B}Your desktop${X}"
 # Umbriel: your own config back as config.toml, Monolith's folder out (the backup from before
 # Monolith stays where it is)
 if [ "$umb_on" = true ]; then
@@ -213,119 +133,6 @@ if [ "$umb_on" = true ]; then
         warn "Umbriel: your own config is $CONF/umbriel/monolith/my-config.toml; copy it over config.toml"
     fi
 fi
-# sway: Monolith's line and folder out of your config, the lines it turned off on again
-if [ "$sway_on" = true ]; then
-    mod=""
-    for m in "$SHELL_HOME/install/modules/sway.sh" "$(dirname "$0")/modules/sway.sh"; do [ -f "$m" ] && { mod="$m"; break; }; done
-    if [ -n "$mod" ]; then
-        ( C_GREEN=$G; C_YELLOW=$Y; C_RED=$R; C_CYAN=$C; RESET=$X; . "$mod"; sway_undo >/dev/null ) \
-            && done_ "Monolith's part taken out of your sway config" \
-            || warn "sway: Monolith's part couldn't be taken out of its config"
-        [ -d "$CONF/sway.before-monolith" ] && note "your sway config from before Monolith is still in ~/.config/sway.before-monolith, if you ever want it"
-    else
-        warn "sway: Monolith's part is in $CONF/sway/monolith; remove it and the include line at the end of your sway config"
-    fi
-fi
-# niri: your config as it is now, only Monolith's lines out (the backup from before Monolith stays where it is)
-if [ -d "$NIRI_DIR" ]; then
-    # (its start line and its keys, which would now run a command that's gone, out of every .kdl file
-    # there; what it turned off or took over from another shell is yours again: niri.sh, merge_keys.py)
-    mod="" n=""
-    for m in "$SHELL_HOME/install/modules/niri.sh" "$(dirname "$0")/modules/niri.sh"; do grep -qs '^niri_undo()' "$m" && { mod="$m"; break; }; done
-    if [ -n "$mod" ]; then n="$( C_GREEN=$G; C_YELLOW=$Y; C_RED=$R; C_CYAN=$C; RESET=$X; . "$mod"; niri_undo )"; fi
-    case "$n" in '' | *[!0-9]*) n=0; warn "niri: Monolith's part couldn't be taken out of its config" ;; esac
-    [ "$n" -gt 0 ] && done_ "Monolith's lines taken out of $n niri config file(s) (each kept as .before-uninstall)"
-    [ -n "$niri_backup" ] && note "your niri config from before Monolith is still in ~/.config/niri_backup, if you ever want it"
-fi
-echo
-
-# other shells the installer kept out of niri and Hyprland sessions: let back in
-n=0
-while IFS= read -r f; do
-    [ -f "$f" ] && [ "$(basename "$f")" = monolith-off.conf ] || continue
-    rm -f "$f"; rmdir "$(dirname "$f")" 2>/dev/null; n=$((n + 1))
-done < <(printf '%s\n' "$CONF"/systemd/user/*.d/monolith-off.conf "$HOME"/.config/systemd/user/*.d/monolith-off.conf
-    awk -F '\t' '$1 == "unit" { print $2 }' "$STATE/monolith/quieted" "$HOME/.local/state/monolith/quieted" 2>/dev/null)
-[ "$n" -gt 0 ] && { command -v systemctl >/dev/null && systemctl --user daemon-reload 2>/dev/null; done_ "$n other shell service(s) start in niri and Hyprland again"; }
-# (autostart entries Monolith kept out of its desktops: other shells' (migrate.sh) and KDE's
-# xwaylandvideobridge (the shell). Its desktops come out of NotShowIn=, in whatever order and mix
-# they were added (only "niri;Niri;Hyprland;" was taken out, the bridge's "niri;Niri;mango;Hyprland;"
-# never). Only the names Monolith added, where it noted them (its state folder's "quieted", or, from
-# before that was kept, the names of the desktops it was on): a desktop you kept a bar out of yourself
-# stays kept out. A copy of the system's entry that's then the same as it is deleted: a copy left in
-# ~/.config/autostart overrides the system's own on every desktop, KDE Plasma's too. Nothing else
-# in ~/.config/autostart is touched)
-rx=""
-for m in "$SHELL_HOME/install/modules/migrate.sh" "$(dirname "$0")/modules/migrate.sh"; do
-    [ -f "$m" ] && { rx="$(sed -n "s/^OTHER_SHELLS_RX='\(.*\)'$/\1/p" "$m" | head -n 1)"; [ -n "$rx" ] && break; }
-done
-n="$(MONOLITH_RX="$rx" MONOLITH_ON="$was_on" python3 - "$CONF/autostart" "${XDG_CONFIG_DIRS:-/etc/xdg}" "$STATE/monolith/quieted" "$HOME/.local/state/monolith/quieted" 2>/dev/null <<'PY'
-import os, re, sys
-auto, dirs = sys.argv[1], [d for d in sys.argv[2].split(":") if d] + ["/etc/xdg"]
-rx = os.environ.get("MONOLITH_RX", "")
-was_on = set(os.environ.get("MONOLITH_ON", "").split())
-noted = {}
-for rec in set(sys.argv[3:]):
-    try:
-        for l in open(rec, encoding="utf-8", errors="replace"):
-            p = l.rstrip("\n").split("\t")
-            if p[0] == "autostart" and len(p) > 2:
-                noted.setdefault(os.path.realpath(p[1]), set()).update(x for x in p[2].split(";") if x)
-    except OSError:
-        pass
-def names(l): return [x.strip() for x in l.split("=", 1)[1].split(";") if x.strip()]
-def key(l): return l.split("=", 1)[0].strip() if "=" in l and not l.lstrip().startswith("#") else ""
-def flat(text):
-    # (for comparing with the system's own: the list however it's written)
-    return "\n".join("NotShowIn=" + ";".join(names(l)) if key(l) == "NotShowIn" else l for l in text.strip().split("\n"))
-n = 0
-files = {os.path.join(auto, x) for x in (os.listdir(auto) if os.path.isdir(auto) else [])}
-files |= {f for f in noted if f not in {os.path.realpath(x) for x in files}}
-for f in sorted(files):
-    name = os.path.basename(f)
-    if not name.endswith(".desktop") or not os.path.isfile(f):
-        continue
-    text = open(f, encoding="utf-8", errors="surrogateescape").read()
-    ex = next((l[5:] for l in text.splitlines() if l.startswith("Exec=")), "")
-    bridge = "xwaylandvideobridge" in name.lower() or "xwaylandvideobridge" in ex.lower()
-    shell = bool(rx) and "monolith" not in ex and re.search(r"(^|[^a-z0-9])(%s)([^a-z0-9]|$)|(qs|quickshell) +(-c|--config)" % rx, ex, re.I)
-    ours = noted.get(os.path.realpath(f))
-    if ours is None:
-        if not (bridge or shell):
-            continue
-        ours = {"niri", "Niri", "Hyprland", "mango"} if bridge else was_on
-    out, changed, sec = [], False, ""
-    for l in text.split("\n"):
-        if l.strip().startswith("["):
-            sec = l.strip()
-        elif sec == "[Desktop Entry]" and key(l) == "NotShowIn":
-            have = names(l)
-            keep = [x for x in have if x not in ours]
-            if keep != have:
-                changed = True
-                if keep:
-                    out.append("NotShowIn=" + ";".join(keep) + ";")
-                continue
-        out.append(l)
-    if not changed:
-        continue
-    new = "\n".join(out)
-    sysf = next((os.path.join(d.rstrip("/"), "autostart", name) for d in dirs if os.path.isfile(os.path.join(d.rstrip("/"), "autostart", name))), None)
-    try:
-        if sysf and flat(open(sysf, encoding="utf-8", errors="surrogateescape").read()) == flat(new):
-            os.remove(f)
-        else:
-            at = os.path.realpath(f)
-            tmp = at + ".monolith-new"
-            open(tmp, "w", encoding="utf-8", errors="surrogateescape").write(new)
-            os.replace(tmp, at)
-    except OSError:
-        continue
-    n += 1
-print(n)
-PY
-)"
-[ "${n:-0}" -gt 0 ] 2>/dev/null && done_ "$n autostart entr$([ "$n" = 1 ] && echo y || echo ies) Monolith kept out of its desktops start there again (copies of the system's taken away)"
 echo
 
 echo "${B}Monolith itself${X}"
@@ -437,64 +244,18 @@ for p in $(pgrep -u "$(id -u)" -f 'quickshell -p [^ ]*/shell/shell\.qml' 2>/dev/
 pkill -u "$(id -u)" -f '^(/bin/)?sh [^ ]*/monolith native-run$' 2>/dev/null
 pkill -u "$(id -u)" -x monolith-bar 2>/dev/null && stopped=true
 [ "$stopped" = true ] && done_ "shell stopped"
-# Strata and Vessel, when they're the ones Monolith installed: each one's own installer takes it out,
-# as `monolith strata remove` and `monolith vessel remove` do (their windows go on till you close
-# them; the settings of both, and Vessel's library, covers and prefixes, stay). Before the shell's
-# folder goes: they're in it, else in the copy of Monolith this was started from
-take_out() { # name
-    local n="$1" d g="" out r=0 l
-    [ -e "$BIN/$n" ] || [ -e "$DATA/applications/$n.desktop" ] || return 0
-    d="$(dirname "$0")"
-    for g in "$d/../monolith/native/$n/get.sh" "$d/$n-get.sh" "$SHELL_HOME/install/$n-get.sh"; do
-        # (one that knows --ours: an older one takes out one of your own too)
-        grep -qs -- '--ours)' "$g" && break
-        g=""
-    done
-    if [ -n "$g" ]; then
-        out="$(sh "$g" --remove --ours < /dev/null 2>&1)" || r=1
-        [ -z "$out" ] || while IFS= read -r l; do if [ $r = 0 ]; then note "$l"; else warn "$l"; fi; done <<< "$out"
-        [ $r = 0 ] && return 0
-    fi
-    warn "${n^} wasn't taken out. To do it later: curl -fsSL https://raw.githubusercontent.com/apolloKapa/monolith/main/monolith/native/$n/get.sh | sh -s -- --remove"
-    return 1
-}
-take_out strata && [ ! -e "$BIN/strata" ] && rm -rf "$CACHE/strata"
-take_out vessel
-rm -rf "$CACHE/monolith-strata-build" "$CACHE/monolith-vessel-build"
-# shells it replaced were backed up inside its folder by older versions: moved out before that goes,
-# next to the ones backed up since (~/.local/share/monolith-replaced, which stays). One that can't be
-# moved stays where it is, and so does its folder
-kept="$HOME/.local/share/monolith-replaced"; stuck=""
-for d in "$SHELL_HOME/replaced" "$SHELL_HOME.old/replaced" "$SHELL_HOME.new/replaced"; do
-    [ -n "$(ls -A "$d" 2>/dev/null)" ] || continue
-    mkdir -p "$kept" 2>/dev/null
-    for f in "$d"/* "$d"/.[!.]*; do
-        [ -e "$f" ] || [ -L "$f" ] || continue
-        to="$kept/$(basename "$f")"; i=2
-        while [ -e "$to" ] || [ -L "$to" ]; do to="$kept/$(basename "$f")-$i"; i=$((i + 1)); done
-        [ -d "$kept" ] && mv "$f" "$to" 2>/dev/null || stuck="$stuck
-$f"
-    done
-done
-if [ -n "$(ls -A "$kept" 2>/dev/null)" ]; then
-    note "the shells Monolith replaced were backed up; their files are in ~/.local/share/monolith-replaced (kept)"
-fi
-[ -n "$stuck" ] && warn "couldn't be moved to $kept, so they stay where they are:$stuck"
 # a folder of Monolith's shell gone, when that's what it is; what couldn't be moved out of it stays
 drop_shell_dir() {
-    local f
     [ -e "$1" ] || [ -L "$1" ] || return 0
     if ! { [ -e "$1/bin/monolith" ] || [ -f "$1/install/source.env" ] || [ -f "$1/version.txt" ] || [ -d "$1/shell/scripts" ] || [ -d "$1/src/scripts" ]; }; then
-        rmdir "$1" 2>/dev/null || [ -d "$1/replaced" ] || warn "$1 doesn't look like Monolith's, so it was left"
+        rmdir "$1" 2>/dev/null || warn "$1 doesn't look like Monolith's, so it was left"
         return 0
     fi
-    if [ -n "$(ls -A "$1/replaced" 2>/dev/null)" ]; then
-        for f in "$1"/* "$1"/.[!.]*; do [ "$(basename "$f")" = replaced ] || rm -rf "$f"; done
-    else rm -rf "$1"; fi
+    rm -rf "$1"
 }
 rm -f "$BIN/monolith" "$BIN/monolith-bar" "$BIN/monolithd" "$BIN/monolith-next" "$BIN"/.monolith-bar.*
 for d in "$SHELL_HOME" "$SHELL_HOME.old" "$SHELL_HOME.new"; do drop_shell_dir "$d"; done
-# (the title bars' plugin is built in XDG_DATA_HOME)
+# (the title bars' plugin of an older install, built in XDG_DATA_HOME)
 if [ "$DATA/monolith" != "$SHELL_HOME" ] && [ -d "$DATA/monolith/plugins" ]; then
     rm -f "$DATA/monolith/plugins"/hyprbars.*; rmdir "$DATA/monolith/plugins" "$DATA/monolith" 2>/dev/null
 fi
@@ -511,14 +272,6 @@ for d in "$DATA"/icons/*/; do
     else rm -rf "$d"; fi
 done
 rm -f "$DATA/applications/monolith-appimages.desktop" "$DATA/applications/monolith-settings.desktop" "$DATA/applications/monolith-theme.desktop" "$DATA/applications/monolith-phone.desktop"
-# Bedrock, Monolith's compositor: the program and its start script (a Bedrock session running now
-# keeps going till you log out), the keys Monolith made for it and its screen-sharing files.
-# Your own ~/.config/bedrock/config.toml stays
-rm -f "$BIN/bedrock" "$BIN"/.bedrock.* "$BIN/start-bedrock" "$CONF/bedrock/monolith.toml"
-for f in "$CONF/xdg-desktop-portal/bedrock-portals.conf" "$CONF/xdg-desktop-portal-wlr/Bedrock" "$DATA/xdg-desktop-portal/portals/bedrock.portal"; do
-    grep -qs "Made by Monolith" "$f" && rm -f "$f"
-done
-rm -rf "$CACHE/monolith-bedrock-build"
 command -v update-desktop-database >/dev/null && update-desktop-database "$DATA/applications" >/dev/null 2>&1
 done_ "fonts, icon packs and launcher entries removed"
 # what it added to the shells' startup files: its own files, and only its own marked lines
@@ -558,7 +311,7 @@ drop_block() {
     esac
     return "$r"
 }
-for rc in "$HOME/.bashrc" "$HOME/.zshrc" "$HOME/.kshrc" "$HOME/.profile"; do
+for rc in "$HOME/.bashrc" "$HOME/.zshrc"; do
     [ -f "$rc" ] || continue
     if grep -q '# added by Monolith$' "$rc"; then file_through "$rc" sed '/# added by Monolith$/d' || warn "$rc couldn't be written; the lines ending in \"# added by Monolith\" are still in it"; fi
     drop_block "$rc" '# >>> monolith fastfetch' '# <<< monolith fastfetch <<<'
@@ -574,8 +327,6 @@ fi
 if [ -f "$CONF/foot/colors.ini" ] && { [ ! -s "$CONF/foot/colors.ini" ] || grep -q '^# Monolith' "$CONF/foot/colors.ini"; }; then
     grep -qs 'colors.ini' "$CONF/foot/foot.ini" || rm -f "$CONF/foot/colors.ini"
 fi
-# (OpenBSD: the lines in ~/.profile that start Monolith on the first console)
-drop_block "$HOME/.profile" '# >>> monolith autostart' '# <<< monolith autostart <<<' && done_ "Monolith no longer starts from ~/.profile"
 # fastfetch: the config from before Monolith back (older installers kept it as .pre-monolith). Not
 # over one you changed since
 if [ -f "$CONF/fastfetch/config.jsonc.pre-monolith" ]; then
@@ -595,30 +346,6 @@ else
 fi
 echo
 
-# a compositor it patched stays patched until its package is installed again
-patched=""
-f="$(command -v niri 2>/dev/null)"
-[ -n "$f" ] && grep -aqE "WindowMinimizeRequested|aquamarine/underscan" "$f" 2>/dev/null && patched="niri"
-for l in /usr/lib*/libaquamarine.so.*; do
-    [ -f "$l" ] && [ ! -L "$l" ] && grep -aq "aquamarine/underscan" "$l" 2>/dev/null && { patched="$patched${patched:+ and }aquamarine"; break; }
-done
-if [ -n "$patched" ]; then
-    case "$patched" in *" and "*) has=have ;; *) has=has ;; esac
-    warn "$patched still $has Monolith's patches; your package manager's own build puts it back:"
-    if command -v pacman >/dev/null; then note "sudo pacman -S ${patched/ and / }"
-    elif command -v emerge >/dev/null; then note "remove /etc/portage/patches/*/{niri,aquamarine}*/monolith-* then: sudo emerge --oneshot ${patched/ and / }"
-    elif command -v dnf >/dev/null; then note "sudo dnf distro-sync ${patched/ and / }"
-    fi
-fi
-# desktops the installer built from their source (no package for them here): kept, like the
-# packages, as you may go on using them; where they are said, to take them out by hand
-built=""
-for w in driftwm umbriel mango niri; do [ -x "/usr/local/bin/$w" ] && built="$built${built:+, }$w"; done
-if [ -n "$built" ]; then
-    note "built from source by Monolith and kept (still on the login screen): $built, in /usr/local"
-    note "to remove one: delete its files in /usr/local/bin and /usr/local/share/wayland-sessions; /usr/local/lib/monolith-wm once none is left"
-fi
 echo "${G}${B}Monolith is removed.${X} Log out and pick another desktop at the login screen."
-echo "${D}The packages it installed are still there (they may be used by other things); remove the ones you don't want with your package manager.${X}"
-# (OpenBSD, FreeBSD, Chimera: the GNU tool links and the doas stand-in, last: the lines above may have used them)
-rm -rf "$DATA/monolith-gnubin"
+echo "${D}The packages it installed, and Umbriel, are still there; remove the ones you don't want yourself.${X}"
+

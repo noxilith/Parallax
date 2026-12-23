@@ -398,46 +398,9 @@ class Page:
 
 FOCUS = ("item", "card", "btn", "cell")
 
-# the apps' icons in pixels (two to a character, ▀ and ▄). Strata's: its three layers on its dark tile
-LOGOS = {
-    "strata": ([
-        "...kkkkkkkkkkkkkk...",
-        ".kkkkkkkkkkkkkkkkkk.",
-        "kkkkkkkkaaaakkkkkkkk",
-        "kkkkkaaaaaaaaaakkkkk",
-        "kkkaaaaaaaaaaaaaakkk",
-        "kkkkkaaaaaaaaaakkkkk",
-        "kkkbbkkkaaaakkkbbkkk",
-        "kkkbbbbkkkkkkbbbbkkk",
-        "kkkkkbbbbkkbbbbkkkkk",
-        "kkkcckkkbbbbkkkcckkk",
-        "kkkcccckkkkkkcccckkk",
-        "kkkkkcccckkcccckkkkk",
-        "kkkkkkkkcccckkkkkkkk",
-        "kkkkkkkkkkkkkkkkkkkk",
-        ".kkkkkkkkkkkkkkkkkk.",
-        "...kkkkkkkkkkkkkk...",
-    ], {"k": 0x1D1B20, "a": 0xD0BCFF, "b": 0xA78BDA, "c": 0x7A62B3}),
-    # (Vessel's: its flask on its dark tile, the liquid from cyan to violet, the play mark in it)
-    "vessel": ([
-        "...kkkkkkkkkkkkkk...",
-        ".kkkkkkwwwwwwkkkkkk.",
-        "kkkkkkkkwkkwkkkkkkkk",
-        "kkkkkkkkwkkwkkkkkkkk",
-        "kkkkkkkwkkkkwkkkkkkk",
-        "kkkkkwwkkkkkkwwkkkkk",
-        "kkkkwkkkkkkkkkkwkkkk",
-        "kkkwaaaaabbbbbbbwkkk",
-        "kkkwaaaabbbbbbbbwkkk",
-        "kkkwaaabpbbbbbccwkkk",
-        "kkkwaabbpppbbcccwkkk",
-        "kkkkwbbbpbbbcccwkkkk",
-        "kkkkkwwbbbbccwwkkkkk",
-        "kkkkkkkwwwwwwkkkkkkk",
-        ".kkkkkkkkkkkkkkkkkk.",
-        "...kkkkkkkkkkkkkk...",
-    ], {"k": 0x1A1924, "w": 0xE8E8F2, "a": 0x5EE7DF, "b": 0x7F8CFF, "c": 0xB06CFF, "p": 0xFFFFFF}),
-}
+# the apps' icons in pixels (two to a character, ▀ and ▄): none now. (Strata's and Vessel's went with
+# them; the `logo` row kind still draws one named here.)
+LOGOS = {}
 
 
 class App:

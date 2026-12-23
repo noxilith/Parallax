@@ -12480,32 +12480,6 @@ impl App {
                     self.draw_settings();
                     return;
                 }
-                // (Extras: Strata installed, updated or removed, and the desktops: each in a terminal,
-                // where its progress shows; the page looks again once that closes)
-                if key == "extras:do" {
-                    let what = value.as_str().unwrap_or("");
-                    let run: Option<Vec<String>> = match what {
-                        "strata-open" => { crate::reap::bg(std::process::Command::new("monolith").args(["files"]).spawn()); None }
-                        "strata-install" => Some(vec!["sh".into(), "-c".into(), "monolith strata install; echo; printf 'Done: press Enter to close'; read _".into()]),
-                        "strata-remove" => Some(vec!["sh".into(), "-c".into(), "monolith strata remove; echo; printf 'Done: press Enter to close'; read _".into()]),
-                        "vessel-open" => { crate::reap::bg(std::process::Command::new("monolith").args(["vessel", "open"]).spawn()); None }
-                        "vessel-install" => Some(vec!["sh".into(), "-c".into(), "monolith vessel install; echo; printf 'Done: press Enter to close'; read _".into()]),
-                        "vessel-remove" => Some(vec!["sh".into(), "-c".into(), "monolith vessel remove; echo; printf 'Done: press Enter to close'; read _".into()]),
-                        "newwm" => Some(vec!["monolith".into(), "new".into(), "wm".into()]),
-                        _ => None,
-                    };
-                    if let Some(cmd) = run {
-                        let mut argv = launcher::terminal_argv();
-                        argv.extend(cmd);
-                        if let Some((c, rest)) = argv.split_first() {
-                            if let Ok(mut child) = std::process::Command::new(c).args(rest).spawn() {
-                                std::thread::spawn(move || { let _ = child.wait(); pages::extras_look(true); });
-                            }
-                        }
-                    }
-                    self.draw_settings();
-                    return;
-                }
                 if key == "phone:do" { phone::act(value.as_str().unwrap_or("")); self.draw_settings(); return; }
                 if key == "about:do" {
                     match value.as_str().unwrap_or("") {
@@ -12960,12 +12934,6 @@ impl App {
                         self.makepal.request();
                     }
                     "sysmon.warn.test" => self.warn_test(),
-                    // (General → Other desktops: `monolith new wm` in a terminal, its own menu there)
-                    "newwm" => {
-                        let mut argv = launcher::terminal_argv();
-                        argv.extend(["monolith".to_string(), "new".to_string(), "wm".to_string()]);
-                        if let Some((cmd, rest)) = argv.split_first() { crate::reap::bg(std::process::Command::new(cmd).args(rest).spawn()); }
-                    }
                     "notify.test" => { crate::reap::bg(std::process::Command::new("notify-send").args(["-a", "Monolith", "This is how it looks", "Notifications pop up like this."]).spawn()); }
                     _ => {}
                 }

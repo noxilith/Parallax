@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
-# apt backend (Debian 13 and newer: stable, testing, unstable; Ubuntu 26.04). The rest of the installer
+# apt backend (Debian 13 and newer, and distros made from Debian). The rest of the installer
 # speaks Arch package names; apt-map.txt turns them into Debian's. What Debian doesn't package comes the
 # way its own project offers it: Rust and C tools built from their source (crates.io, GitHub) into
-# /usr/local, LibreWolf, Brave and Mission Center from Flathub. No repository is added, no backports are
+# /usr/local, LibreWolf, Brave and Mission Center from Flathub. Umbriel is not built here: it is
+# installed and updated by its own updater. No repository is added, no backports are
 # switched on, and nothing is installed that takes another package out: apt is asked what it would do
 # first. Older releases aren't for this: install.sh's pm_detect says so.
 
@@ -58,14 +59,6 @@ apt_word_installed() {
     return 1
 }
 
-# (Debian 13's Wayland, libdrm, pixman and xkbcommon are older than what mango and Umbriel, and the
-# wlroots under them, can be built with; its Bedrock, niri, sway and DriftWM work)
-APT_DEB13=false
-[ "$(sed -n 's/^VERSION_ID=//p' "$OS_RELEASE" 2>/dev/null | tr -d "\"'")" = 13 ] && APT_DEB13=true
-# (on Ubuntu 26.04 only Bedrock and the desktops it packages are tried: the built ones aren't offered)
-APT_UBUNTU=false
-[ "$(sed -n 's/^ID=//p' "$OS_RELEASE" 2>/dev/null | tr -d "\"'")" = ubuntu ] && APT_UBUNTU=true
-
 # Arch name -> what Debian calls it ("" nothing to install; "src:x", "flatpak:id", "none";
 # "unknown:x" when the map doesn't know it)
 apt_spec() {
@@ -77,8 +70,6 @@ apt_spec() {
         if apt_word_installed "$first" || apt_available "${first%%|*}"; then v="${v%%||*}"; v="${v% }"; else v="${v##*||}"; fi
     fi
     [ "$v" = "-" ] && v=""
-    if [ "$APT_DEB13" = true ]; then case "$v" in src:mango | src:umbriel) apt_src_installed "${v#src:}" || v=none ;; esac; fi
-    if [ "$APT_UBUNTU" = true ]; then case "$v" in src:mango | src:umbriel | src:niri | src:driftwm) apt_src_installed "${v#src:}" || v=none ;; esac; fi
     printf '%s' "$v"
 }
 
@@ -380,8 +371,8 @@ apt_flatpak() {
     pm_flatpak_user "$1"
 }
 
-# Rust there, but older than what's being built needs (1.N, $1: 89 for the shell and Bedrock, 95 for
-# Strata and Vessel)? (Debian 13's own is 1.85, Ubuntu 26.04's 1.93.) 1: too old, and what to do
+# Rust there, but older than what's being built needs (1.N, $1: 89 for the shell, 
+# nothing else; Debian 13's own is 1.85)? 1: too old, and what to do
 # is said: the newer one Debian packages takes the old one's place, which isn't done unasked
 pm_rust_ready() {
     local min="${1:-89}" minor
@@ -395,8 +386,28 @@ pm_rust_ready() {
     return 1
 }
 
+# Rust's cargo, from rustup's folder, or installed; one that runs, and new enough
+apt_need_cargo() {
+    if ! command -v cargo >/dev/null 2>&1; then
+        [ -x "$HOME/.cargo/bin/cargo" ] && PATH="$HOME/.cargo/bin:$PATH"
+    fi
+    if ! command -v cargo >/dev/null 2>&1; then
+        echo "  Rust is needed to build it; installing it"
+        pm_install_pkg rust || return 1
+        hash -r
+    fi
+    if cargo --version >/dev/null 2>&1; then pm_rust_ready; return; fi
+    # (rustup there with no toolchain chosen: its cargo is only a stub that fails; stable it is)
+    if command -v rustup >/dev/null 2>&1; then
+        rustup default stable >/dev/null 2>&1 || rustup toolchain install stable --profile minimal
+        cargo --version >/dev/null 2>&1 && return 0
+    fi
+    echo "  Rust's cargo doesn't run here ($(command -v cargo || echo "not found")): $(cargo --version 2>&1 | head -n 1)"
+    return 1
+}
+
 # --- what Debian doesn't package, built from its source and put in /usr/local/bin ------------------
-# (/usr/local/bin is on every PATH, niri's own spawns and the login screen's sessions too; the
+# (/usr/local/bin is on every PATH, the shell's own spawns and the login screen's sessions too; the
 # build itself runs as you, in ~/.cache)
 apt_build_src() {
     local name="$1" jobs="${2:-2}" build root rc=1
@@ -414,8 +425,8 @@ apt_build_src() {
                     | sed -n 's|.*refs/tags/\(v[0-9][0-9.]*\)$|\1|p' | sort -V | tail -n 1)
                 from=(--git https://github.com/Linus789/wl-clip-persist.git ${tag:+--tag "$tag"} wl-clip-persist)
             fi
-            # (your own Rust, rustup's, when that's what is here: wmsrc.sh)
-            apt_install "${deps[@]}" >/dev/null && wm_need_cargo || { rm -rf "$build"; return 1; }
+            # (your own Rust, rustup's, when that's what is here: apt_need_cargo)
+            apt_install "${deps[@]}" >/dev/null && apt_need_cargo || { rm -rf "$build"; return 1; }
             env CARGO_BUILD_JOBS="$jobs" CARGO_TARGET_DIR="$build/target" \
                 cargo install --locked --root "$root" "${from[@]}" && rc=0
             ;;
@@ -424,12 +435,6 @@ apt_build_src() {
             git clone --depth 1 https://github.com/negrel/wooz.git "$build/src" \
                 && meson setup "$build/build" "$build/src" --prefix "$root" --bindir bin --buildtype release \
                 && ninja -C "$build/build" && ninja -C "$build/build" install && rc=0
-            ;;
-        mango | driftwm | umbriel | niri | xwayland-satellite)
-            # (compositors, built in /usr/local with what they need: wmsrc.sh)
-            rm -rf "$build"
-            wm_build_src "$name" "$jobs"
-            return
             ;;
         *) rm -rf "$build"; return 1 ;;
     esac
