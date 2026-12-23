@@ -564,6 +564,117 @@ class Pack(unittest.TestCase):
         self.assertIn("[$ORIGIN]", run(["readelf", "-d", os.path.join(tree, "lib", "libfoo.so.1")]).stdout)
 
 
+@unittest.skipUnless(HAVE_CC, "a C compiler and readelf are needed")
+class BuildPathLeaks(unittest.TestCase):
+    """a build path in an ELF file: found and explained, stripped, or cleared where it is dead bytes"""
+    NEEDLE = "/umbtest-deps"
+    TOOL = os.path.join(SCRIPTS, "elf-strings.py")
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="umbleak-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        # (compiled in a folder whose name holds the needle: DW_AT_comp_dir and the file names in .debug_*,
+        # a literal in .rodata, and a run path)
+        self.src = os.path.join(self.tmp, "umbtest-deps", "src")
+        os.makedirs(self.src)
+        write(os.path.join(self.src, "leak.c"), 'const char *where(void) { return "%s/share/x"; }\nint v(void) { return 1; }\n' % self.NEEDLE)
+        self.lib = os.path.join(self.tmp, "libleak.so.1")
+        r = run([CC, "-g", "-shared", "-fPIC", "-Wl,-soname,libleak.so.1", "-Wl,--enable-new-dtags", "-Wl,-rpath," + self.NEEDLE + "/lib",
+                 "-o", self.lib, os.path.join(self.src, "leak.c")], cwd=self.src)
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_explain_names_each_place(self):
+        r = run(["python3", "-I", self.TOOL, "explain", self.NEEDLE, self.lib])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        for where in (".rodata", ".debug_", ".dynstr"):
+            self.assertIn(where, r.stdout)
+        self.assertIn("referred to by a dynamic entry", r.stdout)       # (the live run path)
+        self.assertIn("share/x", r.stdout)                              # (the text around the literal)
+
+    def _pack(self, *extra):
+        stage = os.path.join(self.tmp, "stage" + U.PLACEHOLDER)
+        os.makedirs(os.path.join(stage, "bin"), exist_ok=True)
+        write(os.path.join(stage, "bin", "umbriel"), "#!/bin/sh\necho umbriel 1.1.0\n", 0o755)
+        write(os.path.join(self.tmp, "srcdir", "LICENSE"), "MIT\n")
+        shutil.copy(self.lib, os.path.join(self.tmp, "dep.so"))
+        return run(["sh", os.path.join(SCRIPTS, "make-umbriel-release.sh"), "--stage", os.path.join(self.tmp, "stage"), "--version", "1.1.0",
+                    "--source", os.path.join(self.tmp, "srcdir"), "--source-url", "u", "--commit", "c", "--out", os.path.join(self.tmp, "out"),
+                    "--no-patchelf", "--libc-min", "2.36", "--bundle", self.tmp, *extra])
+
+    def test_the_packer_explains_a_leak(self):
+        r = self._pack("--no-strip", "--forbid", self.NEEDLE)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("forbidden string", r.stderr)
+        self.assertIn("libleak.so.1", r.stderr)
+        self.assertIn(".debug_", r.stderr)
+        self.assertIn(".rodata", r.stderr)
+        self.assertIn("RUNPATH", r.stderr)
+
+    def test_stripping_removes_the_debug_info_but_not_a_literal(self):
+        r = self._pack("--forbid", self.NEEDLE)                         # (stripped by default)
+        self.assertNotEqual(r.returncode, 0)
+        self.assertNotIn(".debug_", r.stderr)                           # no build path in debug info any more
+        self.assertIn(".rodata", r.stderr)                              # (a literal is the program's own, and is reported)
+        self.assertIn("RUNPATH", r.stderr)
+
+    def test_a_clean_library_is_stripped_and_packed(self):
+        write(os.path.join(self.tmp, "clean.c"), "int clean(void) { return 1; }\n")
+        self.assertEqual(run([CC, "-g", "-shared", "-fPIC", "-Wl,-soname,libclean.so.1", "-Wl,--enable-new-dtags", "-Wl,-rpath,$ORIGIN",
+                              "-o", os.path.join(self.tmp, "libclean.so.1"), os.path.join(self.tmp, "clean.c")]).returncode, 0)
+        os.unlink(self.lib)
+        self.lib = os.path.join(self.tmp, "libclean.so.1")
+        r = self._pack("--forbid", self.NEEDLE)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        arch = os.path.join(self.tmp, "out", "umbriel-1.1.0-%s.tar.xz" % os.uname().machine)
+        dest = os.path.join(self.tmp, "unpack")
+        os.makedirs(dest)
+        tree = U.safe_extract(arch, dest, "umbriel-1.1.0", 1 << 30, "tar.xz")
+        sections = run(["readelf", "-S", "-W", os.path.join(tree, "lib", "libclean.so.1")]).stdout
+        self.assertNotIn(".debug_", sections)
+        self.assertNotIn(".symtab", sections)
+
+    def retarget_runpath(self, path):
+        """what patchelf leaves: DT_RUNPATH made to point at another string, the old text still in .dynstr"""
+        import struct
+        spec2 = importlib.util.spec_from_file_location("elf_strings", os.path.join(SCRIPTS, "elf-strings.py"))
+        E = importlib.util.module_from_spec(spec2)
+        spec2.loader.exec_module(E)
+        d = bytearray(slurp(path, "rb"))
+        secs = E.sections(d)
+        dyn = next(s for s in secs if s["name"] == ".dynamic")
+        ds = next(s for s in secs if s["name"] == ".dynstr")
+        soname = None
+        for i in range(dyn["size"] // 16):
+            tag, val = struct.unpack_from("<qQ", d, dyn["off"] + i * 16)
+            if tag == E.DT_SONAME:
+                soname = val
+        for i in range(dyn["size"] // 16):
+            tag, val = struct.unpack_from("<qQ", d, dyn["off"] + i * 16)
+            if tag == E.DT_RUNPATH:
+                struct.pack_into("<qQ", d, dyn["off"] + i * 16, tag, soname)
+        with open(path, "wb") as f:
+            f.write(d)
+
+    def test_dead_run_path_bytes_are_cleared_and_live_ones_are_not(self):
+        live = os.path.join(self.tmp, "live.so")
+        shutil.copy(self.lib, live)
+        dead = os.path.join(self.tmp, "dead.so")
+        shutil.copy(self.lib, dead)
+        self.retarget_runpath(dead)
+        r = run(["python3", "-I", self.TOOL, "scrub", self.NEEDLE, dead, live])
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("dead.so", r.stdout)
+        self.assertNotIn("live.so", r.stdout)                            # (the live run path is not touched)
+        self.assertIn(self.NEEDLE.encode() + b"/lib", slurp(live, "rb"))
+        # in the dead one only the literal in .rodata is left (a program's own string, not for a tool to edit)
+        out = run(["python3", "-I", self.TOOL, "explain", self.NEEDLE, dead]).stdout
+        self.assertNotIn(".dynstr", out)
+        self.assertIn(".rodata", out)
+        # and the library is still a good library
+        self.assertEqual(run(["readelf", "-d", dead]).returncode, 0)
+        self.assertIn("libleak.so.1", run(["readelf", "-d", dead]).stdout)
+
+
 @unittest.skipUnless(shutil.which("python3"), "python3 needed")
 class CheckLibs(unittest.TestCase):
     """scripts/check-umbriel-libs.py: reads the floors from a meson.build, asks pkg-config"""

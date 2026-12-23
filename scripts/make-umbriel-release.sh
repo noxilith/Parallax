@@ -5,7 +5,7 @@
 #   make-umbriel-release.sh --stage DIR --version 1.1.0 --source DIR --source-url URL --commit SHA \
 #       --out DIR [--bundle-needed LIBDIR]... [--bundle LIBDIR]... [--bundle-data SRC=DEST]...
 #       [--licence FILE=NAME]... [--licence-dir DIR] [--forbid STRING]...
-#       [--format xz|zst] [--libc-min 2.41] [--no-patchelf]
+#       [--format xz|zst] [--libc-min 2.41] [--no-patchelf] [--no-strip]
 #
 # --stage          the DESTDIR of `meson install`, built with --prefix=$PLACEHOLDER (below)
 # --bundle-needed  a folder holding libraries Debian doesn't have (wlroots 0.20, libinput 1.29 ...):
@@ -19,6 +19,8 @@
 # --licence-dir    every file of this folder is kept under licenses/
 # --forbid         a string that must not occur in any file of the tarball (the build's own prefix, for
 #                  one): the packing fails if it does
+# --no-strip      keep debug info and symbol tables (the default strips them, `strip --strip-unneeded`, from every
+#                  ELF file that has any: a build path is often only there)
 # (folders and strings given to the options above must not contain spaces)
 #
 # Programs and libraries find the bundled libraries through RUNPATH (never DT_RPATH) made only of
@@ -39,7 +41,7 @@ set -eu
 # (umbriel_update.py: PLACEHOLDER; tools/test_umbriel_update.py checks they are the same).
 PLACEHOLDER="/parallax-umbriel-prefix-_______________________________________________________________________________________________________________________________________________________________________________________________________________________"
 
-stage='' version='' source='' source_url='' commit='' out='' format=xz libc_min='' patch=1 licence_dir=''
+stage='' version='' source='' source_url='' commit='' out='' format=xz libc_min='' patch=1 licence_dir='' strip=1
 bundles="" needed_dirs="" licences="" datas="" forbids=""
 while [ $# -gt 0 ]; do
     case "$1" in
@@ -58,6 +60,7 @@ while [ $# -gt 0 ]; do
         --licence-dir) licence_dir=$2; shift 2 ;;
         --forbid) forbids="$forbids $2"; shift 2 ;;
         --no-patchelf) patch=0; shift ;;
+        --no-strip) strip=0; shift ;;
         --print-placeholder) printf '%s\n' "$PLACEHOLDER"; exit 0 ;;
         *) echo "make-umbriel-release.sh: unknown option $1" >&2; exit 2 ;;
     esac
@@ -72,6 +75,7 @@ fail() { echo "make-umbriel-release.sh: $*" >&2; exit 1; }
 tree="$stage$PLACEHOLDER"
 [ -x "$tree/bin/umbriel" ] || fail "$tree/bin/umbriel isn't there: was the build configured with --prefix=PLACEHOLDER and installed with DESTDIR?"
 
+here=$(cd "$(dirname "$0")" && pwd)
 arch=$(uname -m)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -138,6 +142,16 @@ done
 rmdir lib 2>/dev/null || true
 rmdir licenses 2>/dev/null || true
 
+# debug info and symbol tables out: they carry the build's paths (DW_AT_comp_dir, file names) and nobody
+# debugs a release with them. Only what has some, so a stripped file is not touched.
+if [ "$strip" = 1 ] && command -v readelf >/dev/null; then
+    command -v strip >/dev/null || fail "strip is needed (apt install binutils), or pass --no-strip"
+    for f in bin/* lib/*.so*; do
+        [ -f "$f" ] && [ ! -L "$f" ] && is_elf "$f" || continue
+        if readelf -S -W "$f" 2>/dev/null | grep -qE '\.(debug_|symtab)'; then strip --strip-unneeded "$f"; fi
+    done
+fi
+
 # programs find their libraries next to them (no root, no ld.so.conf): RUNPATH, $ORIGIN-relative.
 # (patchelf turns a DT_RPATH into DT_RUNPATH unless told otherwise.)
 if [ "$patch" = 1 ]; then
@@ -150,6 +164,15 @@ if [ "$patch" = 1 ]; then
             if [ ! -L "$so" ] && is_elf "$so"; then patchelf --set-rpath '$ORIGIN' "$so"; fi
         done
     fi
+fi
+
+# patchelf writes a new run path and leaves the old one's text in .dynstr, unreferenced: the build prefix is
+# then in the file though nothing uses it. Those dead bytes are cleared (scripts/elf-strings.py touches nothing
+# that a dynamic entry or symbol names).
+if [ -n "$forbids" ] && command -v python3 >/dev/null; then
+    for s in $forbids; do
+        for f in $(elf_files); do python3 -I "$here/elf-strings.py" scrub "$s" "$f"; done
+    done
 fi
 
 # --- check what there is: it must survive being moved ---------------------------------------------------
@@ -186,7 +209,20 @@ if [ -n "$elfs" ]; then
 fi
 for s in $forbids; do
     hits=$(grep -rlaF -e "$s" . | tr '\n' ' ' || true)
-    [ -z "$hits" ] || bad "the forbidden string $s is in: $hits"
+    if [ -n "$hits" ]; then
+        bad "the forbidden string $s is in: $hits"
+        # (what the next person needs: where in each file, what is around it, and the run path)
+        for h in $hits; do
+            if is_elf "$h" && command -v python3 >/dev/null; then
+                python3 -I "$here/elf-strings.py" explain "$s" "$h" >&2
+                echo "  readelf -d $h:" >&2
+                readelf -d "$h" 2>/dev/null | grep -E 'RPATH|RUNPATH|NEEDED|SONAME' >&2 || true
+            else
+                echo "  $h (not an ELF file):" >&2
+                grep -aF -e "$s" "$h" | head -n 5 | cut -c1-200 >&2 || true
+            fi
+        done
+    fi
 done
 [ "$problems" = 0 ] || fail "the tree would not survive being moved (see above); nothing was packed"
 

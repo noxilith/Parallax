@@ -195,9 +195,12 @@ jobs:
           export LD_LIBRARY_PATH="$DEPS_PREFIX/lib"
           PREFIX=$(sh parallax-repo/scripts/make-umbriel-release.sh --print-placeholder)
           cd src
+          # (no build path in what is built: see scripts/build-umbriel-deps.sh)
+          export CFLAGS="-ffile-prefix-map=$GITHUB_WORKSPACE/src=. -ffile-prefix-map=$DEPS_PREFIX=/umbriel-deps-prefix"
+          export CXXFLAGS="$CFLAGS"
           # (no rpath here: the packer sets $ORIGIN-relative ones with patchelf and checks them)
           meson setup build --buildtype=release --prefix="$PREFIX" --wrap-mode=nodownload \
-            -Dtests=disabled -Dharness=disabled -Dinit=none -Djemalloc=enabled -Dlcms2=enabled
+            -Dstrip=true -Dtests=disabled -Dharness=disabled -Dinit=none -Djemalloc=enabled -Dlcms2=enabled
           meson compile -C build
           DESTDIR="$GITHUB_WORKSPACE/stage" meson install -C build
 

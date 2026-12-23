@@ -95,7 +95,9 @@ options_for() {
     OPTS=()
     case "$1" in
         wayland)
-            OPTS=(-Dlibraries=true -Dscanner=true -Dtests=false -Ddocumentation=false -Ddtd_validation=false) ;;
+            # (icon_directory: libwayland-cursor compiles in prefix/share/icons otherwise; the system's is meant)
+            OPTS=(-Dlibraries=true -Dscanner=true -Dtests=false -Ddocumentation=false -Ddtd_validation=false
+                  -Dicon_directory=/usr/share/icons) ;;
         wayland-protocols)
             OPTS=(-Dtests=false) ;;
         libdrm)
@@ -185,8 +187,12 @@ build_one() { # index
     bld="$work/build/$name"
     stage="$work/stage/$name"
     rm -rf "$bld" "$stage"; mkdir -p "$stage"
+    # (no build path in what is built: file names in __FILE__ and in debug info are made relative, the prefix
+    # is named by a fixed word, and what is installed is stripped; the packer strips again and checks)
+    local pm="-ffile-prefix-map=$src=. -ffile-prefix-map=$bld=. -ffile-prefix-map=$prefix=/umbriel-deps-prefix"
+    CFLAGS="$pm ${CFLAGS:-}" CXXFLAGS="$pm ${CXXFLAGS:-}" \
     meson setup "$bld" "$src" --buildtype=release "--prefix=$prefix" --libdir=lib --wrap-mode=nodownload \
-        -Dwarning_level=0 "${OPTS[@]}"
+        -Dwarning_level=0 -Dstrip=true "${OPTS[@]}"
     meson compile -C "$bld"
     DESTDIR="$stage" meson install -C "$bld" --no-rebuild
 
