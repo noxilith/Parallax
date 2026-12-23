@@ -18,79 +18,23 @@ use calloop::channel::Sender;
 use serde_json::{json, Value};
 
 fn socket() -> Option<String> {
-    let (env, prefix) = if bedrock() { ("BEDROCK_SOCKET", "bedrock") } else { ("UMBRIEL_SOCKET", "umbriel") };
-    if let Some(s) = std::env::var(env).ok().filter(|s| !s.is_empty()) { return Some(s); }
+    if let Some(s) = std::env::var("UMBRIEL_SOCKET").ok().filter(|s| !s.is_empty()) { return Some(s); }
     let rt = std::env::var("XDG_RUNTIME_DIR").ok()?;
     let wd = std::env::var("WAYLAND_DISPLAY").ok().filter(|s| !s.is_empty())?;
     let name = wd.rsplit('/').next().unwrap_or(&wd).to_string();
-    Some(format!("{rt}/{prefix}-{name}.sock"))
+    Some(format!("{rt}/umbriel-{name}.sock"))
 }
 
-/// whether the shell is running on Bedrock, Parallax's own compositor (it says so in
-/// XDG_CURRENT_DESKTOP or sets BEDROCK_SOCKET). Bedrock answers Umbriel's requests on its own
-/// socket, so everything here works on it as it is; its settings are its own (not Umbriel's
-/// config.toml): `real()` tells the two apart
-pub fn bedrock() -> bool {
-    static B: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
-    *B.get_or_init(|| {
-        let named = std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.split(':').any(|p| p.eq_ignore_ascii_case("bedrock")))
-            || std::env::var("BEDROCK_SOCKET").is_ok_and(|s| !s.is_empty());
-        // (Bedrock's names left behind under another desktop: niri or Hyprland started from a
-        // Bedrock session, or a user manager that kept them. Their own word wins then, unless
-        // this display's Bedrock socket really answers. Minimising and the rest went to Bedrock)
-        let other = ["NIRI_SOCKET", "HYPRLAND_INSTANCE_SIGNATURE", "MANGO_INSTANCE_SIGNATURE", "SWAYSOCK", "DRIFTWM_SOCKET"].iter().any(|k| std::env::var(k).is_ok_and(|s| !s.is_empty()));
-        named && (!other || bedrock_answers())
-    })
-}
-
-/// this display's own Bedrock socket ($XDG_RUNTIME_DIR/bedrock-$WAYLAND_DISPLAY.sock) answers
-fn bedrock_answers() -> bool {
-    let (Ok(rt), Ok(wd)) = (std::env::var("XDG_RUNTIME_DIR"), std::env::var("WAYLAND_DISPLAY")) else { return false };
-    let own = format!("{rt}/bedrock-{}.sock", wd.rsplit('/').next().unwrap_or(&wd));
-    if std::env::var("BEDROCK_SOCKET").is_ok_and(|s| !s.is_empty() && s != own) { return false; }
-    UnixStream::connect(&own).is_ok()
-}
-
-/// The Bedrock that's running isn't the one installed: its program was replaced since it started
-/// (an update puts the new one in its place; the one running goes on till you log out). Its new
-/// keys and fixes aren't there yet: 8.0.3's Super+Alt+P did nothing for those who updated, till
-/// their next login, and nothing said why. Told by the running one's own program, which the
-/// system marks once its file is gone from the folder; a new one has to be there in its place
-#[cfg(target_os = "linux")]
-pub fn bedrock_outdated() -> bool {
-    if !bedrock() { return false; }
-    let Some(sock) = socket() else { return false };
-    let Ok(conn) = std::os::unix::net::UnixStream::connect(&sock) else { return false };
-    // (who listens on Bedrock's socket: the compositor itself)
-    let mut cred = libc::ucred { pid: 0, uid: 0, gid: 0 };
-    let mut len = std::mem::size_of::<libc::ucred>() as libc::socklen_t;
-    use std::os::fd::AsRawFd;
-    let rc = unsafe { libc::getsockopt(conn.as_raw_fd(), libc::SOL_SOCKET, libc::SO_PEERCRED, &mut cred as *mut _ as *mut libc::c_void, &mut len) };
-    if rc != 0 || cred.pid <= 0 { return false; }
-    let Ok(exe) = std::fs::read_link(format!("/proc/{}/exe", cred.pid)) else { return false };
-    exe_replaced(&exe.to_string_lossy())
-}
-#[cfg(not(target_os = "linux"))]
-pub fn bedrock_outdated() -> bool { false }
-
-/// a running program's own file, as /proc names it: gone from its folder ("… (deleted)") with
-/// another now there under its name
-fn exe_replaced(link: &str) -> bool {
-    link.strip_suffix(" (deleted)").is_some_and(|was| std::path::Path::new(was).is_file())
-}
-
-/// whether the shell is running on Umbriel or Bedrock (it says so in XDG_CURRENT_DESKTOP or sets
-/// UMBRIEL_SOCKET / BEDROCK_SOCKET, and its socket is there): their windows and workspaces
+/// whether the shell is running on Umbriel (it says so in XDG_CURRENT_DESKTOP or sets
+/// UMBRIEL_SOCKET, and its socket is there): its windows and workspaces, its config.toml, its
+/// `umbriel config` command
 pub fn here() -> bool {
     static HERE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *HERE.get_or_init(|| {
         let named = std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.split(':').any(|p| p.eq_ignore_ascii_case("umbriel")));
-        (named || std::env::var_os("UMBRIEL_SOCKET").is_some() || bedrock()) && socket().is_some_and(|s| std::path::Path::new(&s).exists())
+        (named || std::env::var_os("UMBRIEL_SOCKET").is_some()) && socket().is_some_and(|s| std::path::Path::new(&s).exists())
     })
 }
-
-/// Umbriel itself (not Bedrock): its config.toml, its `umbriel config` command
-pub fn real() -> bool { here() && !bedrock() }
 
 /// one request, its answer's `ok` part (None: no answer, or an `err`)
 fn ask(req: &Value) -> Option<Value> {
@@ -104,64 +48,11 @@ fn ask(req: &Value) -> Option<Value> {
     v.as_object().filter(|o| o.contains_key("ok")).map(|o| o["ok"].clone())
 }
 
-/// Bedrock: the screens showing another's picture, {"DP-2": "DP-1"} (an older Bedrock: none)
-pub fn mirrors() -> Value { ask(&json!({"cmd": "mirrors"})).filter(|v| v.is_object()).unwrap_or_else(|| json!({})) }
 
-/// Bedrock: `name` set to show `of`'s picture ("" its own again); Err: why not, in Bedrock's words
-pub fn set_mirror(name: &str, of: &str) -> Result<(), String> {
-    let req = json!({"cmd": "mirror", "output": name, "of": of});
-    let mut s = UnixStream::connect(socket().ok_or_else(|| crate::i18n::tr("Bedrock isn't answering").to_string())?).map_err(|e| e.to_string())?;
-    let _ = s.set_read_timeout(Some(Duration::from_secs(10)));
-    s.write_all(format!("{req}\n").as_bytes()).map_err(|e| e.to_string())?;
-    let mut line = String::new();
-    BufReader::new(s).read_line(&mut line).map_err(|e| e.to_string())?;
-    let v: Value = serde_json::from_str(line.trim()).map_err(|_| crate::i18n::tr("Bedrock gave no answer (log out and in for the new Bedrock)").to_string())?;
-    match v.get("err").and_then(|e| e.as_str()) {
-        // (a Bedrock from before mirroring: it doesn't know the word)
-        Some(e) if e.contains("unknown") => Err(crate::i18n::tr("This Bedrock can't mirror yet: log out and in").to_string()),
-        Some(e) => Err(e.to_string()),
-        None => Ok(()),
-    }
-}
 
-/// Bedrock: the screen the pointer is on, asked now. The focused workspace's screen is the one the
-/// keys work on, and in Desktop mode those stay with their window when the pointer goes over to
-/// the other screen: every menu opened there, away from the pointer
-pub fn pointer_screen() -> Option<String> {
-    if !bedrock() { return None; }
-    let v = ask(&json!({ "cmd": "outputs" }))?;
-    v["outputs"].as_array().or(v.as_array())?.iter().find(|o| o["focused"].as_bool() == Some(true))?["name"].as_str().map(str::to_string)
-}
 
-/// Bedrock: a window's picture (window-shot), at most w × h; the PPM's bytes (its file deleted)
-pub fn window_shot(name: &str, w: u32, h: u32) -> Option<Vec<u8>> {
-    let v = ask(&json!({ "cmd": "window-shot", "id": name, "w": w, "h": h }))?;
-    let path = v["path"].as_str()?.to_string();
-    // (only a file of Bedrock's in the runtime folder is read and deleted)
-    let dir = std::env::var("XDG_RUNTIME_DIR").ok()?;
-    let p = std::path::Path::new(&path);
-    if p.parent() != Some(std::path::Path::new(&dir)) || !p.file_name()?.to_string_lossy().starts_with("bedrock-shot-") { return None; }
-    let bytes = std::fs::read(p).ok();
-    let _ = std::fs::remove_file(p);
-    bytes
-}
 
-/// Bedrock: the windows an app can be shown, by the name screen sharing has for each: (window, app)
-pub fn shared_windows() -> BTreeMap<String, (String, String)> {
-    let v = ask(&json!({ "cmd": "windows" })).unwrap_or_default();
-    v["windows"].as_array().or(v.as_array()).into_iter().flatten().filter_map(|w| {
-        let share = w["share"].as_str().filter(|x| !x.is_empty())?;
-        Some((share.to_string(), (w["id"].as_str()?.to_string(), w["app_id"].as_str().unwrap_or("").to_string())))
-    }).collect()
-}
 
-/// Bedrock: what the window about an app's shortcuts says (`app-shortcuts-answer`…), on a thread
-pub fn app_shortcuts(what: &'static str, fields: Value) {
-    if !bedrock() { return; }
-    let mut req = fields;
-    req["cmd"] = what.into();
-    std::thread::spawn(move || { let _ = ask(&req); });
-}
 
 /// one of Umbriel's actions with its fields (`window-close` and `{"window": "…"}`), on a thread:
 /// nothing waits for it
@@ -338,7 +229,6 @@ pub fn window_state(id: u64) -> Option<(bool, bool)> {
 }
 /// a value of Umbriel's config for now (until it exits), or (None) back to the file's
 pub fn override_conf(key: &str, value: Option<&str>) {
-    if bedrock() { return; }
     let mut c = std::process::Command::new("umbriel");
     // (a TOML value: words in quotes)
     match value { Some(v) => { c.args(["config", "set", key, &format!("\"{v}\"")]); } None => { c.args(["config", "unset", key]); } }
@@ -377,14 +267,6 @@ pub fn window_pids(ids: &[u64]) -> Vec<i32> {
         .filter_map(|w| w["pid"].as_i64().filter(|p| *p > 1).map(|p| p as i32)).collect()
 }
 
-/// Bedrock's keys in force now, as (key, action): its own defaults with Parallax's and yours over
-/// them. None from a Bedrock without the request (an older one)
-/// (the key, what it does, and whether that's for a tap of it alone)
-pub fn bedrock_binds() -> Option<Vec<(String, String, bool)>> {
-    let l = ask(&json!({ "cmd": "binds" }))?;
-    let l = l.as_array()?;
-    Some(l.iter().filter_map(|b| Some((b["key"].as_str()?.to_string(), b["action"].as_str()?.to_string(), b["tap"].as_bool() == Some(true)))).collect())
-}
 
 /// the windows as (id, app id, title, focused): the launcher's list of them
 pub fn windows() -> Vec<(u64, String, String, bool)> {
@@ -397,17 +279,6 @@ pub fn windows() -> Vec<(u64, String, String, bool)> {
 
 #[cfg(test)]
 mod tests {
-    #[test]
-    fn a_replaced_program_is_told() {
-        let me = std::env::current_exe().unwrap();
-        let me = me.to_string_lossy();
-        // (its file still there under that name: another was put in its place)
-        assert!(super::exe_replaced(&format!("{me} (deleted)")));
-        // (as it is; or gone for good, with nothing in its place: not "an update")
-        assert!(!super::exe_replaced(&me));
-        assert!(!super::exe_replaced("/nonexistent/bedrock (deleted)"));
-    }
-
     use serde_json::json;
 
     #[test]

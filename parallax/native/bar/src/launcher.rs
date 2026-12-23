@@ -58,73 +58,16 @@ pub fn load(kind: Kind) -> Vec<Entry> {
 fn windows() -> Vec<Entry> {
     let mut out = Vec::new();
     let mk = |title: String, app: String, act: Do| Entry { cats: String::new(), id: String::new(), name: if title.is_empty() { app.clone() } else { title }, sub: app.clone(), keywords: String::new(), icon: desktop_icon(&app).unwrap_or_else(|| app.to_lowercase()), glyph: None, act };
-    if crate::hypr::here() {
-        if let Ok(o) = Command::new("hyprctl").args(["clients", "-j"]).output() {
-            let mut list: Vec<serde_json::Value> = serde_json::from_slice(&o.stdout).unwrap_or_default();
-            list.retain(|c| c["workspace"]["id"].as_i64().is_some_and(|i| i > 0));
-            list.sort_by_key(|c| c["focusHistoryID"].as_i64().unwrap_or(99));
-            for c in list {
-                // (an address is hex, nothing else: it goes into a command)
-                let addr = c["address"].as_str().unwrap_or("").to_string();
-                let Some(id) = addr.strip_prefix("0x").and_then(|h| u64::from_str_radix(h, 16).ok()) else { continue };
-                out.push(mk(c["title"].as_str().unwrap_or("").into(), c["class"].as_str().unwrap_or("").into(),
-                    Do::Cmd(vec!["sh".into(), "-c".into(), "hyprctl dispatch \"hl.dsp.focus({ window = 'address:$1' })\" | grep -q ok || hyprctl dispatch focuswindow \"address:$1\"".into(), "_".into(), format!("0x{id:x}")])));
-            }
-        }
-        return out;
-    }
-    // (DriftWM: its windows from its socket, picked through `driftwm msg`; its ids one less)
-    if crate::drift::here() {
-        let mut list = crate::drift::windows();
-        list.sort_by_key(|w| !w.3);
-        for (id, app, title, _) in list {
-            if crate::niri::helper_window(&app) { continue; }
-            out.push(mk(title, app, Do::Cmd(vec!["driftwm".into(), "msg".into(), "focus".into(), "--id".into(), id.saturating_sub(1).to_string()])));
-        }
-        return out;
-    }
     // (Umbriel: its windows from its socket, picked through `umbriel msg`)
     if crate::umbriel::here() {
         let mut list = crate::umbriel::windows();
         list.sort_by_key(|w| !w.3);
         for (id, app, title, _) in list {
-            if crate::niri::helper_window(&app) { continue; }
+            if crate::wm::helper_window(&app) { continue; }
             let Some(name) = crate::umbriel::window_name(id) else { continue };
-            // (Bedrock answers Umbriel's actions on its own socket, through its own command)
-            let prog = if crate::umbriel::bedrock() { "bedrock" } else { "umbriel" };
-            out.push(mk(title, app, Do::Cmd(vec![prog.into(), "msg".into(), "window-focus".into(), name])));
+            out.push(mk(title, app, Do::Cmd(vec!["umbriel".into(), "msg".into(), "window-focus".into(), name])));
         }
         return out;
-    }
-    // (sway: its windows from its tree, picked through swaymsg)
-    if crate::sway::here() {
-        let mut list = crate::sway::windows();
-        list.sort_by_key(|w| !w.3);
-        for (id, app, title, _) in list {
-            if crate::niri::helper_window(&app) { continue; }
-            out.push(mk(title, app, Do::Cmd(vec!["swaymsg".into(), format!("[con_id={id}] focus")])));
-        }
-        return out;
-    }
-    // (mango: its windows from its socket, picked through mmsg)
-    if crate::mango::here() {
-        let mut list = crate::mango::windows();
-        list.sort_by_key(|w| !w.3);
-        for (id, app, title, _) in list {
-            if crate::niri::helper_window(&app) { continue; }
-            out.push(mk(title, app, Do::Cmd(vec!["mmsg".into(), "dispatch".into(), "focusid".into(), format!("client,{id}")])));
-        }
-        return out;
-    }
-    if let Ok(o) = Command::new("niri").args(["msg", "-j", "windows"]).output() {
-        let mut list: Vec<serde_json::Value> = serde_json::from_slice(&o.stdout).unwrap_or_default();
-        list.sort_by_key(|w| !w["is_focused"].as_bool().unwrap_or(false));
-        for w in list {
-            if crate::niri::helper_window(w["app_id"].as_str().unwrap_or("")) { continue; }
-            let id = w["id"].as_u64().unwrap_or(0);
-            out.push(mk(w["title"].as_str().unwrap_or("").into(), w["app_id"].as_str().unwrap_or("").into(),
-                Do::Cmd(vec!["niri".into(), "msg".into(), "action".into(), "focus-window".into(), "--id".into(), id.to_string()])));
-        }
     }
     out
 }
@@ -138,107 +81,14 @@ fn parallax_says(args: &[&str]) -> String {
     c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
 }
 
-/// what a keybind does, in words: its own title, else its action made readable
-fn says(action: &str) -> String {
-    let words: Vec<String> = action.split('"').enumerate().filter(|(i, _)| i % 2 == 1).map(|(_, w)| w.to_string()).collect();
-    let first = action.split_whitespace().next().unwrap_or("");
-    let cap = |t: &str| { let mut c = t.chars(); c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default() };
-    if first == "spawn" || first == "spawn-sh" {
-        // (Parallax's own: "Open <menu>"; another program: "Run <it>")
-        if words.first().is_some_and(|w| w.ends_with("/parallax") || w == "parallax") {
-            let rest: Vec<&str> = words.iter().skip(1).map(String::as_str).collect();
-            return parallax_says(&rest);
-        }
-        return crate::i18n::trf("Run {}", &[&(words.first().map(|w| w.rsplit('/').next().unwrap_or(w).to_string()).unwrap_or_default())]);
-    }
-    cap(&first.replace('-', " "))
-}
 
-/// the keybinds: niri's config (keybinds.kdl and config.kdl), Hyprland's from hyprctl
-/// the keys sway, DriftWM or Umbriel has now: (its keys, what it does), for Settings' list
-pub fn wm_keys() -> Vec<(String, String)> {
-    if !crate::sway::here() && !crate::drift::here() && !crate::umbriel::here() { return Vec::new(); }
-    keys().into_iter().map(|e| (e.sub, e.name)).collect()
-}
 
 fn keys() -> Vec<Entry> {
     let mut out = Vec::new();
     let mk = |keys: String, what: String| Entry { cats: String::new(), id: String::new(), name: what, sub: keys, keywords: String::new(), icon: String::new(), glyph: Some(("\u{e312}".into(), 1)), act: Do::Nothing };
-    if crate::hypr::here() {
-        if let Ok(o) = Command::new("hyprctl").args(["binds", "-j"]).output() {
-            if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&o.stdout) {
-                for b in v.as_array().into_iter().flatten() {
-                    let m = b["modmask"].as_u64().unwrap_or(0);
-                    let mut k = Vec::new();
-                    for (bit, name) in [(64, "Super"), (4, "Ctrl"), (8, "Alt"), (1, "Shift")] { if m & bit != 0 { k.push(name.to_string()); } }
-                    k.push(b["key"].as_str().unwrap_or("").to_string());
-                    let arg = b["arg"].as_str().unwrap_or("");
-                    let mono = arg.split_whitespace().next().is_some_and(|w| w == "parallax" || w.ends_with("/parallax"));
-                    let desc = b["description"].as_str().filter(|d| !d.is_empty()).map(String::from)
-                        .or_else(|| mono.then(|| parallax_says(&arg.split_whitespace().skip(1).collect::<Vec<_>>())))
-                        .unwrap_or_else(|| format!("{} {}", b["dispatcher"].as_str().unwrap_or(""), b["arg"].as_str().unwrap_or("")).trim().to_string());
-                    out.push(mk(k.join("+"), desc));
-                }
-            }
-        }
-        return out;
-    }
-    // (sway: the keys in its config as it read it, $variables filled in)
-    if crate::sway::here() {
-        for (keys, cmd) in crate::sway::bindings() {
-            let k: Vec<String> = keys.split('+').map(|p| match p.to_lowercase().as_str() {
-                "mod4" | "super" | "logo" => "Super".into(), "mod1" | "alt" => "Alt".into(), "ctrl" | "control" => "Ctrl".into(), "shift" => "Shift".into(),
-                _ => { let mut c = p.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str()) }
-            }).collect();
-            let words: Vec<&str> = cmd.split_whitespace().collect();
-            let run = words.first().is_some_and(|w| *w == "exec");
-            let mono = run && words.get(1).is_some_and(|w| *w == "parallax" || w.ends_with("/parallax"));
-            let desc = if mono { parallax_says(&words[2..]) } else if run { words[1..].join(" ") } else { cmd.clone() };
-            out.push(mk(k.join("+"), desc));
-        }
-        return out;
-    }
-    // (DriftWM: its keys as it has them now, its own and the config's, from its socket)
-    if crate::drift::here() {
-        if let Ok(o) = Command::new("driftwm").args(["msg", "--json", "bindings"]).output() {
-            if let Ok(v) = serde_json::from_slice::<serde_json::Value>(&o.stdout) {
-                let b = &v["Ok"]["Bindings"];
-                let modk = match b["mod_key"].as_str().unwrap_or("super") { "alt" => "Alt", "mod3" => "Mod3", _ => "Super" };
-                for k in b["keys"].as_array().into_iter().flatten() {
-                    let (Some(t), Some(a)) = (k["trigger"].as_str(), k["action"].as_str()) else { continue };
-                    let keys: Vec<String> = t.split('+').map(|p| match p.to_lowercase().as_str() {
-                        "mod" => modk.to_string(), "super" | "logo" => "Super".into(), "ctrl" | "control" => "Ctrl".into(), "alt" => "Alt".into(), "shift" => "Shift".into(),
-                        _ => { let mut c = p.chars(); c.next().map_or(String::new(), |f| f.to_uppercase().collect::<String>() + c.as_str()) }
-                    }).collect();
-                    let words: Vec<&str> = a.split_whitespace().collect();
-                    // (a command of Parallax's said as Parallax says it; DriftWM's actions as they're named)
-                    let run = words.first().is_some_and(|w| *w == "spawn" || *w == "exec");
-                    let mono = run && words.get(1).is_some_and(|w| *w == "parallax" || w.ends_with("/parallax"));
-                    let desc = if mono { parallax_says(&words[2..]) } else if run { words[1..].join(" ") } else { a.replace('-', " ") };
-                    out.push(mk(keys.join("+"), desc));
-                }
-            }
-        }
-        return out;
-    }
     // (Umbriel: its keys as it has them now, from the config it runs (`umbriel config get`):
     // "Mod+Shift+Q" = "window-close", or a table with its action)
-    // (Bedrock: the keys it has in force (its own defaults, Parallax's keymap and yours over them),
-    // not niri's list: that named keys Bedrock doesn't have, and missed ones it does (#29). An older
-    // Bedrock without the request: Parallax's keymap, read below as on niri)
-    if let Some(binds) = crate::umbriel::bedrock().then(crate::umbriel::bedrock_binds).flatten() {
-        for (k, a, tap) in binds {
-            let words: Vec<&str> = a.split_whitespace().collect();
-            let run = words.first().is_some_and(|w| *w == "spawn");
-            let mono = run && words.get(1).is_some_and(|w| *w == "parallax" || w.ends_with("/parallax"));
-            let said = a.replace('-', " ");
-            let mut c = said.chars();
-            let desc = if mono { parallax_says(&words[2..]) } else if run { words[1..].join(" ") } else { c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default() };
-            out.push(mk(k, if tap { crate::i18n::trf("{} (pressed and let go on its own)", &[&desc]) } else { desc }));
-        }
-        return out;
-    }
-    if crate::umbriel::real() {
+    if crate::umbriel::here() {
         let get = |k: &str| Command::new("umbriel").args(["config", "get", k, "--json"]).output().ok().and_then(|o| serde_json::from_slice::<serde_json::Value>(&o.stdout).ok()).map(|v| v["value"].clone()).unwrap_or_default();
         let modk = match get("general.mod_key").as_str().unwrap_or("Super").to_lowercase().as_str() { "alt" => "Alt", "ctrl" | "control" => "Ctrl", "shift" => "Shift", _ => "Super" };
         if let Some(binds) = get("keybinds").as_object() {
@@ -257,42 +107,6 @@ fn keys() -> Vec<Entry> {
             }
         }
         return out;
-    }
-    let home = std::env::var("HOME").unwrap_or_default();
-    // (mango: its keys are made from its own copy of the niri keymap, the one Settings changes;
-    // before that copy is made, from niri's, or the keymap Parallax installs)
-    let mut files = vec![format!("{home}/.config/niri/config/keybinds.kdl"), format!("{home}/.config/niri/config.kdl")];
-    // (a keybinds.kdl that niri's config doesn't include (a config of your own, or one put in a
-    // single file for an older niri): not niri's keys, the shortcuts in it were listed all the same)
-    if std::fs::read_to_string(&files[1]).is_ok_and(|t| !t.lines().any(|l| { let l = l.trim(); l.starts_with("include") && l.contains("config/keybinds.kdl") })) { files.remove(0); }
-    let mango = crate::mango::here();
-    if mango {
-        let conf = std::env::var("XDG_CONFIG_HOME").ok().filter(|c| !c.is_empty()).unwrap_or_else(|| format!("{home}/.config"));
-        let mine = format!("{conf}/mango/parallax/keymap.kdl");
-        files = if std::path::Path::new(&mine).is_file() { vec![mine] } else {
-            let mut f = vec![format!("{conf}/niri/config/keybinds.kdl")];
-            if let Some(d) = crate::makepal::shell_dir() {
-                for k in ["../install/niri-keybinds.kdl", "../../config/niri/config/keybinds.kdl"] { f.push(d.join(k).to_string_lossy().to_string()); }
-            }
-            f.push(format!("{home}/.local/share/parallax/install/niri-keybinds.kdl"));
-            f
-        };
-    }
-    for f in files {
-        if mango && !out.is_empty() { break; }
-        let Ok(text) = std::fs::read_to_string(&f) else { continue };
-        for line in text.lines() {
-            let l = line.trim();
-            if l.starts_with("//") { continue; }
-            // "Mod+T hotkey-overlay-title=\"…\" allow-when-locked=true { action …; }"
-            let (Some(open), Some(close)) = (l.find('{'), l.rfind('}')) else { continue };
-            let head = &l[..open];
-            let keys = head.split_whitespace().next().unwrap_or("");
-            if !keys.contains('+') && !keys.starts_with("XF86") && !keys.starts_with("Print") { continue; }
-            let title = head.split("hotkey-overlay-title=\"").nth(1).and_then(|t| t.split('"').next()).map(String::from);
-            let action = l[open + 1..close].trim().trim_end_matches(';');
-            out.push(mk(keys.to_string(), title.unwrap_or_else(|| says(action))));
-        }
     }
     out
 }
@@ -492,12 +306,7 @@ fn emoji() -> Vec<Entry> {
 
 fn power() -> Vec<Entry> {
     let e = |name: &str, sub: &str, g: &str, act: Do| Entry { cats: String::new(), id: String::new(), name: name.into(), sub: sub.into(), keywords: String::new(), icon: String::new(), glyph: Some((g.into(), 1)), act };
-    let quit = if crate::mango::here() { vec!["mmsg".into(), "dispatch".into(), "quit".into()] }
-        else if crate::drift::here() { vec!["driftwm".into(), "msg".into(), "action".into(), "quit".into()] }
-        else if crate::sway::here() { vec!["swaymsg".into(), "exit".into()] }
-        else if crate::umbriel::bedrock() { vec!["bedrock".into(), "msg".into(), "quit".into()] }
-        else if crate::umbriel::here() { vec!["umbriel".into(), "msg".into(), "session-quit".into(), "skip-confirmation".into()] }
-        else if crate::hypr::here() { vec!["hyprctl".into(), "dispatch".into(), "hl.dsp.exit()".into()] } else { vec!["niri".into(), "msg".into(), "action".into(), "quit".into(), "--skip-confirmation".into()] };
+    let quit = vec!["umbriel".into(), "msg".into(), "session-quit".into(), "skip-confirmation".into()];
     vec![
         e("Lock", "Your session stays as it is", "\u{e897}", Do::Lock),
         e("Log out", "Back to the login screen", "\u{e9ba}", Do::Cmd(quit)),

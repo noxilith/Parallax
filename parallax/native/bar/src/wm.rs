@@ -1,11 +1,10 @@
-//! niri's event stream (its IPC socket), read on a thread of its own; the state it describes.
+//! The windows and workspaces of the compositor, as the shell keeps them: Umbriel's snapshots are
+//! turned into niri-shaped events (umbriel.rs), and this is the state they describe.
 
 use std::collections::HashMap;
-use std::io::{BufRead, BufReader, Write};
-use std::os::unix::net::UnixStream;
+use std::io::Write;
 use std::time::Duration;
 
-use calloop::channel::Sender;
 use serde_json::Value;
 
 pub type Event = Value;
@@ -140,19 +139,6 @@ impl State {
         })
     }
 
-    /// a window wholly over this box (logical, on `output`'s active workspace), with room to spare
-    /// (48 px each side: where a tile sits is known only about so well): what's in the box can't be seen
-    /// (`tiled_only`: floating windows don't count. Hyprland says nothing while one is dragged, so
-    /// where it was last told of is no proof it's still there; tiled ones move only with an event)
-    pub fn hides(&self, output: &str, x: f64, y: f64, w: f64, h: f64, tiled_only: bool) -> bool {
-        let Some(ws) = self.workspaces.iter().find(|z| z.output.as_deref() == Some(output) && z.active) else { return false };
-        // (a little in from its edges: what a rounded window corner leaves uncovered)
-        let t = 24.0;
-        self.windows.iter().filter(|(_, win)| win.1 == Some(ws.id)).any(|(id, _)| match self.tiles.get(id) {
-            Some((Some([px, py, sw, sh]), floating)) if !(tiled_only && *floating) => px + t <= x && py + t <= y && px + sw - t >= x + w && py + sh - t >= y + h,
-            _ => false,
-        })
-    }
 
     /// a window as big as the whole screen (w × h) on `output`'s workspace now: fullscreen there
     pub fn covers(&self, output: &str, w: f64, h: f64) -> bool {
@@ -230,50 +216,23 @@ impl State {
     }
 }
 
-fn connect() -> Option<UnixStream> {
-    UnixStream::connect(std::env::var_os("NIRI_SOCKET")?).ok()
-}
 
-/// niri's events into `tx`, for good (connected again if niri goes away and comes back)
-pub fn listen(tx: Sender<Event>) {
-    std::thread::spawn(move || loop {
-        if let Some(mut s) = connect() {
-            if s.write_all(b"\"EventStream\"\n").is_ok() {
-                for line in BufReader::new(s).lines() {
-                    let Ok(line) = line else { break };
-                    if let Ok(v) = serde_json::from_str::<Value>(&line) {
-                        if v.get("Ok").is_some() { continue; }
-                        if tx.send(v).is_err() { return; }
-                    }
-                }
-            }
-        }
-        std::thread::sleep(Duration::from_secs(2));
-    });
-}
 
-pub fn focus_workspace(id: u64) {
-    if let Some(mut s) = connect() {
-        let _ = s.write_all(format!("{{\"Action\":{{\"FocusWorkspace\":{{\"reference\":{{\"Id\":{id}}}}}}}}}\n").as_bytes());
-    }
-}
 
 /// a helper's window that's never one of yours: KDE's xwaylandvideobridge (screen sharing for X11
-/// apps). Plasma hides it; niri (through xwayland-satellite), mango and Hyprland show it as a black
+/// apps). Plasma hides it; Umbriel shows it as a black
 /// window. Left out of the taskbar, the dock, Alt+Tab and search
 pub fn helper_window(app_id: &str) -> bool {
     app_id.to_ascii_lowercase().contains("xwaylandvideobridge")
 }
 
-/// xwaylandvideobridge on niri, mango or Hyprland: autostarted at every login (its XDG autostart entry), it
+/// xwaylandvideobridge on Umbriel: autostarted at every login (its XDG autostart entry), it
 /// shows only a black window there that can't be closed, and screen sharing works without it. Kept
 /// out of these sessions: NotShowIn= on a copy in ~/.config/autostart (Plasma and other desktops
 /// still start it; deleting the copy undoes it), and stopped now, for a while after login (it can
-/// start after the shell). Hyprland too since 7.1.10: it was left for window rules to hide, but
-/// Parallax sets none, and on Fedora (KDE spins, Nobara, Bazzite ship it) it stayed a black
-/// window nothing could close
+/// start after the shell)
 pub fn keep_out_video_bridge() {
-    if !crate::hypr::here() && std::env::var_os("NIRI_SOCKET").is_none() && !crate::mango::here() && !crate::drift::here() && !crate::sway::here() && !crate::umbriel::here() { return; }
+    if !crate::umbriel::here() { return; }
     std::thread::spawn(|| {
         let home = std::env::var("HOME").unwrap_or_default();
         let cfg = std::env::var("XDG_CONFIG_HOME").ok().filter(|s| !s.is_empty()).unwrap_or(format!("{home}/.config"));
@@ -294,7 +253,7 @@ pub fn keep_out_video_bridge() {
             let copied = !std::path::Path::new(&mine).exists();
             let text = std::fs::read_to_string(&mine).or_else(|_| std::fs::read_to_string(from.get(n).cloned().unwrap_or_default())).unwrap_or_default();
             if text.is_empty() { continue; }
-            if let Some(t) = not_show_in(&text, &["niri", "Niri", "mango", "Hyprland"]) {
+            if let Some(t) = not_show_in(&text, &["Umbriel"]) {
                 let _ = std::fs::create_dir_all(format!("{cfg}/autostart"));
                 if std::fs::write(&mine, &t).is_err() { continue; }
                 // (the names added, noted where the installer notes other shells' (migrate.sh): a
@@ -323,7 +282,7 @@ pub fn keep_out_video_bridge() {
 pub fn stop_video_bridge() {
     use std::sync::atomic::{AtomicU64, Ordering};
     static LAST: AtomicU64 = AtomicU64::new(0);
-    if !crate::hypr::here() && std::env::var_os("NIRI_SOCKET").is_none() && !crate::mango::here() && !crate::drift::here() && !crate::sway::here() && !crate::umbriel::here() { return; }
+    if !crate::umbriel::here() { return; }
     let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0);
     if now.saturating_sub(LAST.swap(now, Ordering::Relaxed)) < 3 { return; }
     std::thread::spawn(|| { stop_bridge_now(); std::thread::sleep(Duration::from_secs(2)); stop_bridge_now(); });
@@ -379,12 +338,12 @@ mod bridge_tests {
     #[test]
     fn not_show_in_adds() {
         let a = "[Desktop Entry]\nName=X\nExec=xwaylandvideobridge\n\n[Desktop Action a]\nName=A\n";
-        let b = not_show_in(a, &["niri", "Niri", "mango"]).unwrap();
-        assert_eq!(b, "[Desktop Entry]\nNotShowIn=niri;Niri;mango;\nName=X\nExec=xwaylandvideobridge\n\n[Desktop Action a]\nName=A\n");
-        assert!(not_show_in(&b, &["niri", "Niri", "mango"]).is_none());
-        let c = not_show_in("[Desktop Entry]\nNotShowIn=GNOME\nName=X\n", &["niri"]).unwrap();
-        assert_eq!(c, "[Desktop Entry]\nNotShowIn=GNOME;niri;\nName=X\n");
-        assert_eq!(not_shown(&c), ["GNOME", "niri"]);
+        let b = not_show_in(a, &["Umbriel"]).unwrap();
+        assert_eq!(b, "[Desktop Entry]\nNotShowIn=Umbriel;\nName=X\nExec=xwaylandvideobridge\n\n[Desktop Action a]\nName=A\n");
+        assert!(not_show_in(&b, &["Umbriel"]).is_none());
+        let c = not_show_in("[Desktop Entry]\nNotShowIn=GNOME\nName=X\n", &["Umbriel"]).unwrap();
+        assert_eq!(c, "[Desktop Entry]\nNotShowIn=GNOME;Umbriel;\nName=X\n");
+        assert_eq!(not_shown(&c), ["GNOME", "Umbriel"]);
         assert!(not_shown("[Desktop Entry]\nName=X\n[Desktop Action a]\nNotShowIn=KDE;\n").is_empty());
         assert!(bridge_name("xwaylandvideobridge", "") && bridge_name("/usr/bin/xwaylandvideobridge", "/usr/bin/xwaylandvideobridge"));
         assert!(bridge_name("/nix/store/abc-xwaylandvideobridge-0.4/bin/.xwaylandvideobridge-wrapped", "") && bridge_name("x", "/nix/store/abc/bin/.xwaylandvideobridge-wrapped"));

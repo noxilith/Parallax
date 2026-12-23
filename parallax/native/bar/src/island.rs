@@ -210,7 +210,7 @@ pub struct Data {
     pub game: bool, pub night: bool, pub awake: bool,
     pub hms: (u32, u32, u32), pub date: (String, String),
     pub weather: Option<Weather>,
-    pub ws: Vec<crate::niri::Workspace>,
+    pub ws: Vec<crate::wm::Workspace>,
     pub title: String, pub media: String, pub layout: String,
     pub battery: Option<(f32, bool)>,
     pub apps: Vec<crate::desk::App>,
@@ -420,7 +420,7 @@ impl Data {
         let (hms, d1, d2) = crate::stats::clock_parts();
         Data { cpu: 12, mem: 48, gpu: 30, temp: 52.0, notes: 2, dnd: false, net: "wifi".into(), volume: Some((0.6, false)), game: false, night: false, awake: false, hms, date: (d1, d2),
             weather: Some(Weather { temp: 18.0, code: 2, day: true, feels: 16.0, city: String::new(), hours: Vec::new(), rain: Vec::new(), days: Vec::new() }),
-            ws: (1..=4u64).map(|i| crate::niri::Workspace { id: 1_000_000 + i, idx: i, output: None, active: i == 2, focused: i == 2, has_windows: i <= 3 }).collect(),
+            ws: (1..=4u64).map(|i| crate::wm::Workspace { id: 1_000_000 + i, idx: i, output: None, active: i == 2, focused: i == 2, has_windows: i <= 3 }).collect(),
             title: "Notes — Text editor".into(), media: "Song title".into(), layout: "English (US)".into(), battery: Some((0.72, false)), apps: Vec::new(), tray: 0, vram: 24, gtemp: 55.0,
             artist: "Artist".into(), art: false, app: ("Text editor".into(), "org.gnome.TextEditor".into()), bt: Some((true, 1)), bar_id: usize::MAX, hover: None,
             pl: Some(Play { title: "Song title".into(), artist: "Artist".into(), playing: true, frac: Some(0.4), there: true, art: String::new() }), ..Default::default() }
@@ -523,7 +523,7 @@ thread_local! {
 
 /// stockings: another workspace lit sets the new one swinging on its hook and the old one too,
 /// the other way and less, as if brushed past on the way
-fn ws_swing_note(d: &Data, list: &[&crate::niri::Workspace], anim: &str) {
+fn ws_swing_note(d: &Data, list: &[&crate::wm::Workspace], anim: &str) {
     if !ws_live(d, anim) { return; }
     let Some(now) = list.iter().find(|w| w.active).map(|w| w.id) else { return };
     let was = WS_LIT.with(|l| l.borrow_mut().insert(d.bar_id, now));
@@ -639,7 +639,7 @@ fn ws_key(d: &Data, id: u64) -> usize { d.bar_id.wrapping_mul(100_003).wrapping_
 fn ws_live(d: &Data, anim: &str) -> bool { d.bar_id != usize::MAX && anim != "none" && crate::draw::animations_on() }
 
 /// the marks of `list` as they are now, the ones on their way out among them
-fn ws_marks(st: &str, list: &[&crate::niri::Workspace], d: &Data, anim: &str) -> Vec<WsMark> {
+fn ws_marks(st: &str, list: &[&crate::wm::Workspace], d: &Data, anim: &str) -> Vec<WsMark> {
     let none = Color::TRANSPARENT;
     let look = |a: bool, b: bool| ws_look(st, a, b, none, none, none, none);
     if !ws_live(d, anim) {
@@ -1186,7 +1186,7 @@ fn module(p: &mut Painter, mut pm: Option<&mut PixmapMut>, name: &str, x: f32, m
             // pills, lines, squares, rings or bubbles; the empty ones left out when asked
             let st = spec.ws_style();
             let hide = spec.on("ws.hideEmpty", false);
-            let list: Vec<&crate::niri::Workspace> = d.ws.iter().filter(|w| !hide || w.active || w.has_windows).collect();
+            let list: Vec<&crate::wm::Workspace> = d.ws.iter().filter(|w| !hide || w.active || w.has_windows).collect();
             let numbered = matches!(st.as_str(), "numbers" | "numberPills" | "bubbles");
             ws_label_set(spec);
             let lines = spec.on("ws.dividers", false);
@@ -2042,7 +2042,7 @@ fn module_v(p: &mut Painter, mut pm: Option<&mut PixmapMut>, name: &str, y: f32,
             // (each mark turned to lie down the bar: a long pill is long down it; a numbered one as it is)
             let st = spec.ws_style();
             let hide = spec.on("ws.hideEmpty", false);
-            let list: Vec<&crate::niri::Workspace> = d.ws.iter().filter(|w| !hide || w.active || w.has_windows).collect();
+            let list: Vec<&crate::wm::Workspace> = d.ws.iter().filter(|w| !hide || w.active || w.has_windows).collect();
             let numbered = matches!(st.as_str(), "numbers" | "numberPills" | "bubbles");
             ws_label_set(spec);
             let lines = spec.on("ws.dividers", false);
@@ -2514,7 +2514,7 @@ mod star_test {
         let mut p = Painter::new();
         for (row, anim) in anims.iter().enumerate() {
             let spec = Spec::of(&serde_json::json!({"bar": {"style": "island", "workspaces": "stars", "ws": {"anim": anim}}}));
-            let data = |lit: u64| Data { ws: (1..=4u64).map(|i| crate::niri::Workspace { id: 70 + i, idx: i, output: None, active: i == lit, focused: i == lit, has_windows: i <= 3 }).collect(), bar_id: 900 + row, ..Data::sample() };
+            let data = |lit: u64| Data { ws: (1..=4u64).map(|i| crate::wm::Workspace { id: 70 + i, idx: i, output: None, active: i == lit, focused: i == lit, has_windows: i <= 3 }).collect(), bar_id: 900 + row, ..Data::sample() };
             let at = |p: &mut Painter, lit: u64| { let mut pm = Pixmap::new(cw, ch).unwrap(); sample_of(p, &mut pm.as_mut(), ch as f32 / 2.0, s, &spec, &data(lit)); pm };
             let mut last = at(&mut p, 1);
             for f in 0..8 {

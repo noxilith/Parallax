@@ -41,7 +41,7 @@ fn procs() -> HashMap<i32, Proc> {
 }
 
 /// programs a window's app is never climbed into (what it was started from)
-const KEEP: &[&str] = &["systemd", "init", "dbus-daemon", "dbus-broker", "Hyprland", "niri", "mango", "sway", "kwin_wayland", "gamescope", "parallax-bar", "quickshell",
+const KEEP: &[&str] = &["systemd", "init", "dbus-daemon", "dbus-broker", "umbriel", "kwin_wayland", "gamescope", "parallax-bar", "quickshell",
     "bash", "sh", "zsh", "fish", "dash", "nu", "kitty", "foot", "alacritty", "wezterm", "wezterm-gui", "konsole", "gnome-terminal-", "ghostty", "xterm", "tmux: server", "screen",
     "sudo", "doas", "login", "sshd", "uwsm", "start-hyprland", "dbus-run-session", "flatpak-portal", "xdg-desktop-portal", "gamemoded", "pipewire", "wireplumber"];
 
@@ -102,26 +102,8 @@ fn targets(pids: &[i32], all: &HashMap<i32, Proc>, me: i32, uid: u32, home: &str
 
 /// the processes of these windows (ids as the shell keeps them), as the compositor says
 fn window_pids(wins: &[u64]) -> Vec<i32> {
-    let ask = |cmd: &[&str]| std::process::Command::new(cmd[0]).args(&cmd[1..]).output().ok().and_then(|o| serde_json::from_slice::<serde_json::Value>(&o.stdout).ok());
     let mut out = Vec::new();
-    if crate::hypr::here() {
-        for c in ask(&["hyprctl", "clients", "-j"]).and_then(|v| v.as_array().cloned()).unwrap_or_default() {
-            let a = c["address"].as_str().and_then(|a| u64::from_str_radix(a.trim_start_matches("0x"), 16).ok());
-            if a.is_some_and(|a| wins.contains(&a)) { if let Some(p) = c["pid"].as_i64() { out.push(p as i32); } }
-        }
-    } else if crate::mango::here() {
-        out = crate::mango::window_pids(wins);
-    } else if crate::drift::here() {
-        out = crate::drift::window_pids(wins);
-    } else if crate::sway::here() {
-        out = crate::sway::window_pids(wins);
-    } else if crate::umbriel::here() {
-        out = crate::umbriel::window_pids(wins);
-    } else {
-        for c in ask(&["niri", "msg", "-j", "windows"]).and_then(|v| v.as_array().cloned()).unwrap_or_default() {
-            if c["id"].as_u64().is_some_and(|i| wins.contains(&i)) { if let Some(p) = c["pid"].as_i64() { out.push(p as i32); } }
-        }
-    }
+    if crate::umbriel::here() { out = crate::umbriel::window_pids(wins); }
     out.retain(|p| *p > 1);
     out
 }

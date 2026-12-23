@@ -1,5 +1,4 @@
 {
-  "alttab.theme": true,
   "animations.workspaceSwitch.feel": [
     "smooth",
     "bouncy"
@@ -1738,18 +1737,6 @@
     "budgie",
     "lxqt",
     "wayland"
-  ],
-  "desktop.titlebarColor": [
-    "window",
-    "theme"
-  ],
-  "desktop.titlebarStyle": [
-    "parallax",
-    "square",
-    "dots",
-    "round",
-    "pill",
-    "minimal"
   ],
   "dock.border": true,
   "dock.dots": true,
@@ -4377,7 +4364,6 @@
   ],
   "windows.frameBar": true,
   "windows.frameDock": true,
-  "windows.frameRoom": true,
   "windows.frameTheme": [
     "off",
     "gothic",

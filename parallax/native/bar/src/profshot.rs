@@ -69,7 +69,7 @@ fn try_on(at: &Path, name: &str, profile: &str, screens: &[(String, i32, i32)], 
     let or = |v: &str, d: &str| std::env::var(v).ok().filter(|x| x.starts_with('/')).unwrap_or_else(|| format!("{real}/{d}"));
     let (home, tmp, run) = (at.join("home"), at.join("tmp"), at.join("run"));
     let conf = home.join(".config/parallax");
-    for d in [conf.join("profiles"), home.join(".config/bedrock"), home.join(".local/state/parallax"), home.join(".local/share"), home.join(".cache/parallax"), tmp.clone(), run.clone(), at.join("out")] {
+    for d in [conf.join("profiles"), home.join(".local/state/parallax"), home.join(".local/share"), home.join(".cache/parallax"), tmp.clone(), run.clone(), at.join("out")] {
         std::fs::create_dir_all(&d).map_err(|e| e.to_string())?;
     }
     use std::os::unix::fs::PermissionsExt;
@@ -84,7 +84,6 @@ fn try_on(at: &Path, name: &str, profile: &str, screens: &[(String, i32, i32)], 
         put(conf.join("settings.json"), &json!({ "dock": { "apps": a } }).to_string())?;
     }
     put(conf.join("profiles/it.json"), profile)?;
-    put(home.join(".config/bedrock/main-screen"), screens.first().map_or("", |s| s.0.as_str()))?;
     // (your own fonts and icons, only read: found where they really are)
     let data = or("XDG_DATA_HOME", ".local/share");
     for (from, to) in [(format!("{data}/fonts"), home.join(".local/share/fonts")), (format!("{real}/.fonts"), home.join(".fonts")), (format!("{real}/.icons"), home.join(".icons"))] {
@@ -487,11 +486,10 @@ fn tend(st: &Prefs) {
     w.seen.clear();
     go(&mut w);
 }
-/// your screens, the main one first (as you picked it, else the largest)
+/// your screens, the largest first
 fn screens() -> Vec<(String, i32, i32)> {
     let mut all: Vec<(String, i32, i32)> = crate::pages::SCREENS.lock().unwrap_or_else(|e| e.into_inner()).iter().map(|s| (s.0.clone(), s.1 as i32, s.2 as i32)).collect();
-    let picked = crate::prefs::main_screen_wanted();
-    all.sort_by_key(|s| (Some(&s.0) != picked.as_ref(), -(s.1 as i64 * s.2 as i64), s.0.clone()));
+    all.sort_by_key(|s| (-(s.1 as i64 * s.2 as i64), s.0.clone()));
     all
 }
 /// once a second: the page left, its pictures go a little later (back to what the shell used)
@@ -788,9 +786,8 @@ mod test {
     fn every_kind_of_profile_is_drawn_and_the_home_is_left_alone() {
         if alone("every_kind_of_profile_is_drawn_and_the_home_is_left_alone", &[]) { return; }
         let home = PathBuf::from(std::env::var("HOME").unwrap());
-        for d in ["Pictures", ".config/bedrock", ".config/niri/config", ".local/state/parallax"] { std::fs::create_dir_all(home.join(d)).unwrap(); }
+        for d in ["Pictures", ".config/niri/config", ".local/state/parallax"] { std::fs::create_dir_all(home.join(d)).unwrap(); }
         for (n, c) in [("red", (180, 40, 40)), ("green", (30, 150, 60)), ("blue", (36, 67, 160))] { picture(&home.join(format!("Pictures/{n}.png")), c); }
-        std::fs::write(home.join(".config/bedrock/config.toml"), "[general]\nmine = true\n").unwrap();
         std::fs::write(home.join(".config/niri/config/keybinds.kdl"), "mine").unwrap();
         std::fs::write(home.join(".local/state/parallax/shell-palette.json"), "{\"mine\":1}").unwrap();
         // (the look you're on: another wallpaper, a bar nobody else has, things that are yours)
@@ -798,7 +795,7 @@ mod test {
         let clock = json!({ "items": [{ "type": "clock", "x": 0.4, "y": 0.4 }, { "type": "notes", "x": 0.1, "y": 0.1, "screen": "GONE-1" }] });
         let own = save("Own", json!({ "name": "Own", "wallpaper": true, "data": { "wallpaper": { "path": "~/Pictures/green.png" }, "widgets": clock, "theme": { "style": "cyberpunk" } } }));
         let keeps = save("Keeps", json!({ "name": "Keeps", "wallpaper": false, "data": { "theme": { "mode": "light" } } }));
-        let full = save("Full", json!({ "name": "Full", "data": { "wallpaper": { "path": "~/Pictures/blue.png" }, "theme": { "style": "material" }, "bar": { "height": 44 } }, "files": { "bedrock": "[general]\nmine = false\n", "keys-niri": "theirs" } }));
+        let full = save("Full", json!({ "name": "Full", "data": { "wallpaper": { "path": "~/Pictures/blue.png" }, "theme": { "style": "material" }, "bar": { "height": 44 } }, "files": { "keys-niri": "theirs" } }));
         let lost = save("Lost", json!({ "name": "Lost", "data": { "wallpaper": { "path": "~/Pictures/nowhere.png" }, "dock": { "enabled": false } } }));
         let old = save("Old", json!({ "data": {} }));
         let theme = save("Theme", json!({ "name": "Theme", "community": { "bar.height": 34 } }));

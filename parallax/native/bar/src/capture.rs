@@ -581,7 +581,7 @@ pub fn copy_words(t: String) {
 pub fn folder() -> String {
     let home = std::env::var("HOME").unwrap_or_default();
     // (mango, DriftWM: Parallax's own setting, Settings → Capture)
-    if crate::mango::here() || crate::drift::here() || crate::sway::here() || crate::umbriel::here() {
+    if crate::umbriel::here() {
         let d = crate::settings::get("capture.folder").as_str().unwrap_or("").trim().to_string();
         let d = if d.is_empty() { format!("{home}/Pictures/Screenshots") } else { d };
         return if let Some(r) = d.strip_prefix('~') { format!("{home}{r}") } else { d };

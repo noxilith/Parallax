@@ -201,10 +201,6 @@ impl App {
         // (Hyprland already locked: the lock screen went away under it, the shell restarted. It
         // takes a new one only with its option for that; asked for without it, Hyprland refuses
         // and drops the shell's connection, and the shell was started over and over)
-        if crate::hypr::here() && crate::hypr::locked() == Some(true) && !crate::hypr::lock_restore() {
-            eprintln!("lock: Hyprland is locked and takes no new lock screen (misc:allow_session_lock_restore couldn't be set)");
-            return;
-        }
         self.dim_screens(false);
         sounds::play("lock");
         self.close_hub();

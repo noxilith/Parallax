@@ -1,6 +1,6 @@
 //! Switching workspaces (Settings → Animations → Workspace switching), as the shell's
-//! island/WorkspaceFade.qml and Look.applyWorkspaceSwitch. niri only slides workspaces up and down;
-//! the rest is drawn here over the switch, on a surface that takes no input:
+//! island/WorkspaceFade.qml and Look.applyWorkspaceSwitch. Umbriel only slides workspaces (or
+//! fades them); the rest is drawn here over the switch, on a surface that takes no input:
 //! - Fade: niri switches at once, and the wallpaper covers the screen as it does, then fades away
 //!   (the new workspace's windows fade in over it);
 //! - Slide and fade: niri's slide, with the wallpaper coming over it and fading away;
@@ -34,12 +34,12 @@ pub enum Kind { Fade, SlideFade, Wipe, Sweep, Ripples, Frost, Pencil, Phosphor, 
 impl Kind {
     /// light over the compositor's own slide (no wallpaper over the switch)
     pub fn light(self) -> bool { !matches!(self, Kind::Fade | Kind::SlideFade | Kind::Wipe) }
-    /// an effect that is the switch itself, not light over a slide: Hyprland fades the workspaces
-    /// under it; on niri the switch is at once and the wallpaper over the new workspace is taken
-    /// away in the effect's shape (a growing ring, slats opening; the others fade it)
+    /// an effect that is the switch itself, not light over a slide: the compositor fades the
+    /// workspaces under it; or the switch is at once and the wallpaper over the new workspace is
+    /// taken away in the effect's shape (a growing ring, slats opening; the others fade it)
     pub fn reveal(self) -> bool { matches!(self, Kind::Ripples | Kind::Frost | Kind::Pencil | Kind::Dust | Kind::Shutter | Kind::Sheen | Kind::Flow | Kind::Snow) }
     /// it needs the wallpaper over the switch
-    pub fn uses_cover(self, hyprland: bool) -> bool { !self.light() || (self.reveal() && !hyprland) }
+    pub fn uses_cover(self, own: bool) -> bool { !self.light() || (self.reveal() && !own) }
 }
 
 /// the style as the compositor's told it: "The style's own" as the style's effect
@@ -65,20 +65,20 @@ pub fn setting() -> (String, String, String) {
     (s("style", "slidevert"), s("speed", "normal"), s("feel", "smooth"))
 }
 
-/// what's drawn over a switch for a style (on niri; Hyprland animates every style itself, but
+/// what's drawn over a switch for a style (`own`: the compositor animates every style itself, but
 /// Glitch and the style's effect are light over its slide there too)
-pub fn kind_of(style: &str, hyprland: bool) -> Option<Kind> {
+pub fn kind_of(style: &str, own: bool) -> Option<Kind> {
     // (Reduce motion: a fade at most)
-    if crate::draw::reduced_motion() && style != "off" { return (!hyprland).then_some(Kind::Fade); }
+    if crate::draw::reduced_motion() && style != "off" { return (!own).then_some(Kind::Fade); }
     match style {
-        "fx" => kind_of(style_effect(crate::draw::style_now()["fx"].as_str().unwrap_or("")), hyprland),
+        "fx" => kind_of(style_effect(crate::draw::style_now()["fx"].as_str().unwrap_or("")), own),
         "glitch" => Some(Kind::Sweep),
         "ripples" => Some(Kind::Ripples), "frost" => Some(Kind::Frost), "pencil" => Some(Kind::Pencil), "phosphor" => Some(Kind::Phosphor),
         "fold" => Some(Kind::Fold), "dust" => Some(Kind::Dust), "shutter" => Some(Kind::Shutter), "sheen" => Some(Kind::Sheen),
         "flow" => Some(Kind::Flow), "snow" => Some(Kind::Snow),
-        "fade" if !hyprland => Some(Kind::Fade),
-        "slidefadevert" if !hyprland => Some(Kind::SlideFade),
-        "slide" if !hyprland => Some(Kind::Wipe),
+        "fade" if !own => Some(Kind::Fade),
+        "slidefadevert" if !own => Some(Kind::SlideFade),
+        "slide" if !own => Some(Kind::Wipe),
         _ => None,
     }
 }
@@ -90,59 +90,16 @@ pub fn ms_of(kind: Kind, speed: &str) -> u64 {
         Kind::Ripples | Kind::Frost | Kind::Dust | Kind::Flow | Kind::Snow => [760, 560, 440, 340][i], _ => [640, 470, 370, 290][i] }
 }
 
-/// the setting handed to the compositor: niri's workspace-switch (off where it's drawn here over
-/// an instant switch, else a spring at that speed and feel), or Hyprland's animations file
+/// the setting handed to Umbriel (its slide at the speed and feel picked, a crossfade for Fade and
+/// under the effects that are the switch, or not at all)
 pub fn apply() {
     let (style, speed, feel) = setting();
     let style = resolved(&style);
-    let Some(dir) = crate::makepal::shell_dir() else { return };
-    if crate::hypr::here() {
-        let c = serde_json::json!({ "style": style, "speed": speed, "feel": feel }).to_string();
-        crate::reap::bg(std::process::Command::new("python3").arg(dir.join("scripts/hypr_anims.py")).args(["apply", &c]).spawn());
-        return;
-    }
-    // (DriftWM: a "workspace" is a place on its canvas, and it glides the view there itself)
-    if crate::drift::here() { return; }
-    // (Bedrock: niri's value, in its animations.toml as Settings → Animations writes it (its
-    // workspace time). It went to Umbriel's settings before (Bedrock answers as Umbriel), and the
-    // speed picked here changed nothing)
-    if crate::umbriel::bedrock() {
-        // (Fade (and Reduce motion): Bedrock's crossfade, as long as the shell's own fade)
-        let fade = style == "fade" || (crate::draw::reduced_motion() && style != "off");
-        let val = if fade { format!("{{ duration-ms {}; fade; }}", ms_of(Kind::Fade, &speed)) } else { niri_value(&style, &speed, &feel) };
-        std::thread::spawn(move || { crate::prefs::bedrock_anim("workspace-switch", Some(&val)); });
-        return;
-    }
-    // (Umbriel moves its workspaces itself: its slide at the speed and feel picked, a crossfade
-    // for Fade and under the effects that are the switch, or not at all. Nothing was told to it
-    // before, so what you picked here changed nothing there)
+    // (Umbriel moves its workspaces itself)
     if crate::umbriel::here() {
         let want = umbriel_want(&style, &speed, &feel);
         std::thread::spawn(move || { crate::prefs::umbriel_set(&umbriel_pairs(&want)); });
-        return;
     }
-    // (sway switches workspaces at once: nothing to set; the effects are over that switch)
-    if crate::sway::here() { return; }
-    // (mango slides its tags itself: how long, and which way (sideways for "Slide sideways", else
-    // up and down, as niri's workspaces go); the effects are light over that slide)
-    if crate::mango::here() {
-        let ms = match speed.as_str() { "relaxed" => 450, "fast" => 230, "fastest" => 160, _ => 320 };
-        let sideways = if style == "slide" { "1" } else { "0" };
-        std::thread::spawn(move || { crate::prefs::mango_set(&[("animation_duration_tag", ms.to_string()), ("tag_animation_direction", sideways.to_string())]); });
-        return;
-    }
-    let val = niri_value(&style, &speed, &feel);
-    let nd = format!("{}/niri", std::env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| format!("{}/.config", std::env::var("HOME").unwrap_or_default())));
-    let _ = std::process::Command::new("python3").arg(dir.join("scripts/niri_conf.py")).args(["set", &nd, "animations", "workspace-switch", &val]).status();
-}
-
-/// niri's workspace-switch for a setting: off where it's drawn here over an instant switch, else
-/// a spring at that speed and feel
-fn niri_value(style: &str, speed: &str, feel: &str) -> String {
-    let stiff = match speed { "relaxed" => 450, "fast" => 1500, "fastest" => 2500, _ => 900 };
-    let ratio = if feel == "bouncy" { 0.6 } else { 1.0 };
-    let instant = ["off", "fade", "slide"].contains(&style) || kind_of(style, false).is_some_and(|k| k.reveal());
-    if instant { "{ off; }".to_string() } else { format!("{{ spring damping-ratio={ratio:.1} stiffness={stiff} epsilon=0.0001; }}") }
 }
 
 /// Umbriel's workspace switch for a setting: "slide", "fade" or "off", the slide's spring
@@ -176,17 +133,6 @@ pub fn umbriel_catch_up() {
     });
 }
 
-/// at the shell's start on Hyprland: an effect that's the switch itself while Hyprland's file still
-/// slides (set before this shell, or "The style's own" under another style) is told again
-pub fn hypr_catch_up() {
-    if !crate::hypr::here() { return; }
-    let style = resolved(&setting().0);
-    let Some(want) = kind_of(&style, true).map(|k| if k.reveal() { "\"fade\"" } else { "\"slidevert\"" }) else { return };
-    let conf = std::env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| format!("{}/.config", std::env::var("HOME").unwrap_or_default()));
-    let Ok(text) = std::fs::read_to_string(format!("{conf}/hypr/parallax/animations.lua")) else { return };
-    let line = text.lines().find(|l| l.contains("leaf = \"workspaces\"")).unwrap_or("");
-    if !line.is_empty() && !line.contains(&format!("style = {want}")) { apply(); }
-}
 
 /// a wallpaper at the screen's size (for Fade and the wipe), by screen: (its path, the picture)
 /// Let go after two minutes without a switch (a whole screen's picture each, 33 MB at 4K) and made
@@ -670,7 +616,7 @@ pub struct Seen { m: HashMap<String, (u64, u64)> }
 
 impl Seen {
     /// the screens whose workspace changed, and which way (-1: to one above)
-    pub fn changed(&mut self, ws: &[crate::niri::Workspace]) -> Vec<(String, f32)> {
+    pub fn changed(&mut self, ws: &[crate::wm::Workspace]) -> Vec<(String, f32)> {
         let mut out = Vec::new();
         for w in ws.iter().filter(|w| w.active) {
             let Some(o) = &w.output else { continue };

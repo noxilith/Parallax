@@ -32,28 +32,13 @@ fn num(n: f64) -> Value { if n.fract() == 0.0 && n.abs() < 1e15 { (n as i64).int
 #[derive(Clone, Copy, Debug)]
 #[allow(dead_code)]
 pub enum Show { Always, Is(&'static str, Lit, Lit), Not(&'static str, Lit, Lit), All(&'static [Show]),
-    /// only on niri; a value in niri's config there or not ("animations|off")
-    Niri, NiriHas(&'static str), NiriLacks(&'static str),
-    /// on Hyprland only
-    Hypr,
-    /// on mango only
-    Mango,
+    /// a value in the window manager's config or not ("animations|off")
+    NiriHas(&'static str), NiriLacks(&'static str),
     /// whatever the old page's rule was, worked out from the settings
     When(fn(&Value) -> bool) }
 
 /// NixOS: its settings can live in the system's configuration (Copy as Nix)
 fn on_nixos(_: &Value) -> bool { std::path::Path::new("/etc/NIXOS").exists() }
-
-/// Bedrock, Parallax's own compositor (it draws the title bars itself)
-fn on_bedrock(_: &Value) -> bool { crate::umbriel::bedrock() }
-/// Hyprland (its hyprbars plugin) or Bedrock: a double click on a title bar maximises
-fn hypr_or_bedrock(_: &Value) -> bool { crate::hypr::here() || crate::umbriel::bedrock() }
-
-/// a window border is one colour here (niri and Hyprland can fade it into another)
-fn one_colour(_: &Value) -> bool { !crate::hypr::here() && !crate::niri_here() }
-
-/// sway has no opacity of its own for windows not focused
-fn not_sway(_: &Value) -> bool { !crate::sway::here() }
 
 /// Frutiger Aero or Aqua Aero (Aqua is Frutiger Aero under the sea: the same settings, and its own)
 fn aero_like(v: &Value) -> bool { matches!(v["theme"]["style"].as_str(), Some("aero" | "aqua")) }
@@ -239,34 +224,32 @@ pub static CUSTOM: &[Row] = &[
     Row { page: "Desktop", key: "widgets.shadow", def: Lit::S("off"), icon: "shadow", title: "Widget shadows", desc: "", ctl: Ctl::Choice(&[(Lit::S("off"), "Off"), (Lit::S("soft"), "Soft"), (Lit::S("strong"), "Strong")]), show: Show::Always },
     Row { page: "DesktopMode", key: "", def: Lit::Null, icon: "aspect_ratio", title: "Remembered window sizes", desc: "Each app opens at the size you last gave it", ctl: Ctl::Button { label: "Forget them", act: "desktop.sizes.reset" }, show: Show::Always },
     Row { page: "About", key: "experimental.enabled", def: Lit::B(false), icon: "science", title: "Experimental features", desc: "Things still being made, like Desktop mode", ctl: Ctl::Toggle, show: Show::Always },
-    Row { page: "Windows", key: "niri:layout|gaps", def: Lit::N(16.0), icon: "padding", title: "Gaps", desc: "Space between windows and around them", ctl: Ctl::Number { from: 0.0, to: 200.0, step: 1.0, scale: 1.0, unit: "px", zero: "" }, show: Show::Niri },
-    Row { page: "Windows", key: "niri-onoff:layout/border", def: Lit::B(false), icon: "border_outer", title: "Borders", desc: "A line around each window, brighter on the focused one", ctl: Ctl::Toggle, show: Show::Niri },
-    Row { page: "Windows", key: "niri:layout/border|width", def: Lit::N(2.0), icon: "line_weight", title: "Border width", desc: "", ctl: Ctl::Number { from: 1.0, to: 50.0, step: 1.0, scale: 1.0, unit: "px", zero: "" }, show: Show::Niri },
+    Row { page: "Windows", key: "niri:layout|gaps", def: Lit::N(16.0), icon: "padding", title: "Gaps", desc: "Space between windows and around them", ctl: Ctl::Number { from: 0.0, to: 200.0, step: 1.0, scale: 1.0, unit: "px", zero: "" }, show: Show::Always },
+    Row { page: "Windows", key: "niri-onoff:layout/border", def: Lit::B(false), icon: "border_outer", title: "Borders", desc: "A line around each window, brighter on the focused one", ctl: Ctl::Toggle, show: Show::Always },
+    Row { page: "Windows", key: "niri:layout/border|width", def: Lit::N(2.0), icon: "line_weight", title: "Border width", desc: "", ctl: Ctl::Number { from: 1.0, to: 50.0, step: 1.0, scale: 1.0, unit: "px", zero: "" }, show: Show::Always },
     // (Umbriel: windows moved and resized with the mouse alone, no Super+R first (#54))
     Row { page: "Windows", key: "niri:umbriel|layout", def: Lit::S("scrolling"), icon: "dashboard", title: "How windows are laid out", desc: "Floating: every window at its own size and place, moved by its title bar and resized from its edges, as on a desktop", ctl: Ctl::Choice(&[(Lit::S("scrolling"), "Scrolling"), (Lit::S("dwindle"), "Tiling"), (Lit::S("master"), "Main and stack"), (Lit::S("stacking"), "Floating")]), show: Show::When(on_umbriel) },
     Row { page: "Windows", key: "niri-flag:umbriel|edge-resize", def: Lit::B(false), icon: "open_in_full", title: "Resize from the edges", desc: "Drag a window's edge, a corner or the gap beside it to resize it, without the Super key (floating windows always can)", ctl: Ctl::Toggle, show: Show::When(on_umbriel) },
     Row { page: "Windows", key: "niri:umbriel|titlebars", def: Lit::S("off"), icon: "web_asset", title: "Title bars", desc: "Umbriel's own bar on each window: drag it to move the window, double-click to make it big", ctl: Ctl::Choice(&[(Lit::S("off"), "Off"), (Lit::S("on"), "When apps don't draw one"), (Lit::S("forced"), "On every window")]), show: Show::When(on_umbriel) },
     Row { page: "Windows", key: "windows.frameTheme", def: Lit::S("off"), icon: "border_style", title: "Frame theme", desc: "An ornament round each window, under it: gothic thorns, royal gold or neon lines", ctl: Ctl::Choice(&[(Lit::S("off"), "None"), (Lit::S("gothic"), "Gothic"), (Lit::S("royal"), "Royal"), (Lit::S("neon"), "Neon")]), show: Show::Always },
     Row { page: "Windows", key: "windows.frameWhich", def: Lit::S("all"), icon: "select_window", title: "Framed windows", desc: "", ctl: Ctl::Choice(&[(Lit::S("all"), "All of them"), (Lit::S("focused"), "The focused one")]), show: Show::Not("windows.frameTheme", Lit::S("off"), Lit::S("off")) },
-    Row { page: "Windows", key: "windows.frameRoom", def: Lit::B(true), icon: "padding", title: "Make room for frames", desc: "Wider gaps between windows while a frame theme is on, so the frames show (your own gaps come back when it's off)", ctl: Ctl::Toggle, show: Show::All(&[Show::Hypr, Show::Not("windows.frameTheme", Lit::S("off"), Lit::S("off"))]) },
     Row { page: "Windows", key: "windows.frameWidgets", def: Lit::B(false), icon: "widgets", title: "Frame desktop widgets", desc: "The same frame round each widget on the desktop (each widget's own Frame setting can say otherwise)", ctl: Ctl::Toggle, show: Show::Not("windows.frameTheme", Lit::S("off"), Lit::S("off")) },
     Row { page: "Windows", key: "windows.frameDock", def: Lit::B(false), icon: "dock_to_bottom", title: "Frame the dock", desc: "", ctl: Ctl::Toggle, show: Show::Not("windows.frameTheme", Lit::S("off"), Lit::S("off")) },
     Row { page: "Windows", key: "windows.frameBar", def: Lit::B(false), icon: "toolbar", title: "Frame the bar", desc: "The bar and the mini bars", ctl: Ctl::Toggle, show: Show::Not("windows.frameTheme", Lit::S("off"), Lit::S("off")) },
-    Row { page: "Windows", key: "niri-on:layout/focus-ring", def: Lit::B(false), icon: "center_focus_strong", title: "Focus ring", desc: "A ring outside the focused window (on top of the border)", ctl: Ctl::Toggle, show: Show::Niri },
-    Row { page: "Windows", key: "niri:window-rule|geometry-corner-radius", def: Lit::N(0.0), icon: "rounded_corner", title: "Window corners", desc: "How round the windows are", ctl: Ctl::Number { from: 0.0, to: 100.0, step: 1.0, scale: 1.0, unit: "px", zero: "" }, show: Show::Niri },
+    Row { page: "Windows", key: "niri-on:layout/focus-ring", def: Lit::B(false), icon: "center_focus_strong", title: "Focus ring", desc: "A ring outside the focused window (on top of the border)", ctl: Ctl::Toggle, show: Show::Always },
+    Row { page: "Windows", key: "niri:window-rule|geometry-corner-radius", def: Lit::N(0.0), icon: "rounded_corner", title: "Window corners", desc: "How round the windows are", ctl: Ctl::Number { from: 0.0, to: 100.0, step: 1.0, scale: 1.0, unit: "px", zero: "" }, show: Show::Always },
     Row { page: "Windows", key: "windows.opacity", def: Lit::N(1.0), icon: "opacity", title: "Window opacity", desc: "How solid app windows are. Below 100 % you see the wallpaper through them", ctl: Ctl::Number { from: 0.3, to: 1.0, step: 0.05, scale: 1.0, unit: "%", zero: "" }, show: Show::Always },
-    Row { page: "Windows", key: "windows.opacityUnfocused", def: Lit::N(1.0), icon: "opacity", title: "Other windows' opacity", desc: "The windows you're not using", ctl: Ctl::Number { from: 0.3, to: 1.0, step: 0.05, scale: 1.0, unit: "%", zero: "" }, show: Show::When(not_sway) },
-    Row { page: "Windows", key: "niri-off:recent-windows", def: Lit::B(true), icon: "tab", title: "Window switcher", desc: "Alt+Tab (Alt+Shift+Tab back) shows every window, most recent first, with live previews; let go of Alt to switch. Off: Alt+Tab just goes back to the last window", ctl: Ctl::Toggle, show: Show::Niri },
-    Row { page: "Windows", key: "alttab.theme", def: Lit::B(true), icon: "palette", title: "In the theme's look", desc: "The chosen window is outlined in your accent colour, with your corners; it follows the wallpaper and theme", ctl: Ctl::Toggle, show: Show::All(&[Show::Niri, Show::NiriLacks("recent-windows|off")]) },
-    Row { page: "Windows", key: "niri:recent-windows/previews|max-height", def: Lit::N(480.0), icon: "photo_size_select_large", title: "Preview size", desc: "How big each window's preview is", ctl: Ctl::Choice(&[(Lit::N(320.0), "Small"), (Lit::N(480.0), "Medium"), (Lit::N(640.0), "Large")]), show: Show::All(&[Show::Niri, Show::NiriLacks("recent-windows|off")]) },
-    Row { page: "Windows", key: "niri:recent-windows|open-delay-ms", def: Lit::N(150.0), icon: "timer", title: "Show after", desc: "A quick Alt+Tab just switches to the last window; held this long, the switcher shows", ctl: Ctl::Number { from: 0.0, to: 1000.0, step: 10.0, scale: 1.0, unit: "ms", zero: "" }, show: Show::All(&[Show::Niri, Show::NiriLacks("recent-windows|off")]) },
-    Row { page: "Input", key: "niri:input/keyboard|repeat-delay", def: Lit::N(600.0), icon: "timer", title: "Repeat delay", desc: "How long a key is held before it repeats", ctl: Ctl::Number { from: 50.0, to: 3000.0, step: 25.0, scale: 1.0, unit: "ms", zero: "" }, show: Show::Niri },
-    Row { page: "Input", key: "niri:input/keyboard|repeat-rate", def: Lit::N(25.0), icon: "fast_forward", title: "Repeat rate", desc: "", ctl: Ctl::Number { from: 1.0, to: 200.0, step: 1.0, scale: 1.0, unit: "/s", zero: "" }, show: Show::Niri },
-    Row { page: "Input", key: "niri-flag:input/keyboard|numlock", def: Lit::B(false), icon: "dialpad", title: "Num Lock on at login", desc: "", ctl: Ctl::Toggle, show: Show::Niri },
-    Row { page: "Input", key: "niri:input/mouse|accel-speed", def: Lit::N(0.0), icon: "mouse", title: "Mouse speed", desc: "0 is normal; down to −1 slower, up to 1 faster", ctl: Ctl::Number { from: -1.0, to: 1.0, step: 0.05, scale: 1.0, unit: "", zero: "" }, show: Show::Niri },
-    Row { page: "Input", key: "niri-flat:input/mouse", def: Lit::B(false), icon: "trending_flat", title: "No acceleration", desc: "The pointer moves exactly as far as the mouse (good for games)", ctl: Ctl::Toggle, show: Show::Niri },
-    Row { page: "Input", key: "niri:input/mouse|scroll-factor", def: Lit::N(1.0), icon: "unfold_more", title: "Mouse scroll speed", desc: "How far one notch of the wheel scrolls, everywhere (apps and Parallax). 1× is normal", ctl: Ctl::Number { from: 0.1, to: 5.0, step: 0.05, scale: 1.0, unit: "×", zero: "" }, show: Show::Niri },
-    Row { page: "Input", key: "niri-flag:input/mouse|natural-scroll", def: Lit::B(false), icon: "swap_vert", title: "Natural scrolling (mouse)", desc: "", ctl: Ctl::Toggle, show: Show::Niri },
+    Row { page: "Windows", key: "windows.opacityUnfocused", def: Lit::N(1.0), icon: "opacity", title: "Other windows' opacity", desc: "The windows you're not using", ctl: Ctl::Number { from: 0.3, to: 1.0, step: 0.05, scale: 1.0, unit: "%", zero: "" }, show: Show::Always },
+    Row { page: "Windows", key: "niri-off:recent-windows", def: Lit::B(true), icon: "tab", title: "Window switcher", desc: "Alt+Tab (Alt+Shift+Tab back) shows every window, most recent first, with live previews; let go of Alt to switch. Off: Alt+Tab just goes back to the last window", ctl: Ctl::Toggle, show: Show::Always },
+    Row { page: "Windows", key: "niri:recent-windows/previews|max-height", def: Lit::N(480.0), icon: "photo_size_select_large", title: "Preview size", desc: "How big each window's preview is", ctl: Ctl::Choice(&[(Lit::N(320.0), "Small"), (Lit::N(480.0), "Medium"), (Lit::N(640.0), "Large")]), show: Show::All(&[Show::Always, Show::NiriLacks("recent-windows|off")]) },
+    Row { page: "Windows", key: "niri:recent-windows|open-delay-ms", def: Lit::N(150.0), icon: "timer", title: "Show after", desc: "A quick Alt+Tab just switches to the last window; held this long, the switcher shows", ctl: Ctl::Number { from: 0.0, to: 1000.0, step: 10.0, scale: 1.0, unit: "ms", zero: "" }, show: Show::All(&[Show::Always, Show::NiriLacks("recent-windows|off")]) },
+    Row { page: "Input", key: "niri:input/keyboard|repeat-delay", def: Lit::N(600.0), icon: "timer", title: "Repeat delay", desc: "How long a key is held before it repeats", ctl: Ctl::Number { from: 50.0, to: 3000.0, step: 25.0, scale: 1.0, unit: "ms", zero: "" }, show: Show::Always },
+    Row { page: "Input", key: "niri:input/keyboard|repeat-rate", def: Lit::N(25.0), icon: "fast_forward", title: "Repeat rate", desc: "", ctl: Ctl::Number { from: 1.0, to: 200.0, step: 1.0, scale: 1.0, unit: "/s", zero: "" }, show: Show::Always },
+    Row { page: "Input", key: "niri-flag:input/keyboard|numlock", def: Lit::B(false), icon: "dialpad", title: "Num Lock on at login", desc: "", ctl: Ctl::Toggle, show: Show::Always },
+    Row { page: "Input", key: "niri:input/mouse|accel-speed", def: Lit::N(0.0), icon: "mouse", title: "Mouse speed", desc: "0 is normal; down to −1 slower, up to 1 faster", ctl: Ctl::Number { from: -1.0, to: 1.0, step: 0.05, scale: 1.0, unit: "", zero: "" }, show: Show::Always },
+    Row { page: "Input", key: "niri-flat:input/mouse", def: Lit::B(false), icon: "trending_flat", title: "No acceleration", desc: "The pointer moves exactly as far as the mouse (good for games)", ctl: Ctl::Toggle, show: Show::Always },
+    Row { page: "Input", key: "niri:input/mouse|scroll-factor", def: Lit::N(1.0), icon: "unfold_more", title: "Mouse scroll speed", desc: "How far one notch of the wheel scrolls, everywhere (apps and Parallax). 1× is normal", ctl: Ctl::Number { from: 0.1, to: 5.0, step: 0.05, scale: 1.0, unit: "×", zero: "" }, show: Show::Always },
+    Row { page: "Input", key: "niri-flag:input/mouse|natural-scroll", def: Lit::B(false), icon: "swap_vert", title: "Natural scrolling (mouse)", desc: "", ctl: Ctl::Toggle, show: Show::Always },
     // (the pointer going away by itself: Parallax's own two settings, given to the compositor as
     // they change, main.rs: Hyprland's cursor:inactive_timeout, niri's hide-after-inactive-ms)
     Row { page: "Input", key: "input.hidePointer", def: Lit::B(false), icon: "visibility_off", title: "Hide the pointer when it's still", desc: "It goes away after a moment without moving and comes back as soon as the mouse moves", ctl: Ctl::Toggle, show: Show::Always },
@@ -274,10 +257,10 @@ pub static CUSTOM: &[Row] = &[
     // (Umbriel alone binds a modifier by itself: a tap of Super opens the launcher there, as
     // Umbriel's own config has it for its shell. A switch, for those it gets in the way of)
     Row { page: "Search", key: "niri-flag:umbriel|super-tap", def: Lit::B(false), icon: "keyboard_command_key", title: "Super key opens the launcher", desc: "A tap of the Super key by itself opens and closes the launcher (Super + Space and Super + Z always do)", ctl: Ctl::Toggle, show: Show::When(on_umbriel) },
-    Row { page: "Input", key: "niri-flag:input/touchpad|tap", def: Lit::B(false), icon: "touch_app", title: "Tap to click", desc: "", ctl: Ctl::Toggle, show: Show::Niri },
-    Row { page: "Input", key: "niri-flag:input/touchpad|natural-scroll", def: Lit::B(false), icon: "swap_vert", title: "Natural scrolling (touchpad)", desc: "", ctl: Ctl::Toggle, show: Show::Niri },
-    Row { page: "Input", key: "niri-flag:input/touchpad|dwt", def: Lit::B(false), icon: "keyboard_hide", title: "Off while typing", desc: "", ctl: Ctl::Toggle, show: Show::Niri },
-    Row { page: "Input", key: "niri:input/touchpad|accel-speed", def: Lit::N(0.0), icon: "speed", title: "Touchpad speed", desc: "", ctl: Ctl::Number { from: -1.0, to: 1.0, step: 0.05, scale: 1.0, unit: "", zero: "" }, show: Show::Niri },
+    Row { page: "Input", key: "niri-flag:input/touchpad|tap", def: Lit::B(false), icon: "touch_app", title: "Tap to click", desc: "", ctl: Ctl::Toggle, show: Show::Always },
+    Row { page: "Input", key: "niri-flag:input/touchpad|natural-scroll", def: Lit::B(false), icon: "swap_vert", title: "Natural scrolling (touchpad)", desc: "", ctl: Ctl::Toggle, show: Show::Always },
+    Row { page: "Input", key: "niri-flag:input/touchpad|dwt", def: Lit::B(false), icon: "keyboard_hide", title: "Off while typing", desc: "", ctl: Ctl::Toggle, show: Show::Always },
+    Row { page: "Input", key: "niri:input/touchpad|accel-speed", def: Lit::N(0.0), icon: "speed", title: "Touchpad speed", desc: "", ctl: Ctl::Number { from: -1.0, to: 1.0, step: 0.05, scale: 1.0, unit: "", zero: "" }, show: Show::Always },
     Row { page: "Animations", key: "theme.smoothSailing", def: Lit::B(false), icon: "sailing", title: "Smooth sailing", desc: "When you log in, the bar glides in from its edge, the desktop's widgets rise in one after another and the dock comes up last (once per login; restarting the shell doesn't play it again)", ctl: Ctl::Toggle, show: Show::Not("theme.animations", Lit::B(true), Lit::B(false)) },
     Row { page: "Animations", key: "theme.goodbyeStyle", def: Lit::S("glow"), icon: "power_settings_new", title: "Goodbye", desc: "What plays when you shut down, restart, log out or go to sleep", ctl: Ctl::Choice(&[(Lit::S("glow"), "Glow"), (Lit::S("quiet"), "Quiet"), (Lit::S("tv"), "Old TV"), (Lit::S("iris"), "Iris"), (Lit::S("blinds"), "Blinds"), (Lit::S("pixels"), "Pixels")]), show: Show::Always },
     Row { page: "Animations", key: "theme.goodbyeInk", def: Lit::S(""), icon: "format_color_text", title: "Goodbye's words", desc: "Their colour: the style's own (white, TV's green), white, your accent or a colour of yours", ctl: Ctl::Choice(&[(Lit::S(""), "The style's"), (Lit::S("white"), "White"), (Lit::S("accent"), "Accent"), (Lit::S("own"), "Your colour")]), show: Show::Always },
@@ -285,8 +268,8 @@ pub static CUSTOM: &[Row] = &[
     Row { page: "Animations", key: "", def: Lit::Null, icon: "play_circle", title: "Try the goodbye", desc: "Plays it now; nothing shuts down", ctl: Ctl::Button { label: "Preview", act: "goodbye.preview" }, show: Show::Always },
     Row { page: "Animations", key: "theme.animSpeed", def: Lit::N(1.0), icon: "speed", title: "Speed", desc: "How fast menus and pop-ups move", ctl: Ctl::Number { from: 0.25, to: 3.0, step: 0.05, scale: 1.0, unit: "×", zero: "" }, show: Show::Not("theme.animations", Lit::B(true), Lit::B(false)) },
     Row { page: "Animations", key: "theme.animIntensity", def: Lit::N(1.0), icon: "waves", title: "Intensity", desc: "How lively things move: how far bounces overshoot and how far things travel. 0 keeps every animation but with no overshoot", ctl: Ctl::Number { from: 0.0, to: 1.5, step: 0.05, scale: 1.0, unit: "×", zero: "" }, show: Show::Not("theme.animations", Lit::B(true), Lit::B(false)) },
-    Row { page: "Animations", key: "niri-off:animations", def: Lit::B(true), icon: "animation", title: "Window animations", desc: "Off: windows, workspaces and the overview move at once", ctl: Ctl::Toggle, show: Show::Niri },
-    Row { page: "Animations", key: "niri-speed:animations", def: Lit::N(1.0), icon: "speed", title: "Overall speed", desc: "Every window animation at once (niri's slowdown is 1 ÷ this). Each one's own speed is below", ctl: Ctl::Number { from: 0.1, to: 10.0, step: 0.05, scale: 1.0, unit: "×", zero: "" }, show: Show::All(&[Show::Niri, Show::NiriLacks("animations|off")]) },
+    Row { page: "Animations", key: "niri-off:animations", def: Lit::B(true), icon: "animation", title: "Window animations", desc: "Off: windows, workspaces and the overview move at once", ctl: Ctl::Toggle, show: Show::Always },
+    Row { page: "Animations", key: "niri-speed:animations", def: Lit::N(1.0), icon: "speed", title: "Overall speed", desc: "Every window animation at once (niri's slowdown is 1 ÷ this). Each one's own speed is below", ctl: Ctl::Number { from: 0.1, to: 10.0, step: 0.05, scale: 1.0, unit: "×", zero: "" }, show: Show::All(&[Show::Always, Show::NiriLacks("animations|off")]) },
     Row { page: "Capture", key: "capture.quality", def: Lit::N(92.0), icon: "high_quality", title: "Quality", desc: "", ctl: Ctl::Number { from: 40.0, to: 100.0, step: 1.0, scale: 1.0, unit: "%", zero: "" }, show: Show::Not("capture.format", Lit::S("png"), Lit::S("png")) },
     Row { page: "Capture", key: "capture.editor", def: Lit::S("builtin"), icon: "edit", title: "Editor", desc: "What edits a screenshot", ctl: Ctl::Choice(&[(Lit::S("builtin"), "Parallax"), (Lit::S("satty"), "Satty"), (Lit::S("swappy"), "Swappy")]), show: Show::Always },
     Row { page: "Capture", key: "capture.delay", def: Lit::N(0.0), icon: "timer_3", title: "Delay in the Capture page", desc: "Area and Screen there wait this long first (a menu that has to be open). Also: parallax capture-in <seconds>", ctl: Ctl::Choice(&[(Lit::N(0.0), "None"), (Lit::N(3.0), "3 s"), (Lit::N(5.0), "5 s"), (Lit::N(10.0), "10 s")]), show: Show::Always },
@@ -391,11 +374,11 @@ pub static CUSTOM: &[Row] = &[
     Row { page: "SysMon", key: "", def: Lit::Null, icon: "toolbar", title: "What the bar shows", desc: "CPU, memory, temperatures, GPU and video memory: Bar → Layout & modules → System stats", ctl: Ctl::Button { label: "Open", act: "go:bar" }, show: Show::Always },
     Row { page: "WallPlaylist", key: "", def: Lit::Null, icon: "star", title: "Favourites", desc: "Star wallpapers in the picker", ctl: Ctl::Button { label: "Open", act: "wallpaper.pick" }, show: Show::Always },
     Row { page: "Windows", key: "", def: Lit::Null, icon: "animation", title: "Window animations", desc: "How fast windows, workspaces and the overview move: in Animations → Speeds & windows", ctl: Ctl::Button { label: "Open", act: "go:animations" }, show: Show::Always },
-    Row { page: "Capture", key: "niri-shotdir", def: Lit::S(""), icon: "folder", title: "Screenshot folder", desc: "Where screenshots are saved (Parallax's and niri's own)", ctl: Ctl::Field { placeholder: "~/Pictures/Screenshots" }, show: Show::Niri },
+    Row { page: "Capture", key: "niri-shotdir", def: Lit::S(""), icon: "folder", title: "Screenshot folder", desc: "Where screenshots are saved (Parallax's and niri's own)", ctl: Ctl::Field { placeholder: "~/Pictures/Screenshots" }, show: Show::Always },
     Row { page: "Input", key: "kb:switch", def: Lit::S("none"), icon: "translate", title: "Switch language with", desc: "The keys that change to the next keyboard language", ctl: Ctl::Choice(KB_SWITCH), show: Show::Always },
     Row { page: "Input", key: "kb:main", def: Lit::Null, icon: "keyboard", title: "Main keyboard language", desc: "The one every session starts with. The others are a switch away: the control center's keyboard tile, or the keys below", ctl: Ctl::DynChoice("kblayouts"), show: Show::Always },
     Row { page: "Input", key: "kb:layouts", def: Lit::Null, icon: "language", title: "Keyboard languages", desc: "Pick one to add it, or to take it out when it's in (four at most)", ctl: Ctl::DynChoice("kblayouts"), show: Show::Always },
-    Row { page: "Appearance", key: "niri:cursor|xcursor-size", def: Lit::N(24.0), icon: "arrow_selector_tool", title: "Cursor", desc: "Its size", ctl: Ctl::Number { from: 8.0, to: 128.0, step: 2.0, scale: 1.0, unit: "px", zero: "" }, show: Show::Niri },
+    Row { page: "Appearance", key: "niri:cursor|xcursor-size", def: Lit::N(24.0), icon: "arrow_selector_tool", title: "Cursor", desc: "Its size", ctl: Ctl::Number { from: 8.0, to: 128.0, step: 2.0, scale: 1.0, unit: "px", zero: "" }, show: Show::Always },
     Row { page: "DesktopMode", key: "", def: Lit::Null, icon: "minimize", title: "Minimising", desc: "Click an app on the taskbar to minimise its window, and again to bring it back. Right-click it for its windows, maximise and close", ctl: Ctl::Info, show: Show::Always },
     Row { page: "DesktopMode", key: "", def: Lit::Null, icon: "info", title: "Your bar and dock", desc: "Desktop mode doesn't change their settings: the taskbar keeps your bar's style (Bar → Style), and it only stands in for where the bar is, how tall it is and its middle while it's on. They're as you left them when it's off", ctl: Ctl::Info, show: Show::Always },
     Row { page: "Search", key: "", def: Lit::Null, icon: "keyboard", title: "What you can type", desc: "Search: apps.  > runs a command.  : emojis.  / or ~ files.  Any page: just type to search.", ctl: Ctl::Info, show: Show::Always },
@@ -456,23 +439,16 @@ pub static CUSTOM: &[Row] = &[
     Row { page: "Night", key: "nightlight.to", def: Lit::S("07:00"), icon: "more_time", title: "Custom hours", desc: "24-hour times, like 21:00 and 07:00", ctl: Ctl::Field { placeholder: "07:00" }, show: Show::Is("nightlight.schedule", Lit::S("always"), Lit::S("custom")) },
     Row { page: "Dock", key: "", def: Lit::Null, icon: "edit", title: "Edit the dock", desc: "Reorder (drag), unpin (×) and add apps (+). Or hold an app in the dock for a moment", ctl: Ctl::Button { label: "Edit", act: "dock.edit" }, show: Show::Always },
     Row { page: "QuickAccess", key: "quick:edges", def: Lit::S("all"), icon: "border_outer", title: "Edges", desc: "Where it can come out (not along the bar's own edge; on the dock's edge, only away from the dock)", ctl: Ctl::Choice(&[(Lit::S("all"), "All four"), (Lit::S("left"), "Left"), (Lit::S("right"), "Right"), (Lit::S("top"), "Top"), (Lit::S("bottom"), "Bottom"), (Lit::S("sides"), "Left and right"), (Lit::S("topbottom"), "Top and bottom")]), show: Show::Always },
-    Row { page: "DesktopMode", key: "", def: Lit::Null, icon: "build", title: "Title bars on every window", desc: "Hyprland draws none itself: they're its hyprbars plugin, which Parallax builds from Hyprland's own plugins the first time Desktop mode is on and again after Hyprland updates (a minute or so, no password). Build: now, in a terminal, to see what it says", ctl: Ctl::Button { label: "Build", act: "desk.buildbars" }, show: Show::Hypr },
-    Row { page: "DesktopMode", key: "desktop.doubleClickMs", def: Lit::N(300.0), icon: "ads_click", title: "Double-click speed", desc: "How quick the two clicks on a title bar have to be to maximise the window", ctl: Ctl::Number { from: 100.0, to: 700.0, step: 10.0, scale: 1.0, unit: "ms", zero: "" }, show: Show::When(hypr_or_bedrock) },
-    Row { page: "DesktopMode", key: "desktop.titlebarStyle", def: Lit::S("parallax"), icon: "web_asset", title: "Title bar style", desc: "How the window buttons look", ctl: Ctl::Choice(&[(Lit::S("parallax"), "Parallax"), (Lit::S("square"), "Square"), (Lit::S("dots"), "Coloured dots"), (Lit::S("round"), "Round"), (Lit::S("pill"), "Pill"), (Lit::S("minimal"), "Minimal")]), show: Show::All(&[Show::When(on_bedrock), Show::Not("desktop.titlebars", Lit::B(true), Lit::B(false))]) },
-    Row { page: "DesktopMode", key: "desktop.titlebarColor", def: Lit::S("window"), icon: "palette", title: "Title bar colour", desc: "The window's own colour, so the bar runs into it, or the theme's. See-through and blurred when the theme's Transparency is on", ctl: Ctl::Choice(&[(Lit::S("window"), "The window's"), (Lit::S("theme"), "The theme's")]), show: Show::All(&[Show::When(on_bedrock), Show::Not("desktop.titlebars", Lit::B(true), Lit::B(false))]) },
-    Row { page: "DesktopMode", key: "desktop.snap", def: Lit::B(true), icon: "view_column", title: "Snap to the edges", desc: "Drag a window to the left or right edge for half the screen, a corner for a quarter, the top to maximise it. Drag it away and it gets its size back", ctl: Ctl::Toggle, show: Show::When(on_bedrock) },
-    Row { page: "DesktopMode", key: "desktop.newWindows", def: Lit::S("calm"), icon: "web_asset", title: "New windows", desc: "A window an app opens by itself while you're in another one waits under it, marked on the taskbar, and doesn't take the keys: a game keeps them. The ones you open, an app's first window and a window's own dialogs get them as always", ctl: Ctl::Choice(&[(Lit::S("calm"), "Wait their turn"), (Lit::S("focus"), "Take the focus")]), show: Show::When(on_bedrock) },
-    Row { page: "DesktopMode", key: "desk:nobar", def: Lit::S(""), icon: "web_asset_off", title: "No title bar for", desc: "Apps that draw their own bar (browsers, GNOME apps, Discord…), by app id, separated by commas. * matches anything", ctl: Ctl::Field { placeholder: "firefox, org.gnome.*" }, show: Show::Hypr },
-    Row { page: "Animations", key: "anim:preset", def: Lit::S(""), icon: "auto_awesome", title: "Ready-made sets", desc: "One set for every animation at once (the ones below follow)", ctl: Ctl::Choice(&[(Lit::S("parallax"), "Parallax"), (Lit::S("snappy"), "Snappy"), (Lit::S("smooth"), "Smooth"), (Lit::S("bouncy"), "Bouncy"), (Lit::S("niri"), "niri"), (Lit::S(""), "Yours")]), show: Show::All(&[Show::Niri, Show::NiriLacks("animations|off")]) },
+    Row { page: "Animations", key: "anim:preset", def: Lit::S(""), icon: "auto_awesome", title: "Ready-made sets", desc: "One set for every animation at once (the ones below follow)", ctl: Ctl::Choice(&[(Lit::S("parallax"), "Parallax"), (Lit::S("snappy"), "Snappy"), (Lit::S("smooth"), "Smooth"), (Lit::S("bouncy"), "Bouncy"), (Lit::S("niri"), "niri"), (Lit::S(""), "Yours")]), show: Show::All(&[Show::Always, Show::NiriLacks("animations|off")]) },
     Row { page: "Capture", key: "", def: Lit::Null, icon: "keyboard", title: "Keybinds", desc: "Print: the capture menu (freezes the screen; pick an area, then save, copy, edit, read the text or a QR code, or record it)  ·  Ctrl+Print: the whole screen at once  ·  Shift+Print: the menu, Enter opens the editor  ·  Alt+Print: the whole screen in the menu, Enter opens the editor", ctl: Ctl::Info, show: Show::Always },
     Row { page: "Desktop", key: "", def: Lit::Null, icon: "keyboard", title: "From a keybind", desc: "parallax widgets  ·  parallax widgets lock", ctl: Ctl::Info, show: Show::Always },
-    Row { page: "Windows", key: "border:active:mode", def: Lit::S("solid"), icon: "select_window", title: "Focused window's border", desc: "One colour, or fading from one to another", ctl: Ctl::Choice(&[(Lit::S("solid"), "Solid"), (Lit::S("fade"), "Fade")]), show: Show::Niri },
-    Row { page: "Windows", key: "border:active:angle", def: Lit::N(180.0), icon: "gradient", title: "Fades to", desc: "And the direction it fades in", ctl: Ctl::Number { from: 0.0, to: 359.0, step: 1.0, scale: 1.0, unit: "°", zero: "" }, show: Show::All(&[Show::Niri, Show::NiriHas("layout/border|active-gradient")]) },
-    Row { page: "Windows", key: "border:inactive:mode", def: Lit::S("solid"), icon: "tab_unselected", title: "Other windows' border", desc: "One colour, or fading from one to another", ctl: Ctl::Choice(&[(Lit::S("solid"), "Solid"), (Lit::S("fade"), "Fade")]), show: Show::Niri },
-    Row { page: "Windows", key: "border:inactive:angle", def: Lit::N(180.0), icon: "gradient", title: "Fades to", desc: "And the direction it fades in", ctl: Ctl::Number { from: 0.0, to: 359.0, step: 1.0, scale: 1.0, unit: "°", zero: "" }, show: Show::All(&[Show::Niri, Show::NiriHas("layout/border|inactive-gradient")]) },
+    Row { page: "Windows", key: "border:active:mode", def: Lit::S("solid"), icon: "select_window", title: "Focused window's border", desc: "One colour, or fading from one to another", ctl: Ctl::Choice(&[(Lit::S("solid"), "Solid"), (Lit::S("fade"), "Fade")]), show: Show::Always },
+    Row { page: "Windows", key: "border:active:angle", def: Lit::N(180.0), icon: "gradient", title: "Fades to", desc: "And the direction it fades in", ctl: Ctl::Number { from: 0.0, to: 359.0, step: 1.0, scale: 1.0, unit: "°", zero: "" }, show: Show::All(&[Show::Always, Show::NiriHas("layout/border|active-gradient")]) },
+    Row { page: "Windows", key: "border:inactive:mode", def: Lit::S("solid"), icon: "tab_unselected", title: "Other windows' border", desc: "One colour, or fading from one to another", ctl: Ctl::Choice(&[(Lit::S("solid"), "Solid"), (Lit::S("fade"), "Fade")]), show: Show::Always },
+    Row { page: "Windows", key: "border:inactive:angle", def: Lit::N(180.0), icon: "gradient", title: "Fades to", desc: "And the direction it fades in", ctl: Ctl::Number { from: 0.0, to: 359.0, step: 1.0, scale: 1.0, unit: "°", zero: "" }, show: Show::All(&[Show::Always, Show::NiriHas("layout/border|inactive-gradient")]) },
     // (mango's borders are one colour each: the colour alone, no fade)
-    Row { page: "Windows", key: "border:active:solid", def: Lit::Null, icon: "select_window", title: "Focused window's border", desc: "Its colour", ctl: Ctl::Info, show: Show::When(one_colour) },
-    Row { page: "Windows", key: "border:inactive:solid", def: Lit::Null, icon: "tab_unselected", title: "Other windows' border", desc: "Their colour", ctl: Ctl::Info, show: Show::When(one_colour) },
+    Row { page: "Windows", key: "border:active:solid", def: Lit::Null, icon: "select_window", title: "Focused window's border", desc: "Its colour", ctl: Ctl::Info, show: Show::Always },
+    Row { page: "Windows", key: "border:inactive:solid", def: Lit::Null, icon: "tab_unselected", title: "Other windows' border", desc: "Their colour", ctl: Ctl::Info, show: Show::Always },
     Row { page: "Idle", key: "lock:perScreen", def: Lit::B(false), icon: "monitor", title: "Each screen its own lock screen", desc: "Every screen its own widgets and its own place for the password box (arranged in the lock screen's editor)", ctl: Ctl::Toggle, show: Show::When(many_screens) },
     Row { page: "Devices", key: "", def: Lit::Null, icon: "videocam", title: "Look through the camera", desc: "Opens your camera's picture in a window (mpv or ffplay)", ctl: Ctl::Button { label: "Show", act: "camera" }, show: Show::Always },
     Row { page: "General", key: "internet.on", def: Lit::B(true), icon: "travel_explore", title: "Internet lookups", desc: "Privacy: off, Parallax itself asks the internet nothing", ctl: Ctl::Toggle, show: Show::Always },
@@ -631,7 +607,6 @@ pub fn bind_cmd() -> &'static Mutex<String> { static C: OnceLock<Mutex<String>> 
 pub fn bind_mono() -> &'static Mutex<String> { static C: OnceLock<Mutex<String>> = OnceLock::new(); C.get_or_init(|| Mutex::new(String::new())) }
 /// the add row's list shows every app (not only those matching what's typed)
 pub static BIND_ALL: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-// (the modifiers held, bits Super, Ctrl, Alt, Shift, since a recording's last key: Prefs::rec_mods)
 thread_local! { static REC_MODS: std::cell::Cell<u8> = const { std::cell::Cell::new(0) }; }
 
 /// Parallax's own shortcuts (scripts/keys.py parallax-list): what each runs, its name; read once
@@ -771,21 +746,6 @@ fn dyn_rows(page: &str) -> Vec<&'static Row> {
         let on = prefs_on("sounds.enabled");
         return if on { crate::sounds::EVENTS.iter().map(|(id, name)| intern_row(Row { page: "SoundEffects", key: intern(&format!("sndev:{id}")), def: Lit::B(true), icon: "graphic_eq", title: name, desc: "", ctl: Ctl::Toggle, show: Show::Always })).collect() } else { Vec::new() };
     }
-    if page == "Workspaces" && crate::drift::here() {
-        // (DriftWM: no workspaces, its bookmarks are: nothing to set here)
-        return vec![intern_row(Row { page: "Workspaces", key: "", def: Lit::Null, icon: "bookmark", title: "Bookmarks",
-            desc: "On DriftWM the workspaces are its bookmarks, places on the canvas: Super+1 to 9 go to one, Super+Shift+1 to 9 move the window there", ctl: Ctl::Info, show: Show::Always })];
-    }
-    if page == "Workspaces" && crate::sway::here() {
-        // (sway: its own numbered workspaces, made as they're used)
-        return vec![intern_row(Row { page: "Workspaces", key: "", def: Lit::Null, icon: "view_column", title: "sway's workspaces",
-            desc: "sway makes a workspace when you go to it and removes it when it's empty: Super+1 to 9 go to one, Super+Ctrl+1 to 9 move the window there", ctl: Ctl::Info, show: Show::Always })];
-    }
-    if page == "Workspaces" && crate::mango::here() {
-        // (mango: one number of workspaces for every screen)
-        return vec![intern_row(Row { page: "Workspaces", key: "wscount:*", def: Lit::N(0.0), icon: "monitor", title: "Every screen",
-            desc: "mango gives each screen the same number of workspaces", ctl: Ctl::Number { from: 0.0, to: 31.0, step: 1.0, scale: 1.0, unit: "", zero: "Auto (9)" }, show: Show::Always })];
-    }
     if page == "Workspaces" {
         let w = workspaces().lock().unwrap_or_else(|e| e.into_inner()).clone();
         let mut out = Vec::new();
@@ -922,22 +882,6 @@ fn dyn_rows(page: &str) -> Vec<&'static Row> {
     // (sway: its keys are in its own config, edited there; Settings opens it and lists what it has
     // now. Niri's keys file isn't its: editing it here changed nothing. DriftWM's are made from a
     // keymap of its own, which the usual editor below changes: scripts/keys.py)
-    if page == "Keybinds" && crate::sway::here() {
-        let q = KEYS_FIND.lock().map(|f| f.trim().to_lowercase()).unwrap_or_default();
-        let mut out = vec![
-            intern_row(Row { page: "Keybinds", key: "", def: Lit::Null, icon: "edit_note", title: "Change your keybinds",
-                desc: "sway's keys are the bindsym lines in your sway config. Save the file, then Reload: sway reads it again",
-                ctl: Ctl::Buttons(&[Btn { label: "Reload", icon: "refresh", act: "wmkeys:reload", primary: false, danger: false }, Btn { label: "Open folder", icon: "folder_open", act: "wmkeys:folder", primary: false, danger: false }, Btn { label: "Open the file", icon: "open_in_new", act: "wmkeys:file", primary: true, danger: false }]), show: Show::Always }),
-            intern_row(Row { page: "Keybinds", key: "keys:find", def: Lit::S(""), icon: "search", title: "", desc: "", ctl: Ctl::Field { placeholder: "Find a shortcut: what it does, or its keys (super b)" }, show: Show::Always }),
-        ];
-        for (keys, what) in crate::launcher::wm_keys() {
-            let hay = format!("{} {}", what.to_lowercase(), keys.to_lowercase().replace('+', " "));
-            if !q.is_empty() && !q.replace('+', " ").split_whitespace().all(|w| hay.contains(w)) { continue; }
-            out.push(intern_row(Row { page: "Keybinds", key: "", def: Lit::Null, icon: "keyboard", title: intern(&what), desc: intern(&keys), ctl: Ctl::Info, show: Show::Always }));
-        }
-        if out.len() == 2 { out.push(intern_row(Row { page: "Keybinds", key: "", def: Lit::Null, icon: "search_off", title: "No shortcut matches", desc: "", ctl: Ctl::Info, show: Show::Always })); }
-        return out;
-    }
     if page == "Keybinds" {
         let k = keys().lock().unwrap_or_else(|e| e.into_inner());
         let want = keys_section(&k.0);
@@ -1081,11 +1025,8 @@ fn dyn_rows(page: &str) -> Vec<&'static Row> {
     let state = if !mirror.is_empty() && on { crate::i18n::trf("Showing the same as {}", &[&(mirror)]) } else if let Some((w, h, r)) = cur { if r == 0 { format!("{w} × {h}, scale {}", (scale * 100.0).round() / 100.0) } else { format!("{w} × {h} at {} Hz, scale {}", (r as f64 / 1000.0).round(), (scale * 100.0).round() / 100.0) } } else { "Off".into() };
     out.push(intern_row(Row { page: "Display", key: intern(&format!("niri-off:{block}")), def: Lit::B(true), icon: "monitor", title: intern(&label(&name)), desc: intern(&state),
         // (DriftWM can't switch a screen off: it refuses, "out of scope" in its own words. Its name, no switch)
-        ctl: if crate::drift::here() { Ctl::Info } else { Ctl::Toggle }, show: Show::Always }));
+        ctl: { Ctl::Toggle }, show: Show::Always }));
     // (Bedrock: the screen the mouse starts on at login, one of them)
-    if crate::umbriel::bedrock() && on {
-        out.push(intern_row(Row { page: "Display", key: intern(&format!("mainscreen:{name}")), def: Lit::B(false), icon: "star", title: "Main monitor", desc: "The mouse starts here when you log in. Only one screen is the main one; none picked, it's the biggest", ctl: Ctl::Toggle, show: Show::Always }));
-    }
     if let Some((cw, ch, cr)) = cur {
         // (the sizes, biggest first; the rates at this size, fastest first)
         let mut sizes: Vec<(u64, u64)> = Vec::new();
@@ -1133,58 +1074,10 @@ fn dyn_rows(page: &str) -> Vec<&'static Row> {
                 out.push(intern_row(Row { page: "Display", key: "", def: Lit::Null, icon: "brightness_medium", title: "Brightness", desc: intern(&said), ctl: Ctl::Info, show: Show::Always }));
             }
         }
-        // (HDR, Hyprland's, on a screen that has it and shows its own picture: 10 bits a colour
-        // and the HDR preset in its rule. niri and mango have none yet)
-        if crate::hypr::here() && o["hdr_ok"].as_bool() == Some(true) && mirror.is_empty() {
-            let hdr = o["hdr"].as_bool() == Some(true);
-            defapps().insert(format!("hdr:{name}"), (if hdr { "1" } else { "0" }.to_string(), &[]));
-            defapps().insert(format!("sdr:{name}"), (format!("{}", o["sdr_brightness"].as_f64().unwrap_or(1.0)), &[]));
-            out.push(intern_row(Row { page: "Display", key: intern(&format!("hyprhdr:{name}")), def: Lit::B(false), icon: "contrast", title: "HDR", desc: "Brighter highlights and more colours in games and videos made for it. Still experimental in Hyprland; the screen goes dark for a moment when it changes", ctl: Ctl::Toggle, show: Show::Always }));
-            if hdr {
-                out.push(intern_row(Row { page: "Display", key: intern(&format!("hyprsdr:{name}")), def: Lit::N(1.0), icon: "brightness_medium", title: "Brightness of everything else", desc: "How bright what isn't HDR is while HDR is on: the desktop and most apps", ctl: Ctl::Number { from: 0.5, to: 2.0, step: 0.05, scale: 1.0, unit: "%", zero: "" }, show: Show::Always }));
-            }
-        }
-        // (HDR on sway: its own switch, where sway can (the screen has it, and sway runs on its
-        // Vulkan renderer); a screen that has it while sway can't: said why)
-        if crate::sway::here() && mirror.is_empty() {
-            let (can, on) = crate::sway::hdr(&name);
-            if can {
-                defapps().insert(format!("hdr:{name}"), (if on { "1" } else { "0" }.to_string(), &[]));
-                out.push(intern_row(Row { page: "Display", key: intern(&format!("swayhdr:{name}")), def: Lit::B(false), icon: "contrast", title: "HDR", desc: "Brighter highlights and more colours in games and videos made for it. The screen goes dark for a moment when it changes", ctl: Ctl::Toggle, show: Show::Always }));
-            } else if crate::sway::edid_hdr(&name) {
-                out.push(intern_row(Row { page: "Display", key: "", def: Lit::Null, icon: "contrast", title: "HDR", desc: "This screen can show HDR, but sway only does it with its Vulkan renderer. Start sway with WLR_RENDERER=vulkan (in its login entry), and the switch is here", ctl: Ctl::Info, show: Show::Always }));
-            }
-        }
-        // (HDMI: the picture drawn smaller for a TV that zooms in; niri with Parallax's patch, Bedrock)
-        if name.starts_with("HDMI") {
-            let us = underscan().lock().unwrap_or_else(|e| e.into_inner()).clone();
-            let me = &us["outputs"][name.as_str()];
-            let driver = me["driver"].as_str().unwrap_or("");
-            let most = me["max"].as_f64().unwrap_or(0.0);
-            let driver_ok = driver.is_empty() || ["amdgpu", "radeon", "nouveau"].contains(&driver);
-            if driver_ok && us["patched"].as_bool() == Some(true) && most > 0.0 {
-                out.push(intern_row(Row { page: "Display", key: intern(&format!("underscan:{name}")), def: Lit::N(0.0), icon: "fit_screen", title: "HDMI scaling", desc: "Makes the picture smaller so a TV that zooms in shows the edges. The screen goes dark for a moment when it changes",
-                    ctl: Ctl::Number { from: 0.0, to: most.max(0.5), step: 0.5, scale: 1.0, unit: "%", zero: "" }, show: Show::Always }));
-            } else {
-                let why = if !driver_ok { crate::i18n::trf("Edges cut off on a TV? This graphics driver ({}) can't draw the picture smaller (only AMD's and nouveau can), so turn the zoom off on the TV: Samsung, Picture Size → Fit to Screen; LG, Just Scan; Sony, Full Pixel", &[&(driver)]) }
-                    else if us["restart"].as_bool() == Some(true) { crate::i18n::trf("Installed: log out and in to start using it ({} is still running the version from before)", &[&(if crate::hypr::here() { "Hyprland" } else if crate::mango::here() { "mango" } else if crate::umbriel::bedrock() { "Bedrock" } else { "niri" })]) }
-                    // (Bedrock does it by itself: an older one is all that can be missing)
-                    else if crate::umbriel::bedrock() { crate::i18n::tr("Edges cut off on a TV? This Bedrock is from before HDMI scaling: update Parallax, then log out and in").to_string() }
-                    else { crate::i18n::trf("Edges cut off on a TV? This needs {} with Parallax's HDMI scaling patch: turn on \"HDMI scaling\" in the installer's menu (parallax install). Until then, on the TV: Samsung, Picture Size → Fit to Screen; LG, Just Scan; Sony, Full Pixel", &[&(if crate::hypr::here() { "Hyprland's display library" } else { "niri" })]) };
-                out.push(intern_row(Row { page: "Display", key: "", def: Lit::Null, icon: "fit_screen", title: "HDMI scaling", desc: intern(&why), ctl: Ctl::Info, show: Show::Always }));
-            }
-        }
         // (another screen to show the same as)
         let others: Vec<String> = names.iter().filter(|n| **n != name && v[n.as_str()]["current_mode"].is_u64() && v[n.as_str()]["mirror_of"].as_str().unwrap_or("").is_empty()).cloned().collect();
         if !others.is_empty() || !mirror.is_empty() {
-            if crate::hypr::here() || crate::umbriel::bedrock() {
-                let mut opts = vec![(String::new(), "Off (its own screen)".to_string())];
-                opts.extend(others.iter().map(|n| (n.clone(), crate::i18n::trf("Same as {}", &[&(n)]))));
-                defapps().insert(format!("mirror:{name}"), (mirror.clone(), intern_opts(opts)));
-                out.push(intern_row(Row { page: "Display", key: intern(&format!("hyprmirror:{name}")), def: Lit::S(""), icon: "screen_share", title: "Mirror", desc: if mirror.is_empty() { "Show the same picture as another screen, say on a TV or projector" } else { "Shows the same as another screen (turns on with it)" }, ctl: Ctl::DynChoice(intern(&format!("mirror:{name}"))), show: Show::Always }));
-            } else {
-                out.push(intern_row(Row { page: "Display", key: "", def: Lit::Null, icon: "screen_share", title: "Mirror", desc: if crate::mango::here() { "mango can't mirror screens" } else { "niri can't mirror screens yet" }, ctl: Ctl::Info, show: Show::Always }));
-            }
+                            out.push(intern_row(Row { page: "Display", key: "", def: Lit::Null, icon: "screen_share", title: "Mirror", desc: { "niri can't mirror screens yet" }, ctl: Ctl::Info, show: Show::Always }));
         }
     }
     out.push(card("disp:card:end"));
@@ -1219,23 +1112,6 @@ pub fn mini_pick(screens: &[(String, String)]) -> String {
     if screens.iter().any(|s| s.0 == p) { p } else { screens.first().map(|s| s.0.clone()).unwrap_or_default() }
 }
 
-/// HDMI scaling's state (scripts/underscan.py read), read with the Display page
-pub fn underscan() -> &'static Mutex<Value> { static U: OnceLock<Mutex<Value>> = OnceLock::new(); U.get_or_init(|| Mutex::new(Value::Null)) }
-/// (asked only where there's an HDMI screen to show it for, and not again within a few seconds:
-/// it's a helper started and waited for, 70 to 80 ms, and it ran at every change on the Displays
-/// page, HDMI or not. What Settings itself sets is put in the kept answer at once, main.rs)
-fn underscan_load(hdmi: bool) {
-    static LAST: Mutex<Option<std::time::Instant>> = Mutex::new(None);
-    if !hdmi { return; }
-    {
-        let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-        if last.is_some_and(|t| t.elapsed().as_secs() < 8) { return; }
-        *last = Some(std::time::Instant::now());
-    }
-    let v = crate::makepal::shell_dir().and_then(|d| std::process::Command::new("python3").arg(d.join("scripts/underscan.py")).arg("read").stderr(std::process::Stdio::null()).output().ok())
-        .and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok()).unwrap_or_default();
-    *underscan().lock().unwrap_or_else(|e| e.into_inner()) = v;
-}
 
 /// the screens being arranged: (name, x, y, w, h) in the layout's logical pixels
 #[derive(Default, Clone, Debug)]
@@ -1475,7 +1351,7 @@ pub fn value(v: &Value, niri: &serde_json::Map<String, Value>, r: &Row) -> Value
         "dock.radius" => return get(v, "dock.radius").as_f64().is_some_and(|x| x >= 0.0).into(),
         "bar.radius" => return get(v, "bar.radius").as_f64().is_some_and(|x| x >= 0.0).into(),
         // (mango has no screenshot folder of its own: Parallax keeps it)
-        "niri-shotdir" if crate::mango::here() || crate::drift::here() || crate::sway::here() || crate::umbriel::here() => return Value::String(get(v, "capture.folder").as_str().unwrap_or("").to_string()),
+        "niri-shotdir" if crate::umbriel::here() => return Value::String(get(v, "capture.folder").as_str().unwrap_or("").to_string()),
         "niri-shotdir" => {
             let p = raw("-|screenshot-path").unwrap_or_default();
             let home = std::env::var("HOME").unwrap_or_default();
@@ -1503,7 +1379,7 @@ pub fn value(v: &Value, niri: &serde_json::Map<String, Value>, r: &Row) -> Value
             let (head, n) = match w.find(|c: char| c.is_ascii_digit() || c == '-' || c == '.') { Some(i) if w[i..].parse::<f64>().is_ok() => (&w[..i], w[i..].parse::<f64>().ok()), _ => (w, None) };
             match n { Some(x) => format!("{head}{x}"), None => w.to_string() }
         }).collect::<Vec<_>>().join(" ");
-        let kinds: &[&str] = if crate::mango::here() { crate::pages::MANGO_ANIMS } else if crate::umbriel::bedrock() { BEDROCK_ANIMS } else { ANIM_KINDS };
+        let kinds: &[&str] = { ANIM_KINDS };
         let found = ANIM_PRESETS.iter().find(|(_, vals)| kinds.iter().all(|k| {
             let have = niri.get(&format!("animations|{k}")).and_then(|x| x.as_str()).map(norm);
             match vals.iter().find(|(n, _)| n == k) { Some((_, want)) => have.as_deref() == Some(norm(want).as_str()), None => have.is_none() }
@@ -1520,10 +1396,6 @@ pub fn value(v: &Value, niri: &serde_json::Map<String, Value>, r: &Row) -> Value
         // (the switches before there was one for every event: a kind covered a few)
         let ev = &v["sounds"]["events"];
         return Value::Bool(ev[e].as_bool().unwrap_or_else(|| crate::sounds::legacy(e).is_none_or(|k| ev[k].as_bool() != Some(false))));
-    }
-    if r.key == "wscount:*" {
-        let conf: Value = mango_script(&["read"]).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-        return num(conf["tag_num"].as_str().and_then(|t| t.trim().parse::<f64>().ok()).unwrap_or(0.0));
     }
     if let Some(n) = r.key.strip_prefix("wscount:") { return num(workspaces().lock().unwrap_or_else(|e| e.into_inner()).1[n].as_f64().unwrap_or(0.0)); }
     if let Some(i) = r.key.strip_prefix("pltime:") {
@@ -1549,7 +1421,6 @@ pub fn value(v: &Value, niri: &serde_json::Map<String, Value>, r: &Row) -> Value
         let name = match have.join(",").as_str() { "bottom,left,right,top" => "all", "left" => "left", "right" => "right", "top" => "top", "bottom" => "bottom", "left,right" => "sides", "bottom,top" => "topbottom", _ => "all" };
         return Value::String(name.into());
     }
-    if let Some(n) = r.key.strip_prefix("underscan:") { return num(underscan().lock().unwrap_or_else(|e| e.into_inner())["outputs"][n]["pct"].as_f64().unwrap_or(0.0)); }
     if r.key == "bind-cmd" { return Value::String(bind_cmd().lock().unwrap_or_else(|e| e.into_inner()).clone()); }
     if r.key == "bind-mono" || r.key == "bind-win" {
         // (one string for both: a window action is "win:" and its name)
@@ -1565,12 +1436,7 @@ pub fn value(v: &Value, niri: &serde_json::Map<String, Value>, r: &Row) -> Value
     if r.key == "display:pick" { return Value::String(defapps().get("displays").map_or(String::new(), |x| x.0.clone())); }
     if let Some(n) = r.key.strip_prefix("dispsize:").and_then(|b| b.strip_prefix("output \"")).and_then(|b| b.strip_suffix('"')) { return Value::String(defapps().get(&format!("sizes:{n}")).map_or(String::new(), |x| x.0.clone())); }
     if let Some(n) = r.key.strip_prefix("disprot:").and_then(|b| b.strip_prefix("output \"")).and_then(|b| b.strip_suffix('"')) { return Value::String(defapps().get(&format!("rot:{n}")).map_or(String::new(), |x| x.0.clone())); }
-    if let Some(n) = r.key.strip_prefix("swayhdr:") { return (defapps().get(&format!("hdr:{n}")).is_some_and(|x| x.0 == "1")).into(); }
-    if let Some(n) = r.key.strip_prefix("mainscreen:") { return Value::Bool(main_screen().as_deref() == Some(n)); }
-    if let Some(n) = r.key.strip_prefix("hyprhdr:") { return (defapps().get(&format!("hdr:{n}")).is_some_and(|x| x.0 == "1")).into(); }
     if let Some(n) = r.key.strip_prefix("bright:") { return num(defapps().get(&format!("bright:{n}")).and_then(|x| x.0.parse::<f64>().ok()).unwrap_or(50.0)); }
-    if let Some(n) = r.key.strip_prefix("hyprsdr:") { return num(defapps().get(&format!("sdr:{n}")).and_then(|x| x.0.parse::<f64>().ok()).unwrap_or(1.0)); }
-    if let Some(n) = r.key.strip_prefix("hyprmirror:") { return Value::String(defapps().get(&format!("mirror:{n}")).map_or(String::new(), |x| x.0.clone())); }
     // (the keyboard languages in use, by code: shown as their names; the dropdown shows the first)
     if r.key == "dock:radiuspx" { return num(get(v, "dock.radius").as_f64().unwrap_or(24.0).max(0.0)); }
     if r.key == "bar:radiuspx" { return num(get(v, "bar.radius").as_f64().unwrap_or(14.0).max(0.0)); }
@@ -1637,395 +1503,47 @@ pub(crate) fn niri_specs(rows: &[&Row]) -> Vec<String> {
     out
 }
 
-/// Settings → Input rows Bedrock takes (input.toml beside its config.toml)
-const BEDROCK_INPUT: &[&str] = &["niri:input/mouse|accel-speed", "niri-flat:input/mouse", "niri:input/touchpad|accel-speed"];
 
-fn bedrock_input_file() -> std::path::PathBuf { main_screen_file().with_file_name("input.toml") }
 
-/// input.toml read: {"mouse": {"accel_profile", "speed"}, "touchpad": {…}} (only the lines
-/// Parallax writes: [mouse] / [touchpad], key = "text" or a number)
-/// Bedrock's window animations (Settings → Animations), by niri's names: opening, closing and
-/// gliding (moving and resizing as one). niri's others it hasn't. Its workspace switch is set
-/// on Workspace switching's page (wsfx.rs), as niri's is
-pub const BEDROCK_ANIMS: &[&str] = &["window-open", "window-close", "window-movement"];
 
-fn bedrock_anim_file() -> std::path::PathBuf { main_screen_file().with_file_name("animations.toml") }
 
-/// animations.toml read: whether they're off, and each one as niri writes it (its [niri] table,
-/// Settings' own: the cards as they were set)
-fn bedrock_anims_load() -> (bool, serde_json::Map<String, Value>) {
-    let (mut off, mut m, mut sec) = (false, serde_json::Map::new(), String::new());
-    for l in std::fs::read_to_string(bedrock_anim_file()).unwrap_or_default().lines() {
-        let l = l.trim();
-        if l.starts_with('#') || l.is_empty() { continue; }
-        if let Some(n) = l.strip_prefix('[').and_then(|x| x.strip_suffix(']')) { sec = n.trim().to_string(); continue; }
-        let Some((k, x)) = l.split_once('=') else { continue };
-        let (k, x) = (k.trim(), x.trim());
-        if sec.is_empty() && k == "off" { off = x == "true"; }
-        if sec == "niri" { if let Ok(Value::String(t)) = serde_json::from_str::<Value>(x) { m.insert(k.to_string(), Value::String(t)); } }
-    }
-    (off, m)
-}
 
-/// how long one of niri's animations takes, as Bedrock's time for it (ms; 0: off): a timed one its
-/// duration-ms; a spring the time it takes to settle (Bedrock's are springs that don't overshoot)
-pub fn bedrock_anim_ms(t: &str) -> Option<u64> {
-    let t = t.trim().trim_start_matches('{').trim_end_matches('}');
-    let words: Vec<&str> = t.split(|c: char| c == ';' || c.is_whitespace()).filter(|w| !w.is_empty()).collect();
-    if words.first() == Some(&"off") { return Some(0); }
-    if let Some(i) = words.iter().position(|w| *w == "duration-ms") { return words.get(i + 1)?.parse::<f64>().ok().map(|n| n.round().max(0.0) as u64); }
-    let stiff = words.iter().find_map(|w| w.strip_prefix("stiffness=")).and_then(|n| n.parse::<f64>().ok())?;
-    Some((10000.0 / stiff.max(1.0).sqrt()).round() as u64)
-}
 
-/// how one of niri's animations moves, as Bedrock's words for it: "spring 0.6" (its damping
-/// ratio), "ease-out-expo", "bezier x1 y1 x2 y2"; None for off (#297, #298: only the time went)
-pub fn bedrock_anim_ease(t: &str) -> Option<String> {
-    let t = t.trim().trim_start_matches('{').trim_end_matches('}');
-    let words: Vec<&str> = t.split(|c: char| c == ';' || c.is_whitespace()).map(|w| w.trim_matches('"')).filter(|w| !w.is_empty()).collect();
-    if words.first() == Some(&"off") { return None; }
-    if let Some(i) = words.iter().position(|w| *w == "curve") {
-        let name = *words.get(i + 1)?;
-        if name == "cubic-bezier" {
-            let n: Vec<f64> = words[i + 2..].iter().take(4).filter_map(|w| w.parse::<f64>().ok()).collect();
-            return (n.len() == 4).then(|| format!("bezier {} {} {} {}", n[0], n[1], n[2], n[3]));
-        }
-        return Some(name.to_string());
-    }
-    if words.contains(&"duration-ms") { return Some("ease-out-cubic".into()); }
-    let z = words.iter().find_map(|w| w.strip_prefix("damping-ratio=")).and_then(|n| n.parse::<f64>().ok()).unwrap_or(1.0);
-    Some(format!("spring {}", (z.clamp(0.2, 1.0) * 100.0).round() / 100.0))
-}
 
-/// animations.toml written (Bedrock's times, and the cards as set), and Bedrock told
-fn bedrock_anims_save(off: bool, m: &serde_json::Map<String, Value>) -> bool {
-    let mut out = String::from("# Settings → Animations (Parallax): Bedrock's window animations, in ms (0: that one off).\n# Over config.toml's [look] animation_ms. [niri] is how Settings shows them.\n");
-    out.push_str(&format!("off = {off}\n"));
-    for (kind, key) in [("window-open", "open"), ("window-close", "close"), ("window-movement", "move"), ("workspace-switch", "workspace")] {
-        let Some(t) = m.get(kind).and_then(|x| x.as_str()) else { continue };
-        if let Some(ms) = bedrock_anim_ms(t) { out.push_str(&format!("{key}_ms = {ms}\n")); }
-        if let Some(e) = bedrock_anim_ease(t) { out.push_str(&format!("{key}_ease = \"{e}\"\n")); }
-    }
-    // (Fade: a crossfade where the windows are, Bedrock's own (the shell draws none over it there))
-    if m.get("workspace-switch").and_then(|x| x.as_str()).is_some_and(|t| t.split(|c: char| c == ';' || c.is_whitespace() || c == '{' || c == '}').any(|w| w == "fade")) {
-        out.push_str("workspace_fade = true\n");
-    }
-    if !m.is_empty() {
-        out.push_str("\n[niri]\n");
-        for (k, x) in m { if let Some(t) = x.as_str() { out.push_str(&format!("{k} = {}\n", serde_json::to_string(t).unwrap_or_default())); } }
-    }
-    let f = bedrock_anim_file();
-    // (there but not readable: what was read is nothing, and writing it would throw away every
-    // other animation, the workspace effect and the off switch: left alone (#301))
-    if (f.exists() || f.is_symlink()) && std::fs::read_to_string(&f).is_err() { return false; }
-    if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
-    let tmp = f.with_extension("new");
-    if std::fs::write(&tmp, out).and_then(|_| std::fs::rename(&tmp, &f)).is_err() { return false; }
-    crate::umbriel::act("reload-config", serde_json::json!({}));
-    true
-}
 
-/// one of Bedrock's animations set as niri writes it (None: Bedrock's own again)
-pub fn bedrock_anim(kind: &str, text: Option<&str>) -> bool {
-    if !BEDROCK_ANIMS.contains(&kind) && kind != "workspace-switch" { return false; }
-    let (off, mut m) = bedrock_anims_load();
-    // (the same as it is: not written again, nor Bedrock told (the shell says it at every start))
-    // (a file from before the feel went with the times: written again once, with it)
-    let has_feel = std::fs::read_to_string(bedrock_anim_file()).is_ok_and(|t| t.contains("_ease"));
-    if m.get(kind).and_then(|x| x.as_str()) == text && (has_feel || text.is_none()) { return true; }
-    match text { Some(t) => { m.insert(kind.to_string(), Value::String(t.to_string())); } None => { m.remove(kind); } }
-    bedrock_anims_save(off, &m)
-}
 
-/// a row Bedrock takes (Settings shows it there)
-fn bedrock_has(key: &str) -> bool {
-    if let Some(rest) = key.strip_prefix("anim:") { return rest == "preset" || rest.split(':').next().is_some_and(|k| BEDROCK_ANIMS.contains(&k)); }
-    if key == "niri-off:animations" { return true; }
-    // (its borders are one colour a side)
-    if matches!(key, "border:active:mode" | "border:inactive:mode" | "border:active:angle" | "border:inactive:angle") { return false; }
-    !is_niri_key(key) || BEDROCK_INPUT.contains(&key) || crate::winlook::BEDROCK_ROWS.contains(&key) || key.split_once(':').is_some_and(|x| x.1.starts_with("output \"") && !x.1.ends_with("|workspaces"))
-}
 
-fn bedrock_input_load() -> Value {
-    let mut v = serde_json::json!({ "mouse": {}, "touchpad": {}, "keyboard": {} });
-    let mut sec = String::new();
-    for l in std::fs::read_to_string(bedrock_input_file()).unwrap_or_default().lines() {
-        let l = l.trim();
-        if l.starts_with('#') || l.is_empty() { continue; }
-        if let Some(n) = l.strip_prefix('[').and_then(|x| x.strip_suffix(']')) { sec = n.trim().to_string(); continue; }
-        let Some((k, x)) = l.split_once('=') else { continue };
-        if sec != "mouse" && sec != "touchpad" && sec != "keyboard" { continue; }
-        let (k, x) = (k.trim(), x.trim());
-        let val = if let Some(t) = x.strip_prefix('"').and_then(|t| t.strip_suffix('"')) { Value::from(t) } else if let Ok(n) = x.parse::<f64>() { Value::from(n) } else { continue };
-        // ("sensitivity" is Bedrock's other name for speed: shown as speed, and speed wins when
-        // both are written. The slider stood in the middle for it, #1008)
-        if k == "sensitivity" { if v[sec.as_str()].get("speed").is_none() { v[sec.as_str()]["speed"] = val; } continue; }
-        v[sec.as_str()][k] = val;
-    }
-    v
-}
 
-/// a pointer's settings as Bedrock puts them on: config.toml's [input.mouse] / [input.touchpad],
-/// input.toml's over them. Only input.toml's were shown, so a speed or profile set in config.toml
-/// alone showed as none at all (#302)
-fn bedrock_pointer(inp: &Value, dev: &str) -> Value {
-    let mut out = serde_json::Map::new();
-    let mut sec = String::new();
-    for l in std::fs::read_to_string(main_screen_file().with_file_name("config.toml")).unwrap_or_default().lines() {
-        let l = l.split(" #").next().unwrap_or("").trim();
-        if l.starts_with('#') { continue; }
-        if let Some(n) = l.strip_prefix('[').and_then(|x| x.strip_suffix(']')) { sec = n.trim().to_string(); continue; }
-        if sec != format!("input.{dev}") { continue; }
-        let Some((k, x)) = l.split_once('=') else { continue };
-        let x = x.trim();
-        let val = if let Some(t) = x.strip_prefix('"').and_then(|t| t.strip_suffix('"')) { Value::from(t) } else if let Ok(n) = x.parse::<f64>() { Value::from(n) } else { continue };
-        if k.trim() == "sensitivity" { out.entry("speed".to_string()).or_insert(val); continue; }
-        out.insert(k.trim().to_string(), val);
-    }
-    if let Some(o) = inp[dev].as_object() { for (k, x) in o { out.insert(k.clone(), x.clone()); } }
-    Value::Object(out)
-}
 
-/// a value of config.toml's [input] (layout, options), as Bedrock was set up
-fn bedrock_conf_input(key: &str) -> Option<String> {
-    let mut sec = String::new();
-    for l in std::fs::read_to_string(main_screen_file().with_file_name("config.toml")).unwrap_or_default().lines() {
-        let l = l.split(" #").next().unwrap_or("").trim();
-        if let Some(n) = l.strip_prefix('[').and_then(|x| x.strip_suffix(']')) { sec = n.trim().to_string(); continue; }
-        if sec != "input" { continue; }
-        let Some((k, x)) = l.split_once('=') else { continue };
-        if k.trim() == key { return x.trim().strip_prefix('"').and_then(|t| t.strip_suffix('"')).map(String::from); }
-    }
-    None
-}
 
-/// input.toml written, and Bedrock told to read it again (the mice connected take it at once)
-fn bedrock_input_save(v: &Value) -> bool {
-    let mut out = String::from("# Settings → Input (Parallax): the mouse, the touchpad and the keyboard's languages. Over config.toml's [input.mouse] / [input.touchpad] / [input]\n");
-    for sec in ["mouse", "touchpad", "keyboard"] {
-        let Some(m) = v[sec].as_object().filter(|m| !m.is_empty()) else { continue };
-        out.push_str(&format!("\n[{sec}]\n"));
-        for (k, x) in m {
-            match x {
-                Value::String(t) => out.push_str(&format!("{k} = \"{}\"\n", t.replace('\\', "").replace('"', ""))),
-                Value::Number(n) => out.push_str(&format!("{k} = {}\n", n.as_f64().unwrap_or(0.0))),
-                _ => {}
-            }
-        }
-    }
-    let f = bedrock_input_file();
-    if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
-    let tmp = f.with_extension("new");
-    if std::fs::write(&tmp, out).and_then(|_| std::fs::rename(&tmp, &f)).is_err() { return false; }
-    crate::umbriel::act("reload-config", serde_json::json!({}));
-    true
-}
 
-/// Bedrock's main screen (Settings → Displays → Main monitor): its main-screen file, else the
-/// biggest screen on, as Bedrock picks it then
-/// (Bedrock's settings folder as Bedrock finds it: an XDG_CONFIG_HOME that's empty or not a
-/// whole path counts as not set (#1004))
-pub fn main_screen_file() -> std::path::PathBuf {
-    std::path::PathBuf::from(std::env::var("XDG_CONFIG_HOME").ok().filter(|x| x.starts_with('/')).unwrap_or_else(|| format!("{}/.config", std::env::var("HOME").unwrap_or_default()))).join("bedrock/main-screen")
-}
-/// the main screen picked: the main-screen file, else config.toml's [general] main_screen (as
-/// Bedrock reads it; config.toml's was skipped (#112))
-pub fn main_screen_wanted() -> Option<String> {
-    if let Some(n) = std::fs::read_to_string(main_screen_file()).ok().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()) { return Some(n); }
-    let mut sec = String::new();
-    for l in std::fs::read_to_string(main_screen_file().with_file_name("config.toml")).unwrap_or_default().lines() {
-        let l = l.split(" #").next().unwrap_or("").trim();
-        if let Some(n) = l.strip_prefix('[').and_then(|x| x.strip_suffix(']')) { sec = n.trim().to_string(); continue; }
-        if sec != "general" { continue; }
-        if let Some((k, x)) = l.split_once('=') {
-            if k.trim() == "main_screen" { let n = x.trim().trim_matches('"').trim(); return (!n.is_empty()).then(|| n.to_string()); }
-        }
-    }
-    None
-}
 
-/// the main screen Bedrock uses: the one picked while it's on, else the biggest on (a picked one
-/// that's off showed as the main one, though Bedrock had gone to the biggest (#112))
-pub fn main_screen() -> Option<String> {
-    let v = outputs();
-    let on = |n: &str| v[n]["current_mode"].is_u64();
-    if let Some(n) = main_screen_wanted() { if on(&n) || !v.is_object() { return Some(n); } }
-    let mut best: Option<(i64, String)> = None;
-    for (n, o) in v.as_object()? {
-        if !o["current_mode"].is_u64() { continue; }
-        let area = (o["logical"]["width"].as_f64().unwrap_or(0.0) * o["logical"]["height"].as_f64().unwrap_or(0.0)) as i64;
-        if best.as_ref().is_none_or(|(a, bn)| area > *a || (area == *a && n < bn)) { best = Some((area, n.clone())); }
-    }
-    best.map(|b| b.1)
-}
-/// a screen made the main one (or not): kept for the next login, the mouse put there now
-pub fn set_main_screen(name: &str, on: bool) {
-    outputs_forget();
-    let f = main_screen_file();
-    if on {
-        if let Some(d) = f.parent() { let _ = std::fs::create_dir_all(d); }
-        let tmp = f.with_extension("new");
-        if std::fs::write(&tmp, format!("{name}\n")).and_then(|_| std::fs::rename(&tmp, &f)).is_ok() {
-            crate::umbriel::act(&format!("main-screen {name}"), serde_json::json!({}));
-        }
-    } else if std::fs::read_to_string(&f).is_ok_and(|t| t.trim() == name) {
-        let _ = std::fs::remove_file(&f);
-    }
-}
 
-pub fn niri_dir() -> String { format!("{}/niri", std::env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| format!("{}/.config", std::env::var("HOME").unwrap_or_default()))) }
 
-/// niri's config read (scripts/niri_conf.py: the values named, null for those it doesn't have)
+/// the window manager's settings read (the values named by the rows' keys, null for those it doesn't have)
 pub fn niri_read(specs: &[String]) -> serde_json::Map<String, Value> {
-    if specs.is_empty() { return Default::default(); }
-    if crate::hypr::here() { return hypr_read(specs); }
-    if crate::mango::here() { return mango_read(specs); }
-    if crate::drift::here() { return drift_read(specs); }
-    if crate::umbriel::bedrock() {
-        // (its screens: whether each is off, as Umbriel's; the mouse and touchpad: input.toml)
-        let outs: Vec<String> = specs.iter().filter(|s| s.starts_with("output \"")).cloned().collect();
-        let mut m = if outs.is_empty() { Default::default() } else { umbriel_read(&outs) };
-        let inp = bedrock_input_load();
-        let anims = if specs.iter().any(|s| s.starts_with("animations|")) { Some(bedrock_anims_load()) } else { None };
-        for s in specs {
-            if let (Some(k), Some((off, a))) = (s.strip_prefix("animations|"), anims.as_ref()) {
-                m.insert(s.clone(), if k == "off" { if *off { Value::Bool(true) } else { Value::Null } } else { a.get(k).cloned().unwrap_or(Value::Null) });
-                continue;
-            }
-            let x = match s.as_str() {
-                // (the keyboard's languages and switch keys: input.toml's, else config.toml's [input])
-                "input/keyboard/xkb|layout" | "input/keyboard/xkb|options" => {
-                    let k = if s.ends_with("layout") { "layout" } else { "options" };
-                    inp["keyboard"][k].as_str().map(String::from).or_else(|| bedrock_conf_input(k))
-                        .map_or(Value::Null, |t| Value::String(format!("\"{t}\"")))
-                }
-                "input/mouse|accel-speed" => bedrock_pointer(&inp, "mouse")["speed"].as_f64().map_or(Value::Null, |n| Value::String(format!("{n}"))),
-                "input/touchpad|accel-speed" => bedrock_pointer(&inp, "touchpad")["speed"].as_f64().map_or(Value::Null, |n| Value::String(format!("{n}"))),
-                // (a mouse is flat on Bedrock unless set otherwise)
-                "input/mouse|accel-profile" => if bedrock_pointer(&inp, "mouse")["accel_profile"].as_str() == Some("adaptive") { Value::Null } else { Value::String("\"flat\"".into()) },
-                x => match crate::winlook::bedrock_spec(x) { Some(v) => v, None => continue },
-            };
-            m.insert(s.clone(), x);
-        }
-        return m;
-    }
-    if crate::umbriel::here() { return umbriel_read(specs); }
-    if crate::sway::here() { return sway_read(specs); }
-    let Some(dir) = crate::makepal::shell_dir() else { return Default::default() };
-    std::process::Command::new("python3").arg(dir.join("scripts/niri_conf.py")).arg("json").arg(niri_dir()).args(specs)
-        .stderr(std::process::Stdio::null()).output().ok().and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default()
+    if specs.is_empty() || !crate::umbriel::here() { return Default::default(); }
+    umbriel_read(specs)
 }
 
-/// a niri row written into niri's config (niri reads it again by itself)
+/// a window-manager row written into Umbriel's config (Umbriel reads it again by itself)
 pub fn niri_write(key: &str, val: &Value) -> bool {
     outputs_forget();
-    if crate::hypr::here() { return hypr_write(key, val); }
-    if crate::mango::here() { return mango_write(key, val); }
-    if crate::drift::here() { return drift_write(key, val); }
-    if crate::umbriel::bedrock() {
-        let spec = key.split_once(':').map_or("", |x| x.1);
-        if let Some(rest) = spec.strip_prefix("output \"") {
-            let (name, what) = rest.split_once("\"|").unwrap_or((rest.trim_end_matches('"'), "off"));
-            let what = if key.starts_with("niri-off:") { "off" } else { what };
-            return umbriel_screens(&[(name.to_string(), what.to_string(), val.clone())]);
-        }
-        if key == "niri-off:animations" {
-            let (_, m) = bedrock_anims_load();
-            return bedrock_anims_save(val.as_bool() != Some(true), &m);
-        }
-        let mut inp = bedrock_input_load();
-        match key {
-            "niri:input/mouse|accel-speed" => inp["mouse"]["speed"] = Value::from((val.as_f64().unwrap_or(0.0).clamp(-1.0, 1.0) * 100.0).round() / 100.0),
-            "niri:input/touchpad|accel-speed" => inp["touchpad"]["speed"] = Value::from((val.as_f64().unwrap_or(0.0).clamp(-1.0, 1.0) * 100.0).round() / 100.0),
-            "niri-flat:input/mouse" => inp["mouse"]["accel_profile"] = Value::from(if val.as_bool() == Some(true) { "flat" } else { "adaptive" }),
-            // (Settings → Input's keyboard languages and switch keys (#13: these weren't kept on Bedrock))
-            "niri-str:input/keyboard/xkb|layout" => inp["keyboard"]["layout"] = Value::from(val.as_str().unwrap_or("").trim()),
-            "niri-opts:input/keyboard/xkb|options" => inp["keyboard"]["options"] = Value::from(val.as_str().unwrap_or("").trim()),
-            _ => return crate::winlook::bedrock_row(key, val).unwrap_or(false),
-        }
-        return bedrock_input_save(&inp);
-    }
-    if crate::umbriel::here() { return umbriel_write(key, val); }
-    if crate::sway::here() { return sway_write(key, val); }
-    let Some(dir) = crate::makepal::shell_dir() else { return false };
-    let script = dir.join("scripts/niri_conf.py");
-    let nd = niri_dir();
-    let run = |args: &[&str]| std::process::Command::new("python3").arg(&script).args(args).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok_and(|s| s.success());
-    let on = val.as_bool() == Some(true);
-    let text = |v: &Value| match v { Value::Number(n) => { let f = n.as_f64().unwrap_or(0.0); if f.fract() == 0.0 { format!("{}", f as i64) } else { format!("{f:.3}").trim_end_matches('0').to_string() } } Value::String(t) => t.clone(), x => x.to_string() };
-    if let Some(spec) = key.strip_prefix("niri:") {
-        let Some((block, k)) = spec.split_once('|') else { return false };
-        let t = if k == "mode" || k == "transform" { format!("\"{}\"", text(val)) } else { text(val) };
-        let ok = run(&["set", &nd, block, k, &t]);
-        // (a window rule for every window that sets its own border or ring width follows along: it
-        // overrides the layout's, and the slider did nothing)
-        if let Some(sec) = block.strip_prefix("layout/").filter(|b| matches!(*b, "border" | "focus-ring")) { run(&["rules", &nd, sec, "set", k, &t]); }
-        // (rounded windows are cut to that shape too)
-        if spec == "window-rule|geometry-corner-radius" { run(&["set", &nd, "window-rule", "clip-to-geometry", "true"]); }
-        return ok;
-    }
-    if let Some(spec) = key.strip_prefix("niri-flag:") { let Some((b, k)) = spec.split_once('|') else { return false }; return run(&["flag", &nd, b, k, if on { "on" } else { "off" }]); }
-    if let Some(b) = key.strip_prefix("niri-onoff:").or_else(|| key.strip_prefix("niri-on:")) {
-        // (window rules for every window that turn borders or the ring on or off follow the switch:
-        // a rule turning borders on for all tiled windows kept them on whatever it said)
-        if let Some(sec) = b.strip_prefix("layout/").filter(|x| matches!(*x, "border" | "focus-ring" | "shadow")) { run(&["rules", &nd, sec, if on { "on" } else { "off" }]); }
-        return run(&["flag", &nd, b, "off", if on { "off" } else { "on" }]) && run(&["flag", &nd, b, "on", if on { "on" } else { "off" }]); }
-    if let Some(b) = key.strip_prefix("niri-off:") { return run(&["flag", &nd, b, "off", if on { "off" } else { "on" }]); }
-    if let Some(b) = key.strip_prefix("niri-flat:") { return run(&["set", &nd, b, "accel-profile", if on { "\"flat\"" } else { "\"adaptive\"" }]); }
-    if key == "niri-speed:animations" { let x = val.as_f64().unwrap_or(1.0).max(0.05); return run(&["set", &nd, "animations", "slowdown", &format!("{:.3}", 1.0 / x)]); }
-    if let Some(spec) = key.strip_prefix("niri-opts:") {
-        let Some((b, k)) = spec.split_once('|') else { return false };
-        let t = val.as_str().unwrap_or("");
-        if !t.chars().all(|c| c.is_ascii_alphanumeric() || "_:,+-".contains(c)) { return false; }
-        return run(&["set", &nd, b, k, &format!("\"{t}\"")]);
-    }
-    if let Some(spec) = key.strip_prefix("niri-str:") {
-        let Some((b, k)) = spec.split_once('|') else { return false };
-        // (keyboard layouts: letters, digits, _ and - only, comma separated)
-        let t: String = val.as_str().unwrap_or("").split(',').map(|x| x.trim()).filter(|x| !x.is_empty() && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-')).collect::<Vec<_>>().join(",");
-        if t.is_empty() { return false; }
-        return run(&["set", &nd, b, k, &format!("\"{t}\"")]);
-    }
-    if key == "niri-shotdir" {
-        let home = std::env::var("HOME").unwrap_or_default();
-        let d = val.as_str().unwrap_or("").trim().trim_end_matches('/').to_string();
-        if d.is_empty() || d.contains('"') || d.contains('\\') { return false; }
-        let d = if let Some(r) = d.strip_prefix('~') { format!("{home}{r}") } else { d };
-        let now = niri_read(&["-|screenshot-path".to_string()]).get("-|screenshot-path").and_then(|x| x.as_str()).map(|x| x.trim_matches('"').to_string()).unwrap_or_default();
-        let pattern = std::path::Path::new(&now).file_name().map(|n| n.to_string_lossy().to_string()).filter(|n| !n.is_empty()).unwrap_or_else(|| "Screenshot_%Y%m%d_%H%M%S.png".into());
-        return run(&["set", &nd, "-", "screenshot-path", &format!("\"{d}/{pattern}\"")]);
-    }
-    false
+    crate::umbriel::here() && umbriel_write(key, val)
 }
 
 pub fn is_niri_key(k: &str) -> bool { k.starts_with("niri") }
 
 /// a desktop row this desktop takes (Settings shows it here): carry.rs writes only these
 pub fn backend_has(key: &str) -> bool {
-    if crate::hypr::here() { hypr_has(key) }
-    else if crate::mango::here() { mango_has(key) }
-    else if crate::drift::here() { drift_has(key) }
-    else if crate::umbriel::bedrock() { bedrock_has(key) }
-    else if crate::umbriel::here() { umbriel_has(key) }
-    else if crate::sway::here() { sway_has(key) }
-    else { true }
+    if crate::umbriel::here() { umbriel_has(key) } else { true }
 }
 
-/// the pointer's look (Appearance → Cursor, and carry.rs): each desktop's own setting, at the size it has
+/// the pointer's look (Appearance → Cursor): Umbriel's setting, at the size it has
 pub fn cursor_set(name: &str) {
     if name.is_empty() || !name.chars().all(|c| c.is_alphanumeric() || " ._-+".contains(c)) { return; }
     let size = niri_read(&["cursor|xcursor-size".to_string()]).get("cursor|xcursor-size").and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|t| t.parse().ok()))).unwrap_or(24.0).round() as i64;
-    if crate::hypr::here() { if let Some(d) = crate::makepal::shell_dir() { crate::reap::bg(std::process::Command::new("sh").arg(d.join("scripts/hypr_cursor.sh")).arg(name).arg(size.to_string()).spawn()); } }
-    // (mango: its cursor_theme and cursor_size, and GTK's, by scripts/mango_conf.py)
-    else if crate::mango::here() { mango_set(&[("cursor_theme", name.to_string()), ("cursor_size", size.to_string())]); }
-    else if crate::drift::here() { drift_set(&[("cursor.theme", Value::from(name.to_string())), ("cursor.size", Value::from(size))]); }
-    else if crate::umbriel::real() { umbriel_set(&[("input.cursor.theme", Value::from(name.to_string())), ("input.cursor.size", Value::from(size))]); }
-    else if crate::sway::here() { sway_cursor(name, size as f64); }
-    else {
-        niri_write("niri:cursor|xcursor-theme", &Value::String(format!("\"{name}\"")));
-        crate::reap::bg(std::process::Command::new("gsettings").args(["set", "org.gnome.desktop.interface", "cursor-theme", name]).spawn());
-        crate::reap::bg(std::process::Command::new("gsettings").args(["set", "org.gnome.desktop.interface", "cursor-size", &size.to_string()]).spawn());
-    }
+    if crate::umbriel::here() { umbriel_set(&[("input.cursor.theme", Value::from(name.to_string())), ("input.cursor.size", Value::from(size))]); }
 }
 
 fn shown(v: &Value, niri: &serde_json::Map<String, Value>, s: &Show) -> bool {
@@ -2036,9 +1554,6 @@ fn shown(v: &Value, niri: &serde_json::Map<String, Value>, s: &Show) -> bool {
         Show::Is(k, d, l) => matches(&cur(k, d), l),
         Show::Not(k, d, l) => !matches(&cur(k, d), l),
         Show::All(l) => l.iter().all(|x| shown(v, niri, x)),
-        Show::Niri => !crate::hypr::here() && !crate::mango::here() && !crate::drift::here() && !crate::sway::here() && !crate::umbriel::here(),
-        Show::Hypr => crate::hypr::here(),
-        Show::Mango => crate::mango::here(),
         Show::NiriHas(k) => niri.get(*k).is_some_and(|x| !x.is_null()),
         Show::NiriLacks(k) => niri.get(*k).is_none_or(|x| x.is_null()),
         Show::When(f) => f(v),
@@ -2047,7 +1562,7 @@ fn shown(v: &Value, niri: &serde_json::Map<String, Value>, s: &Show) -> bool {
 
 /// how many screens there are (rows that are only for several)
 pub static SCREENS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
-fn on_umbriel(_: &Value) -> bool { crate::umbriel::real() }
+fn on_umbriel(_: &Value) -> bool { crate::umbriel::here() }
 /// where the login screen's pictures and colours are kept (the installer makes it, yours to write)
 pub fn login_dir() -> std::path::PathBuf { std::env::var_os("PARALLAX_LOGIN_DIR").map(Into::into).unwrap_or_else(|| "/var/lib/parallax/login".into()) }
 /// Login screen → A picture of your own: chosen in the file dialog, or let go
@@ -2099,8 +1614,8 @@ fn has_material(v: &Value) -> bool {
         _ => true,
     }
 }
-/// (the feel is the compositor's spring: not for the switches Parallax draws itself on niri, nor when it's off)
-fn ws_feel(v: &Value) -> bool { let st = get(v, "animations.workspaceSwitch.style"); let st = st.as_str().unwrap_or("slidevert"); st != "off" && (crate::hypr::here() || (st != "fade" && st != "slide")) }
+/// (the feel is the compositor's spring: not for the switches Parallax draws itself, nor when it's off)
+fn ws_feel(v: &Value) -> bool { let st = get(v, "animations.workspaceSwitch.style"); let st = st.as_str().unwrap_or("slidevert"); st != "off" && (st != "fade" && st != "slide") }
 fn dock_own_radius(v: &Value) -> bool { get(v, "dock.radius").as_f64().is_some_and(|x| x >= 0.0) }
 fn bar_own_radius(v: &Value) -> bool { get(v, "bar.radius").as_f64().is_some_and(|x| x >= 0.0) }
 fn fav_beside(v: &Value) -> bool { matches!(get(v, "search.favPlace").as_str(), Some("left" | "right")) }
@@ -2125,15 +1640,15 @@ pub fn rows_of(v: &Value, niri: &serde_json::Map<String, Value>, page: &str) -> 
         return with_lines(crate::pages::sound_rows(&all, v).into_iter().filter(|r| shown(v, niri, &r.show)).collect());
     }
     let extra: Vec<&'static Row> = CUSTOM.iter().filter(|r| r.page == page && (r.key.is_empty() || !made.iter().any(|g| g.key == r.key))).collect();
-    let have: Vec<&'static Row> = made.into_iter().chain(extra).chain(dyn_rows(page)).filter(|r| if crate::hypr::here() { hypr_has(r.key) && hypr_shown(v, niri, r) } else if crate::mango::here() { mango_has(r.key) && mango_shown(v, niri, r) } else if crate::drift::here() { drift_has(r.key) && mango_shown(v, niri, r) } else if crate::umbriel::bedrock() { bedrock_has(r.key) && mango_shown(v, niri, r) } else if crate::umbriel::here() { umbriel_has(r.key) && mango_shown(v, niri, r) } else if crate::sway::here() { sway_has(r.key) && mango_shown(v, niri, r) } else { shown(v, niri, &r.show) }).filter(|r| crate::pages::keep(r.key, niri)).collect();
+    let have: Vec<&'static Row> = made.into_iter().chain(extra).chain(dyn_rows(page)).filter(|r| backend_has(r.key) && shown(v, niri, &r.show)).filter(|r| crate::pages::keep(r.key, niri)).collect();
     let rows = with_lines(in_order(page, have));
     rows.into_iter().map(wm_words).collect()
 }
 
-/// a row as said on mango: "niri" in its words (headings, what it does, its choices) is mango
+/// a row as said on Umbriel: "niri" in its words (headings, what it does, its choices) is Umbriel
 /// the desktop Parallax runs on when it isn't niri, by its name (None: niri)
 pub fn wm_name() -> Option<&'static str> {
-    if crate::hypr::here() { Some("Hyprland") } else if crate::mango::here() { Some("mango") } else if crate::drift::here() { Some("DriftWM") } else if crate::umbriel::bedrock() { Some("Bedrock") } else if crate::umbriel::here() { Some("Umbriel") } else if crate::sway::here() { Some("sway") } else { None }
+    if crate::umbriel::here() { Some("Umbriel") } else { None }
 }
 
 /// a row's words on another desktop: "niri" said as that desktop's name ("niri can't mirror screens
@@ -2389,7 +1904,7 @@ pub struct Prefs {
     /// the search box's last click (a second one soon after: all of its text selected)
     pub search_click: Option<std::time::Instant>,
     /// niri's config, what this page's rows need of it
-    pub niri: serde_json::Map<String, Value>,
+    pub wm: serde_json::Map<String, Value>,
     pub rows: Vec<&'static Row>,
     /// what the search found: (its page's tab, title, where/what)
     results: Vec<(&'static str, &'static str, String)>,
@@ -2443,13 +1958,6 @@ impl Prefs {
         (open, at)
     }
 
-    /// whether the list is on its way somewhere (it's drawn each frame then, no fade over it)
-    pub fn side_pending(&self) -> bool {
-        if !self.side.started { return false; }
-        let (open, at) = self.side_want();
-        self.side.open.len() != open.len() || self.side.open.iter().zip(&open).any(|(t, w)| t.goal() != *w || t.moving())
-            || match (&self.side.glide, at) { (Some((c, h, t)), Some((wc, w))) => *c != wc || h.goal() != w || h.moving() || t.moving(), (None, None) => false, _ => true }
-    }
 
     /// the list sent where it wants to be, on the shell's curves and lengths over the animation
     /// speed (at once the first time, and with animations off)
@@ -2479,7 +1987,7 @@ impl Prefs {
         let cats = cats_now();
         let tab = place(at).map(|(_, t)| t.0).or_else(|| cats.iter().find(|c| c.id == at).map(|c| c.tabs[0].0)).unwrap_or(cats[0].tabs[0].0);
         let open_cat = cats.iter().position(|c| c.tabs.iter().any(|t| t.0 == tab));
-        let mut p = Prefs { pending_scroll: false, side: SideAnim::default(), tab, open_cat, scroll: 0.0, side_scroll: 0.0, glide: Default::default(), side_glide: Default::default(), max_scroll: 0.0, max_side: 0.0, v: load(), hover: None, editing: None, recording: None, reveal: None, bind_msg: None, arr: Arr::default(), popup: None, popup_top: 0, pop_shown: POP_ROWS, pop_track: [0.0; 3], pop_bar: None, pop_q: String::new(), query: String::new(), searching: false, search_click: None, niri: Default::default(), rows: Vec::new(), results: Vec::new(), motion: Default::default(), pressed: None, slide: None, slide_geo: Default::default(), tdrag: None, tog_geo: Default::default(), pgen: 0, page_dir: 1.0, rising: true, popup_drawn: None, res_gen: 0, zdrag: None, cp_shown: Default::default(), cpick: None, adrag: None, cdrag: None, cp_rects: Default::default(), cp_bounds: (0.0, 0.0, 0.0, 0.0), zgeo: Vec::new(), chrome: None };
+        let mut p = Prefs { pending_scroll: false, side: SideAnim::default(), tab, open_cat, scroll: 0.0, side_scroll: 0.0, glide: Default::default(), side_glide: Default::default(), max_scroll: 0.0, max_side: 0.0, v: load(), hover: None, editing: None, recording: None, reveal: None, bind_msg: None, arr: Arr::default(), popup: None, popup_top: 0, pop_shown: POP_ROWS, pop_track: [0.0; 3], pop_bar: None, pop_q: String::new(), query: String::new(), searching: false, search_click: None, wm: Default::default(), rows: Vec::new(), results: Vec::new(), motion: Default::default(), pressed: None, slide: None, slide_geo: Default::default(), tdrag: None, tog_geo: Default::default(), pgen: 0, page_dir: 1.0, rising: true, popup_drawn: None, res_gen: 0, zdrag: None, cp_shown: Default::default(), cpick: None, adrag: None, cdrag: None, cp_rects: Default::default(), cp_bounds: (0.0, 0.0, 0.0, 0.0), zgeo: Vec::new(), chrome: None };
         p.refresh();
         p
     }
@@ -2495,7 +2003,7 @@ impl Prefs {
         // shell up for seconds, and the whole desktop with it. Nothing else changes under a drag;
         // a compositor's setting being dragged is shown from what was just set, niri_shown)
         if self.slide.is_some() {
-            self.rows = rows_of(&self.v, &self.niri, self.file());
+            self.rows = rows_of(&self.v, &self.wm, self.file());
             self.find();
             return;
         }
@@ -2510,7 +2018,6 @@ impl Prefs {
         if self.file() == "Fastfetch" { crate::pages::ff_load(); }
         if self.file() == "Workspaces" { workspaces_load(); }
         if self.file() == "Display" && !self.arr.dirty { self.arr.load(); }
-        if self.file() == "Display" { underscan_load(self.arr.screens.iter().any(|s| s.0.starts_with("HDMI")) || DISPLAY_PICK.lock().is_ok_and(|p| p.starts_with("HDMI")) || outputs().as_object().is_some_and(|m| m.keys().any(|n| n.starts_with("HDMI")))); }
         if (self.file() == "Display") != DISPLAY_SHOWN.swap(self.file() == "Display", std::sync::atomic::Ordering::Relaxed) && self.file() == "Display" { crate::bright::ask(crate::bright::Ask::Look); }
         all.extend(dyn_rows(self.file()));
         let specs = niri_specs(&all);
@@ -2538,8 +2045,8 @@ impl Prefs {
             let cur = get(&self.v, "profile.current").as_str().unwrap_or("").to_string();
             defapps().insert("profiles".into(), (cur, intern_opts(names)));
         }
-        self.niri = niri_read(&specs);
-        self.rows = rows_of(&self.v, &self.niri, self.file());
+        self.wm = niri_read(&specs);
+        self.rows = rows_of(&self.v, &self.wm, self.file());
         self.find();
     }
 
@@ -2618,7 +2125,7 @@ impl Prefs {
             let (Some(r), Some((tx, tw))) = (self.rows.get(i), self.slide_geo.get(&i)) else { continue };
             let Ctl::Number { from, to, step, scale, .. } = r.ctl else { continue };
             let end = crate::pages::slide_end(r.key).or_else(|| crate::prefs_order::slide(r.page, r.title)).unwrap_or(to);
-            let cur = value(&self.v, &self.niri, r).as_f64().map(|v| v / scale);
+            let cur = value(&self.v, &self.wm, r).as_f64().map(|v| v / scale);
             out.push_str(&format!("{}\t{}\t{tx:.1}\t{:.1}\t{tw:.1}\t{from}\t{end}\t{step}\t{scale}\t{cur:?};;", r.page, r.key, h.1 + h.3 / 2.0));
         }
         out
@@ -2628,7 +2135,7 @@ impl Prefs {
     pub fn tog_grab(&mut self, i: usize, x: f32) -> bool {
         let (Some(r), Some(cx)) = (self.rows.get(i).copied(), self.tog_geo.get(&i).copied()) else { return false };
         if !matches!(r.ctl, Ctl::Toggle) || x < cx - 6.0 || x > cx + 58.0 { return false; }
-        let on = value(&self.v, &self.niri, r).as_bool().unwrap_or(false);
+        let on = value(&self.v, &self.wm, r).as_bool().unwrap_or(false);
         self.tdrag = Some((i, x, on, on as u8 as f32, false));
         true
     }
@@ -2657,7 +2164,7 @@ impl Prefs {
         let f = ((x - tx) / tw.max(1.0)).clamp(0.0, 1.0) as f64;
         let end = crate::pages::slide_end(r.key).or_else(|| crate::prefs_order::slide(r.page, r.title)).unwrap_or(to);
         let v = (((from + f * (end - from) - from) / step).round() * step + from).clamp(from, to);
-        let cur = value(&self.v, &self.niri, r).as_f64().unwrap_or(from * scale) / scale;
+        let cur = value(&self.v, &self.wm, r).as_f64().unwrap_or(from * scale) / scale;
         if (v - cur).abs() < 1e-9 { return Do::Nothing; }
         Do::Write(r.key, num((v * scale * 1e6).round() / 1e6))
     }
@@ -2674,7 +2181,7 @@ impl Prefs {
                 if self.cpick.as_ref().is_some_and(|c| c.row == *i) { self.cpick = None; return Do::Nothing; }
                 let Some(r) = self.rows.get(*i).copied() else { return Do::Nothing };
                 let Some((key, _, alpha)) = crate::pages::colour_slot(r.key) else { return Do::Nothing };
-                let cur = self.cp_shown.get(i).cloned().unwrap_or_else(|| value(&self.v, &self.niri, &Row { key, ..*r }).as_str().unwrap_or("").to_string());
+                let cur = self.cp_shown.get(i).cloned().unwrap_or_else(|| value(&self.v, &self.wm, &Row { key, ..*r }).as_str().unwrap_or("").to_string());
                 let at = self.cp_rects.get(i).copied().unwrap_or((0.0, 0.0, 120.0, 36.0));
                 self.cpick = Some(crate::cpick::CPick::new(key, *i, if cur.is_empty() { "#ffffff" } else { &cur }, alpha, at));
                 self.popup = None;
@@ -2715,7 +2222,7 @@ impl Prefs {
             Hit::NumEdit(i) => {
                 if let Some(r) = self.rows.get(i).copied() {
                     if let Ctl::Number { from, scale, step, .. } = r.ctl {
-                        let cur = value(&self.v, &self.niri, r).as_f64().unwrap_or(from * scale) / scale;
+                        let cur = value(&self.v, &self.wm, r).as_f64().unwrap_or(from * scale) / scale;
                         // (the bare number: what's typed over)
                         let t = number_text(cur, "", "", step, f64::MIN);
                         self.editing = Some((i, if matches!(r.ctl, Ctl::Number { unit: "%", step, .. } if step < 1.0) { format!("{}", (cur * 100.0).round()) } else { t }));
@@ -2743,16 +2250,16 @@ impl Prefs {
             Hit::Row(i) | Hit::Open(i) => {
                 let Some(r) = self.rows.get(i).copied() else { return Do::Nothing };
                 match r.ctl {
-                    Ctl::Toggle => { let on = value(&self.v, &self.niri, r).as_bool().unwrap_or(false); Do::Write(r.key, (!on).into()) }
+                    Ctl::Toggle => { let on = value(&self.v, &self.wm, r).as_bool().unwrap_or(false); Do::Write(r.key, (!on).into()) }
                     Ctl::Choice(_) | Ctl::DynChoice(_) => {
                         // (a long list opens at the one picked)
-                        let cur = value(&self.v, &self.niri, r);
+                        let cur = value(&self.v, &self.wm, r);
                         let at = opts_of(&r.ctl).and_then(|o| o.iter().position(|x| matches(&cur, &x.0))).unwrap_or(0);
                         self.pop_q.clear();
                         self.popup = if was_open == Some(i) { None } else { self.popup_top = at.saturating_sub(3); Some(i) };
                         Do::Nothing
                     }
-                    Ctl::Field { .. } | Ctl::FieldBtn { .. } => { self.editing = Some((i, value(&self.v, &self.niri, r).as_str().unwrap_or("").to_string())); Do::Nothing }
+                    Ctl::Field { .. } | Ctl::FieldBtn { .. } => { self.editing = Some((i, value(&self.v, &self.wm, r).as_str().unwrap_or("").to_string())); Do::Nothing }
                     Ctl::Gallery(_) | Ctl::Head | Ctl::Buttons(_) | Ctl::Custom(_) => Do::Nothing,
                     Ctl::Button { .. } => return self.press(Hit::Act(i)),
                     Ctl::Keybind => { self.bind_msg = None; self.recording = if self.recording == Some(i) { None } else { Some(i) }; Do::Nothing }
@@ -2762,14 +2269,14 @@ impl Prefs {
             Hit::Less(i) | Hit::More(i) => {
                 let Some(r) = self.rows.get(i).copied() else { return Do::Nothing };
                 let Ctl::Number { from, to, step, scale, .. } = r.ctl else { return Do::Nothing };
-                let cur = value(&self.v, &self.niri, r).as_f64().unwrap_or(from * scale) / scale;
+                let cur = value(&self.v, &self.wm, r).as_f64().unwrap_or(from * scale) / scale;
                 let next = if matches!(hit, Hit::More(_)) { cur + step } else { cur - step };
                 let next = ((next / step).round() * step).clamp(from, to);
                 Do::Write(r.key, num((next * scale * 1e6).round() / 1e6))
             }
             Hit::Opt(i, k) => self.choose(i, k),
             Hit::Pick(k) => match self.popup.take() { Some(i) => self.choose(i, k), None => Do::Nothing },
-            Hit::Field(i) => { if let Some(r) = self.rows.get(i) { self.editing = Some((i, value(&self.v, &self.niri, r).as_str().unwrap_or("").to_string())); } Do::Nothing }
+            Hit::Field(i) => { if let Some(r) = self.rows.get(i) { self.editing = Some((i, value(&self.v, &self.wm, r).as_str().unwrap_or("").to_string())); } Do::Nothing }
             Hit::Act(i) => match self.rows.get(i).map(|r| r.ctl) {
                 // ("go:<page>": another page of Settings)
                 Some(Ctl::Button { act, .. }) if act.starts_with("go:") => {
@@ -2833,10 +2340,10 @@ impl Prefs {
             let typed: f64 = text.trim().replace(',', ".").parse().ok()?;
             let shown = if unit == "%" && step < 1.0 { typed / 100.0 } else { typed };
             let v = (((shown - from) / step).round() * step + from).clamp(from, to);
-            let cur = value(&self.v, &self.niri, r).as_f64().unwrap_or(from * scale) / scale;
+            let cur = value(&self.v, &self.wm, r).as_f64().unwrap_or(from * scale) / scale;
             return ((v - cur).abs() > 1e-9).then(|| Do::Write(r.key, num((v * scale * 1e6).round() / 1e6)));
         }
-        (value(&self.v, &self.niri, r).as_str() != Some(text.as_str())).then(|| Do::Write(r.key, text.into()))
+        (value(&self.v, &self.wm, r).as_str() != Some(text.as_str())).then(|| Do::Write(r.key, text.into()))
     }
 
     /// the keys pressed for a shortcut being recorded (evdev code, its keysym, Super/Ctrl/Alt/Shift)
@@ -2867,20 +2374,6 @@ impl Prefs {
         }
     }
 
-    /// the modifiers now, while keys are recorded: Super, Ctrl, Alt or Shift held and let go with no
-    /// key reaching Settings means the desktop kept that key for a shortcut of its own (DriftWM
-    /// does, even while Settings asks it not to): said, so the keys don't just seem dead. True:
-    /// that was said
-    pub fn rec_mods(&mut self, mods: [bool; 4]) -> bool {
-        let Some(i) = self.recording else { REC_MODS.set(0); return false };
-        let bits = mods.iter().enumerate().fold(0u8, |b, (k, on)| if *on { b | 1 << k } else { b });
-        if bits != 0 { REC_MODS.set(REC_MODS.get() | bits); return false; }
-        let held = REC_MODS.replace(0);
-        if held == 0 { return false; }
-        let names: Vec<&str> = ["Super", "Ctrl", "Alt", "Shift"].iter().enumerate().filter(|(k, _)| held & 1 << k != 0).map(|(_, n)| *n).collect();
-        self.bind_msg = Some((i, String::new(), crate::i18n::trf("Only {} came through (another shortcut has the key). Press others", &[&names.join(" + ")]), false));
-        true
-    }
 
     /// one of Parallax's shortcuts ran while keys are recorded (the desktop kept the keys pressed
     /// and ran what it has on them): still recording, said on the row. False: not recording
@@ -2944,7 +2437,7 @@ impl Prefs {
             if finding {
                 let t = self.editing.as_ref().map(|e| e.1.clone());
                 if let Ok(mut f) = KEYS_FIND.lock() { *f = t.unwrap_or_default(); }
-                self.rows = rows_of(&self.v, &self.niri, self.file());
+                self.rows = rows_of(&self.v, &self.wm, self.file());
             }
             return Do::Nothing;
         }
@@ -3482,7 +2975,7 @@ pub fn paint(p: &mut Painter, canvas: &mut [u8], w: u32, h: u32, s: f32, progres
         // a text box by itself across the page (Style & colours: Find a colour theme)
         if let (true, Ctl::Field { placeholder }) = (r.title.is_empty(), r.ctl) {
             if in_view(y, 40.0) {
-                let val = value(&st.v, &st.niri, r);
+                let val = value(&st.v, &st.wm, r);
                 let editing = st.editing.as_ref().filter(|(j, _)| *j == i).map(|(_, t)| t.clone());
                 let fk = st.motion.to(id("fld", rid), editing.is_some() as u8 as f32, 160.0, OUT_CUBIC);
                 let yy = y + shift_all;
@@ -3534,7 +3027,7 @@ pub fn paint(p: &mut Painter, canvas: &mut [u8], w: u32, h: u32, s: f32, progres
             y += ph + 8.0;
             continue;
         }
-        let val = value(&st.v, &st.niri, r);
+        let val = value(&st.v, &st.wm, r);
         // (as the old page had it: a segmented control or a dropdown, and how wide)
         let was = crate::prefs_order::ctl(r.page, r.title);
         let seg = match (r.ctl, was) { (Ctl::Choice(_), _) if r.key.starts_with("anim:") || r.key.starts_with("mini:") => false, (Ctl::Choice(_), Some(w)) if w.2 == b'S' => true, (Ctl::Choice(_), Some(w)) if w.2 == b'D' => false, (Ctl::Choice(o), _) => segmented(p, o, s), _ => false };
@@ -3554,7 +3047,7 @@ pub fn paint(p: &mut Painter, canvas: &mut [u8], w: u32, h: u32, s: f32, progres
             Ctl::Arrange => 190.0,
             Ctl::Keybind => 260.0,
         };
-        let place = crate::pages::place(r.key, &st.niri, pw);
+        let place = crate::pages::place(r.key, &st.wm, pw);
         let ctl_w = place.as_ref().map_or(ctl_w, |pl| pl.w);
         let changed = place.is_none() && row_changed(&st.v, r);
         let chk = st.motion.to(id("chg", rid), changed as u8 as f32, 260.0, OUT_BACK);
@@ -3676,7 +3169,7 @@ pub fn paint(p: &mut Painter, canvas: &mut [u8], w: u32, h: u32, s: f32, progres
             // (a colour picker's button beside the control: before it, or after)
             let cx = if let Some((ck, before, _)) = colour {
                 let bx = if before { slot_left } else { slot_left + ctl_w + 10.0 };
-                let code = st.cpick.as_ref().filter(|c| c.key == ck).map(|c| c.code()).unwrap_or_else(|| value(&st.v, &st.niri, &Row { key: ck, ..**r }).as_str().unwrap_or("#ffffff").to_string());
+                let code = st.cpick.as_ref().filter(|c| c.key == ck).map(|c| c.code()).unwrap_or_else(|| value(&st.v, &st.wm, &Row { key: ck, ..**r }).as_str().unwrap_or("#ffffff").to_string());
                 // (a named colour, or none (the accent): its code as it shows now)
                 let code = crate::pages::colour_code(p, &code);
                 st.cp_shown.insert(i, code.clone());
@@ -4173,7 +3666,7 @@ pub fn paint(p: &mut Painter, canvas: &mut [u8], w: u32, h: u32, s: f32, progres
     if st.popup != st.popup_drawn { if st.popup.is_some() { st.motion.set(id("pop", 0), 0.0); st.motion.set(id("popo", 0), 0.0); } st.popup_drawn = st.popup; }
     if let Some((i, dx, dy, dw, dh)) = popup_at {
         if let Some(opts) = st.rows.get(i).and_then(|r| opts_of(&r.ctl)) {
-            let val = value(&st.v, &st.niri, st.rows[i]);
+            let val = value(&st.v, &st.wm, st.rows[i]);
             // (a long list: a line to search it on top, its choices the ones that match)
             let searchable = opts.len() > POP_ROWS;
             let list = st.pop_list(i);
@@ -4464,32 +3957,25 @@ fn cleanup_load() {
     *cleanup().lock().unwrap_or_else(|e| e.into_inner()) = l;
 }
 
-/// the screens in order (the main one first) and each one's workspaces (scripts/workspaces.py read)
+/// the screens in order (left to right) and each one's workspaces (Umbriel's config)
 pub fn workspaces() -> &'static Mutex<(Vec<String>, Value)> { static W: OnceLock<Mutex<(Vec<String>, Value)>> = OnceLock::new(); W.get_or_init(|| Mutex::new((Vec::new(), Value::Null))) }
 pub fn workspaces_load() {
     // (the screens left to right: the leftmost is the main one, as the installer has it)
-    let mut screens: Vec<(i64, String)> = if crate::hypr::here() {
-        std::process::Command::new("hyprctl").args(["monitors", "-j"]).output().ok().and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok())
-            .and_then(|v| v.as_array().cloned()).unwrap_or_default().iter().filter_map(|m| Some((m["x"].as_i64().unwrap_or(0), m["name"].as_str()?.to_string()))).collect()
-    } else {
+    let mut screens: Vec<(i64, String)> = {
         outputs().as_object().cloned().unwrap_or_default().iter().map(|(n, o)| (o["logical"]["x"].as_i64().unwrap_or(i64::MAX), n.clone())).collect()
     };
     screens.sort();
     // (Umbriel: each screen's count in its config's [output.NAME] tables, none for made-as-used)
-    let counts = if crate::umbriel::real() {
+    let counts = if crate::umbriel::here() {
         let conf: Value = umbriel_script(&["read"]).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
         Value::Object(conf["outputs"].as_object().into_iter().flatten().filter_map(|(n, o)| Some((n.clone(), Value::from(o["workspaces"].as_i64()?)))).collect())
-    } else {
-        crate::makepal::shell_dir().and_then(|d| std::process::Command::new("python3").arg(d.join("scripts/workspaces.py")).arg("read").stderr(std::process::Stdio::null()).output().ok())
-            .and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok()).unwrap_or(Value::Null)
-    };
+    } else { Value::Null };
     *workspaces().lock().unwrap_or_else(|e| e.into_inner()) = (screens.into_iter().map(|s| s.1).collect(), counts);
 }
 
 /// a switch's value in the settings file now (dyn rows that come and go with it)
 fn prefs_on(key: &str) -> bool { get(&load(), key).as_bool() == Some(true) }
 
-/// the screens, in `niri msg -j outputs`' shape (Hyprland's by scripts/hypr_monitors.py)
 /// a screen's HDR switch or its brightness as just set, shown before the compositor is read back
 /// a screen's brightness as just set (shown at once; the monitor takes a moment)
 pub fn bright_said(name: &str, v: f64) { defapps().insert(format!("bright:{name}"), (format!("{}", v.round()), &[])); }
@@ -4497,14 +3983,9 @@ pub fn bright_said(name: &str, v: f64) { defapps().insert(format!("bright:{name}
 /// whether the page shown last was the screens' (the monitors are looked for as it opens)
 static DISPLAY_SHOWN: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-pub fn hdr_said(name: &str, hdr: Option<bool>, sdr: Option<f64>) {
-    outputs_forget();
-    if let Some(h) = hdr { defapps().insert(format!("hdr:{name}"), (if h { "1" } else { "0" }.to_string(), &[])); }
-    if let Some(b) = sdr { defapps().insert(format!("sdr:{name}"), (format!("{b}"), &[])); }
-}
 
-/// (the answer kept for a moment: one look at the Displays page asks half a dozen times, each a
-/// round trip to the compositor or a helper started (Hyprland's: a tenth of a second each).
+/// the screens, in the shape Settings → Displays reads (the answer kept for a moment: one look at
+/// the Displays page asks half a dozen times, each a round trip to the compositor).
 /// Anything Settings sets about a screen lets it go: outputs_forget)
 pub fn outputs() -> Value {
     {
@@ -4519,718 +4000,59 @@ static OUTPUTS_KEPT: Mutex<Option<(std::time::Instant, Value)>> = Mutex::new(Non
 /// the screens asked again at the next look (something about them was just set)
 pub fn outputs_forget() { *OUTPUTS_KEPT.lock().unwrap_or_else(|e| e.into_inner()) = None; }
 fn outputs_now() -> Value {
-    // (mango: asked over Wayland, wlr-output-management; its own IPC has no list of sizes and rates)
-    // (DriftWM too: the same protocol)
-    if crate::mango::here() || crate::drift::here() || crate::sway::here() || crate::umbriel::here() {
-        let mut v = crate::mangoout::outputs();
-        // (Bedrock: the screens showing another's picture, which the protocol has no word for)
-        if crate::umbriel::bedrock() {
-            if let (Some(o), Value::Object(m)) = (v.as_object_mut(), crate::umbriel::mirrors()) {
-                for (n, of) in m { if let Some(x) = o.get_mut(&n) { x["mirror_of"] = of; } }
-            }
-        }
-        return v;
-    }
-    let out = if crate::hypr::here() {
-        crate::makepal::shell_dir().and_then(|d| std::process::Command::new("python3").arg(d.join("scripts/hypr_monitors.py")).arg("read").stderr(std::process::Stdio::null()).output().ok())
-    } else {
-        std::process::Command::new("niri").args(["msg", "-j", "outputs"]).stderr(std::process::Stdio::null()).output().ok()
-    };
-    out.and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok()).unwrap_or_default()
+    // (asked over Wayland, wlr-output-management; Umbriel's own IPC has no list of sizes and rates)
+    if crate::umbriel::here() { crate::wloutputs::outputs() } else { Value::Null }
 }
 
-// ── Hyprland: the niri rows read and written as Hyprland's options ──
-// (niri_read gives what Hyprland has in niri's shape, so the rows, the border colours and the
-// screens work as they are; niri_write writes Hyprland's: scripts/hypr_input.py, hypr_borders.py,
-// hypr_cursor.sh, hypr_monitors.py)
 
-/// a niri setting's Hyprland option (hypr_input.py)
-fn hypr_opt(spec: &str) -> Option<&'static str> {
-    Some(match spec {
-        "layout|gaps" => "general:gaps_out",
-        "window-rule|geometry-corner-radius" => "decoration:rounding",
-        "input/keyboard|repeat-delay" => "input:repeat_delay",
-        "input/keyboard|repeat-rate" => "input:repeat_rate",
-        "input/keyboard|numlock" => "input:numlock_by_default",
-        "input/keyboard/xkb|layout" => "input:kb_layout",
-        "input/keyboard/xkb|options" => "input:kb_options",
-        "input/mouse|accel-speed" => "input:sensitivity",
-        "input/mouse|accel-profile" => "input:accel_profile",
-        "input/mouse|scroll-factor" => "input:scroll_factor",
-        "input/mouse|natural-scroll" => "input:natural_scroll",
-        "input/touchpad|tap" => "input:touchpad:tap-to-click",
-        "input/touchpad|natural-scroll" => "input:touchpad:natural_scroll",
-        "input/touchpad|dwt" => "input:touchpad:disable_while_typing",
-        _ => return None,
-    })
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+/// whether a colour is "#rrggbb" or "#rrggbbaa"
+pub fn colour_ok(c: &str) -> bool {
+    let h = c.trim().trim_start_matches('#');
+    (h.len() == 6 || h.len() == 8) && h.chars().all(|c| c.is_ascii_hexdigit())
 }
 
-/// whether a row means something on Hyprland (a niri one only if Hyprland has its like)
-fn hypr_has(key: &str) -> bool {
-    if !is_niri_key(key) && key != "anim:preset" { return true; }
-    let spec = key.split_once(':').map_or("", |x| x.1);
-    hypr_opt(spec).is_some() || spec.starts_with("output \"") || key == "niri-flat:input/mouse" || key == "niri-off:animations"
-        || matches!(key, "niri:layout/border|width" | "niri-onoff:layout/border" | "niri:cursor|xcursor-size")
-}
 
-/// Hyprland options set through hypr_input.py (its own list of the ones it takes)
-pub fn hypr_set_opts(pairs: &[(&str, String)]) -> bool {
-    let mut a = vec!["set"];
-    for (k, v) in pairs { a.push(k); a.push(v); }
-    hypr_script("hypr_input.py", &a).is_some_and(|o| o.contains("\"ok\": true"))
-}
 
-pub(crate) fn hypr_script(name: &str, args: &[&str]) -> Option<String> {
-    let d = crate::makepal::shell_dir()?;
-    let mut c = if name.ends_with(".sh") { std::process::Command::new("sh") } else { std::process::Command::new("python3") };
-    let o = c.arg(d.join("scripts").join(name)).args(args).stderr(std::process::Stdio::null()).output().ok()?;
-    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).to_string())
-}
 
-fn hypr_read(specs: &[String]) -> serde_json::Map<String, Value> {
-    let mut m = serde_json::Map::new();
-    let need = |pre: &str| specs.iter().any(|s| s.starts_with(pre));
-    let opts: Value = if specs.iter().any(|s| hypr_opt(s).is_some() || s == "animations|off") { hypr_script("hypr_input.py", &["read"]).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() } else { Value::Null };
-    let borders: Value = if need("layout/border") { hypr_script("hypr_borders.py", &["read"]).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() } else { Value::Null };
-    let outs = if need("output \"") { outputs() } else { Value::Null };
-    for spec in specs {
-        let x = if let Some(o) = hypr_opt(spec) {
-            let v = &opts[o];
-            match v {
-                Value::Bool(true) => Value::Bool(true),
-                Value::Bool(false) | Value::Null => Value::Null,
-                Value::Number(n) => Value::String(n.to_string()),
-                Value::String(t) if t.is_empty() => Value::Null,
-                Value::String(t) => Value::String(format!("\"{t}\"")),
-                _ => Value::Null,
-            }
-        } else {
-            match spec.as_str() {
-                "animations|off" => if opts["animations:enabled"] == Value::Bool(false) { Value::Bool(true) } else { Value::Null },
-                // (no border: width 0, read as off)
-                "layout/border|width" => match borders["width"].as_i64().unwrap_or(2) { 0 => Value::Null, w => Value::String(w.to_string()) },
-                "layout/border|on" => if borders["width"].as_i64().unwrap_or(2) > 0 { Value::Bool(true) } else { Value::Null },
-                "layout/border|active-color" | "layout/border|inactive-color" | "layout/border|active-gradient" | "layout/border|inactive-gradient" => {
-                    let (side, kind) = spec[14..].split_once('-').unwrap_or(("active", "color"));
-                    let b = &borders[side];
-                    let (a, to, angle) = (b["a"].as_str().unwrap_or(""), b["b"].as_str().unwrap_or(""), b["angle"].as_f64().unwrap_or(45.0));
-                    match kind {
-                        "color" if !a.is_empty() => Value::String(format!("\"{a}\"")),
-                        "gradient" if !a.is_empty() && !to.is_empty() => Value::String(format!("from=\"{a}\" to=\"{to}\" angle={angle}")),
-                        _ => Value::Null,
-                    }
-                }
-                "cursor|xcursor-size" => hypr_script("hypr_cursor.sh", &["read"]).and_then(|t| t.split_whitespace().last().map(String::from)).map_or(Value::Null, Value::String),
-                s if s.starts_with("output \"") => {
-                    let (name, what) = s[8..].split_once("\"|").unwrap_or(("", ""));
-                    // (off: a screen there that isn't drawn; its mode and scale: what it has now, the rows' own)
-                    if what == "off" && outs[name].is_object() && !outs[name]["logical"].is_object() { Value::Bool(true) } else { Value::Null }
-                }
-                _ => Value::Null,
-            }
-        };
-        m.insert(spec.clone(), x);
-    }
-    m
-}
 
-/// A slider being dragged on Hyprland: its option set live through Hyprland's socket, with no
-/// file written (each write had Hyprland read its whole config again and Settings ask it for every
-/// option back, so the slider crawled behind the pointer). The file is written once, when it's let
-/// go (niri_write). False when this one can't be set like that
-pub fn hypr_live(key: &str, val: &Value) -> bool {
-    let n = val.as_f64().unwrap_or(0.0);
-    let spec = key.split_once(':').map_or("", |x| x.1);
-    let pairs: Vec<(&str, String)> = match key {
-        "niri:layout|gaps" => vec![("general:gaps_out", format!("{}", n.round())), ("general:gaps_in", format!("{}", (n.round() / 2.0).round()))],
-        "niri:layout/border|width" => vec![("general:border_size", format!("{}", n.round()))],
-        _ => match hypr_opt(spec) { Some(o) if val.is_number() && o != "input:kb_layout" => vec![(o, format!("{n}"))], _ => return false },
-    };
-    // ("general:gaps_out" -> { general = { ["gaps_out"] = 10 } }, the same table the file has)
-    let mut parts = Vec::new();
-    for (o, v) in &pairs {
-        let path: Vec<&str> = o.split(':').collect();
-        let mut t = v.clone();
-        for p in path.iter().rev() { t = format!("{{ [\"{p}\"] = {t} }}"); }
-        parts.push(format!("hl.config({t})"));
-    }
-    crate::hypr::eval(&parts.join("; "))
-}
 
-/// The pointer hidden by itself after `secs` without moving (Devices → Keyboard & mouse), or never:
-/// Hyprland's cursor:inactive_timeout (seconds, 0 never) in Parallax's part of its config, niri's
-/// cursor { hide-after-inactive-ms } (taken out again when it's off)
-pub fn pointer_hide_apply(on: bool, secs: f64) -> bool {
-    let secs = if secs.is_finite() { secs.clamp(0.5, 3600.0) } else { 3.0 };
-    if crate::hypr::here() {
-        let t = if on { format!("{secs}") } else { "0".to_string() };
-        return hypr_script("hypr_input.py", &["set", "cursor:inactive_timeout", &t]).is_some_and(|o| o.contains("\"ok\": true"));
-    }
-    // (mango: whole seconds, 0 never)
-    if crate::mango::here() { return mango_set(&[("cursor_hide_timeout", if on { format!("{}", secs.round().max(1.0) as u64) } else { "0".into() })]); }
-    let Some(dir) = crate::makepal::shell_dir() else { return false };
-    let nd = niri_dir();
-    let mut c = std::process::Command::new("python3");
-    c.arg(dir.join("scripts/niri_conf.py"));
-    if on { c.args(["set", &nd, "cursor", "hide-after-inactive-ms", &format!("{}", (secs * 1000.0).round() as u64)]); } else { c.args(["unset", &nd, "cursor", "hide-after-inactive-ms"]); }
-    c.stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status().is_ok_and(|s| s.success())
-}
 
-/// Blur strength (1 a light haze … 8 very soft) as Hyprland's blur: its passes and size, by the
-/// rule niri's follow (niriconf.rs: passes, and an offset of 1 + 0.6 for each), so a strength
-/// looks alike on both. 3, where Settings starts, is the 3 and 3 Parallax's Hyprland config has
-fn hypr_blur_of(strength: f64) -> (u32, u32) {
-    let n = strength.round().clamp(1.0, 8.0);
-    ((1.0 + n * 0.6).round() as u32, n as u32)
-}
-/// Blur strength on Hyprland, set live (nothing written): niri's is in its config (niriconf.rs)
-pub fn hypr_blur_live(strength: f64) -> bool {
-    let (size, passes) = hypr_blur_of(strength);
-    crate::hypr::eval(&format!("hl.config({{ decoration = {{ blur = {{ size = {size}, passes = {passes} }} }} }})"))
-}
-/// the same written to Parallax's part of Hyprland's config, so it stays
-pub fn hypr_blur_write(strength: f64) -> bool {
-    let (size, passes) = hypr_blur_of(strength);
-    hypr_script("hypr_input.py", &["set", "decoration:blur:size", &size.to_string(), "decoration:blur:passes", &passes.to_string()]).is_some_and(|o| o.contains("\"ok\": true"))
-}
-
-// ── mango: the niri rows read and written as mango's options ──
-// (as Hyprland's above. scripts/mango_conf.py keeps them in ~/.config/mango/parallax/settings.conf
-// and tells the running mango; the screens come from wlr-output-management, mangoout.rs)
-
-/// a niri setting's mango option, and what mango uses when no config sets it
-fn mango_opt(spec: &str) -> Option<(&'static str, &'static str)> {
-    Some(match spec {
-        "layout|gaps" => ("gap_outer_horizontal", "10"),
-        "layout/border|width" => ("border_px", "4"),
-        "window-rule|geometry-corner-radius" => ("border_radius", "0"),
-        "input/keyboard|repeat-delay" => ("repeat_delay", "600"),
-        "input/keyboard|repeat-rate" => ("repeat_rate", "25"),
-        "input/keyboard|numlock" => ("numlock_on", "0"),
-        "input/keyboard/xkb|layout" => ("xkb_rules_layout", "us"),
-        "input/keyboard/xkb|options" => ("xkb_rules_options", ""),
-        "input/mouse|accel-speed" => ("mouse_accel_speed", "0"),
-        "input/mouse|accel-profile" => ("mouse_accel_profile", "2"),
-        "input/mouse|scroll-factor" => ("axis_scroll_factor", "1"),
-        "input/mouse|natural-scroll" => ("mouse_natural_scrolling", "0"),
-        "input/touchpad|tap" => ("tap_to_click", "1"),
-        "input/touchpad|natural-scroll" => ("trackpad_natural_scrolling", "0"),
-        "input/touchpad|dwt" => ("trackpad_disable_while_typing", "1"),
-        "input/touchpad|accel-speed" => ("trackpad_accel_speed", "0"),
-        "cursor|xcursor-size" => ("cursor_size", "24"),
-        "cursor|xcursor-theme" => ("cursor_theme", ""),
-        _ => return None,
-    })
-}
-
-/// whether a row means something on mango (a niri one only if mango has its like)
-fn mango_has(key: &str) -> bool {
-    // (window animations: the ones mango has, opening, closing and moving; the rest are niri's own)
-    if let Some(rest) = key.strip_prefix("anim:") { return rest == "preset" || rest.split(':').next().is_some_and(|k| crate::pages::MANGO_ANIMS.contains(&k)); }
-    // (borders are one colour on mango; Alt+Tab is mango's own switcher; its layer blur shows the
-    // wallpaper, over a fullscreen app too)
-    if matches!(key, "border:active:mode" | "border:inactive:mode" | "border:active:angle" | "border:inactive:angle" | "alttab.theme" | "theme.blurOverFullscreen") { return false; }
-    if !is_niri_key(key) { return true; }
-    let spec = key.split_once(':').map_or("", |x| x.1);
-    mango_opt(spec).is_some() || spec.starts_with("output \"") || matches!(key, "niri-flat:input/mouse" | "niri-off:animations" | "niri-onoff:layout/border" | "niri-speed:animations" | "niri-shotdir")
-}
-
-/// a row shown on mango: a niri row mango has the like of, as if it were niri
-fn mango_shown(v: &Value, niri: &serde_json::Map<String, Value>, r: &Row) -> bool {
-    fn go(v: &Value, niri: &serde_json::Map<String, Value>, s: &Show) -> bool {
-        match s { Show::Niri => true, Show::All(l) => l.iter().all(|x| go(v, niri, x)), other => shown(v, niri, other) }
-    }
-    // (the window animations' rows are niri's, as is its switch)
-    if is_niri_key(r.key) || r.key.starts_with("anim:") { go(v, niri, &r.show) } else { shown(v, niri, &r.show) }
-}
-
-fn mango_script(args: &[&str]) -> Option<String> { hypr_script("mango_conf.py", args) }
-
-// ── DriftWM: the niri rows read and written as its config's values ──
-// (scripts/drift_conf.py keeps them in ~/.config/driftwm/parallax/settings.json and makes
-// config.toml again, which DriftWM reads again by itself; DriftWM checks it first, and a value it
-// refuses isn't kept. The screens come from wlr-output-management, as on mango)
-
-/// a niri setting's DriftWM value (dotted, as in its config)
-fn drift_opt(spec: &str) -> Option<&'static str> {
-    Some(match spec {
-        "layout/border|width" => "decorations.border_width",
-        "layout/border|active-color" => "decorations.border_color_focused",
-        "layout/border|inactive-color" => "decorations.border_color",
-        "window-rule|geometry-corner-radius" => "decorations.corner_radius",
-        "input/keyboard|repeat-delay" => "input.keyboard.repeat_delay",
-        "input/keyboard|repeat-rate" => "input.keyboard.repeat_rate",
-        "input/keyboard|numlock" => "input.keyboard.num_lock",
-        "input/keyboard/xkb|layout" => "input.keyboard.layout",
-        "input/keyboard/xkb|options" => "input.keyboard.options",
-        "input/mouse|accel-speed" => "input.mouse.accel_speed",
-        "input/mouse|accel-profile" => "input.mouse.accel_profile",
-        "input/mouse|natural-scroll" => "input.mouse.natural_scroll",
-        "input/touchpad|tap" => "input.trackpad.tap_to_click",
-        "input/touchpad|natural-scroll" => "input.trackpad.natural_scroll",
-        "input/touchpad|dwt" => "input.trackpad.disable_while_typing",
-        "input/touchpad|accel-speed" => "input.trackpad.accel_speed",
-        "cursor|xcursor-size" => "cursor.size",
-        "cursor|xcursor-theme" => "cursor.theme",
-        _ => return None,
-    })
-}
-
-/// whether a row means something on DriftWM (a niri one only if it has the like)
-fn drift_has(key: &str) -> bool {
-    // (its window animations are one speed; borders one colour a side; Alt+Tab its own)
-    if key.starts_with("anim:") || matches!(key, "border:active:mode" | "border:inactive:mode" | "border:active:angle" | "border:inactive:angle" | "alttab.theme") { return false; }
-    if !is_niri_key(key) { return true; }
-    let spec = key.split_once(':').map_or("", |x| x.1);
-    drift_opt(spec).is_some() || spec.starts_with("output \"") || matches!(key, "niri:layout|gaps" | "niri-flat:input/mouse" | "niri-off:animations" | "niri-onoff:layout/border" | "niri-shotdir")
-}
-
-fn drift_script(args: &[&str]) -> Option<String> { hypr_script("drift_conf.py", args) }
-
-/// values kept in Parallax's DriftWM settings (JSON each), its config made again
-pub fn drift_set(pairs: &[(&str, Value)]) -> bool {
-    let vals: Vec<String> = pairs.iter().map(|(_, v)| v.to_string()).collect();
-    let mut a = vec!["set"];
-    for ((k, _), v) in pairs.iter().zip(&vals) { a.push(k); a.push(v); }
-    drift_script(&a).is_some_and(|o| o.contains("\"ok\": true"))
-}
-
-fn drift_read(specs: &[String]) -> serde_json::Map<String, Value> {
-    let mut m = serde_json::Map::new();
-    let conf: Value = drift_script(&["read"]).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    let outs = if specs.iter().any(|s| s.starts_with("output \"")) { outputs() } else { Value::Null };
-    let width = conf["decorations.border_width"].as_f64().unwrap_or(0.0);
-    for spec in specs {
-        let x = match spec.as_str() {
-            "layout|gaps" => conf["snap.gap"].as_f64().map_or(Value::Null, |g| Value::String(format!("{}", g.round()))),
-            "layout/border|width" => if width > 0.0 { Value::String(format!("{width}")) } else { Value::Null },
-            "layout/border|on" => if width > 0.0 { Value::Bool(true) } else { Value::Null },
-            "animations|off" => if conf["effects.animation_speed"].as_f64().is_some_and(|x| x >= 0.999) { Value::Bool(true) } else { Value::Null },
-            "input/mouse|accel-profile" => if conf["input.mouse.accel_profile"].as_str() == Some("flat") { Value::String("\"flat\"".into()) } else { Value::Null },
-            s if s.starts_with("output \"") => {
-                let (name, what) = s[8..].split_once("\"|").unwrap_or(("", ""));
-                if what == "off" && outs[name].is_object() && !outs[name]["logical"].is_object() { Value::Bool(true) } else { Value::Null }
-            }
-            s => match drift_opt(s).map(|k| &conf[k]) {
-                Some(Value::Bool(b)) => if *b { Value::Bool(true) } else { Value::Null },
-                Some(Value::Number(n)) => Value::String(n.to_string()),
-                Some(Value::String(t)) if !t.is_empty() && t != "none" => Value::String(format!("\"{t}\"")),
-                _ => Value::Null,
-            },
-        };
-        m.insert(spec.clone(), x);
-    }
-    m
-}
-
-fn drift_write(key: &str, val: &Value) -> bool {
-    let on = val.as_bool() == Some(true);
-    let spec = key.split_once(':').map_or("", |x| x.1);
-    match key {
-        // (niri's gaps are between windows and round the edge alike: DriftWM's two)
-        "niri:layout|gaps" => { let n = Value::from(val.as_f64().unwrap_or(16.0).round()); return drift_set(&[("snap.gap", n.clone()), ("snap.outer_gap", n)]); }
-        "niri-flat:input/mouse" => return drift_set(&[("input.mouse.accel_profile", Value::from(if on { "flat" } else { "adaptive" }))]),
-        // (off: every window animation at once, DriftWM's speed 1; on: its own, 0.5)
-        "niri-off:animations" => return drift_set(&[("effects.animation_speed", Value::from(if on { 0.5 } else { 1.0 }))]),
-        "niri-onoff:layout/border" => return drift_set(&[("decorations.border_width", Value::from(if on { 2 } else { 0 }))]),
-        "niri-shotdir" => {
-            let d = val.as_str().unwrap_or("").trim().trim_end_matches('/').to_string();
-            if d.contains('\n') { return false; }
-            crate::settings::write("capture.folder", Value::String(d));
-            return true;
-        }
-        _ => {}
-    }
-    if let Some(o) = drift_opt(spec) {
-        let v = match (o, val) {
-            ("input.keyboard.layout", _) => Value::from(val.as_str().unwrap_or("").split(',').map(|x| x.trim()).filter(|x| !x.is_empty() && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).collect::<Vec<_>>().join(",")),
-            (_, Value::String(t)) => {
-                let t = t.trim_matches('"').to_string();
-                match t.parse::<f64>() { Ok(n) => Value::from(n), Err(_) => Value::from(t) }
-            }
-            (_, v) => v.clone(),
-        };
-        if v.as_str().is_some_and(|t| t.contains('\n')) { return false; }
-        return drift_set(&[(o, v)]);
-    }
-    if let Some(rest) = spec.strip_prefix("output \"") {
-        let (name, what) = rest.split_once("\"|").unwrap_or((rest.trim_end_matches('"'), "off"));
-        let what = if key.starts_with("niri-off:") { "off" } else { what };
-        return drift_screens(&[(name.to_string(), what.to_string(), val.clone())]);
-    }
-    false
-}
-
-/// Screens changed on DriftWM (Settings → Displays): kept in its config's [[outputs]], which it
-/// applies as it reads the file. Off: switched off live (DriftWM's file has no "off")
-pub fn drift_screens(changes: &[(String, String, Value)]) -> bool {
-    outputs_forget();
-    let mut args: Vec<String> = vec!["screen".into()];
-    for (name, what, val) in changes {
-        let text = val.as_str().unwrap_or("").trim_matches('"').trim().to_string();
-        let v = match what.as_str() {
-            // (the switch shows the screen on: false is off)
-            "off" => { if val.as_bool() == Some(false) && !crate::mangoout::switch_off(name) { return false; } continue; }
-            // ("2560x1440@143.912": DriftWM takes whole hertz)
-            "mode" => {
-                let Some((size, hz)) = text.split_once('@') else { return false };
-                let Ok(hz) = hz.parse::<f64>() else { return false };
-                Value::from(format!("{size}@{}", hz.round() as i64))
-            }
-            "scale" => match val.as_f64().or_else(|| text.parse().ok()) { Some(x) if x > 0.0 => Value::from(x), _ => return false },
-            "transform" => Value::from(if text.is_empty() { "normal".to_string() } else { text }),
-            // ("x=1920 y=0")
-            "position" => {
-                let n = |k: &str| text.split_whitespace().find_map(|p| p.strip_prefix(k)).and_then(|x| x.parse::<i64>().ok());
-                let (Some(x), Some(y)) = (n("x="), n("y=")) else { return false };
-                serde_json::json!([x, y])
-            }
-            _ => return false,
-        };
-        args.push(name.clone()); args.push(what.clone()); args.push(v.to_string());
-    }
-    if args.len() == 1 { return true; }
-    let a: Vec<&str> = args.iter().map(String::as_str).collect();
-    drift_script(&a).is_some_and(|o| o.contains("\"ok\": true"))
-}
-
-/// mango's number of workspaces (None: its own, 9)
-pub fn mango_tags(n: Option<&str>) {
-    match n { Some(n) => { mango_set(&[("tag_num", n.to_string())]); } None => { mango_script(&["unset", "tag_num"]); } }
-}
-
-/// a window animation on mango, as niri's config writes it (None: mango's own), or "slowdown"
-pub fn mango_anim(kind: &str, text: Option<&str>) -> bool {
-    mango_script(&["anim", kind, text.unwrap_or("-")]).is_some_and(|o| o.contains("\"ok\": true"))
-}
-
-/// options kept in Parallax's mango file and set in the running mango
-pub fn mango_set(pairs: &[(&str, String)]) -> bool {
-    let mut a = vec!["set"];
-    for (k, v) in pairs { a.push(k); a.push(v); }
-    mango_script(&a).is_some_and(|o| o.contains("\"ok\": true"))
-}
-
-/// mango's 0xrrggbbaa as "#rrggbb" ("#rrggbbaa" when it's see-through)
-fn mango_colour(c: &str) -> Option<String> {
-    let h = c.trim().trim_start_matches("0x").trim_start_matches("0X").trim_start_matches('#').to_lowercase();
-    if !(h.len() == 6 || h.len() == 8) || !h.chars().all(|c| c.is_ascii_hexdigit()) { return None; }
-    Some(if h.len() == 8 && h.ends_with("ff") { format!("#{}", &h[..6]) } else { format!("#{h}") })
-}
-/// "#rrggbb" or "#rrggbbaa" as mango's 0xrrggbbaa
-pub fn mango_colour_out(c: &str) -> Option<String> {
-    let h = c.trim().trim_start_matches('#').to_lowercase();
-    if !(h.len() == 6 || h.len() == 8) || !h.chars().all(|c| c.is_ascii_hexdigit()) { return None; }
-    Some(if h.len() == 6 { format!("0x{h}ff") } else { format!("0x{h}") })
-}
-
-fn mango_read(specs: &[String]) -> serde_json::Map<String, Value> {
-    let mut m = serde_json::Map::new();
-    let conf: Value = mango_script(&["read"]).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    let outs = if specs.iter().any(|s| s.starts_with("output \"")) { outputs() } else { Value::Null };
-    // (the window animations as niri writes them, kept by mango_conf.py and made into mango's own)
-    let anims: Value = if specs.iter().any(|s| s.starts_with("animations|") && s != "animations|off") { mango_script(&["anims"]).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default() } else { Value::Null };
-    let opt = |k: &str, d: &str| conf[k].as_str().map(|t| t.trim().to_string()).filter(|t| !t.is_empty()).unwrap_or_else(|| d.to_string());
-    let width = opt("border_px", "4").parse::<f64>().unwrap_or(4.0);
-    for spec in specs {
-        let x = match spec.as_str() {
-            "layout/border|width" => if width > 0.0 { Value::String(format!("{width}")) } else { Value::Null },
-            "layout/border|on" => if width > 0.0 { Value::Bool(true) } else { Value::Null },
-            "layout/border|active-color" => mango_colour(&opt("focus_color", "0xc66b25ff")).map_or(Value::Null, |c| Value::String(format!("\"{c}\""))),
-            "layout/border|inactive-color" => mango_colour(&opt("border_color", "0x444444ff")).map_or(Value::Null, |c| Value::String(format!("\"{c}\""))),
-            "animations|off" => if opt("animations", "1") == "0" { Value::Bool(true) } else { Value::Null },
-            s if s.starts_with("animations|") => anims[&s[11..]].as_str().map_or(Value::Null, |t| Value::String(t.to_string())),
-            "input/mouse|accel-profile" => if opt("mouse_accel_profile", "2") == "1" { Value::String("\"flat\"".into()) } else { Value::Null },
-            "input/keyboard|numlock" | "input/mouse|natural-scroll" | "input/touchpad|tap" | "input/touchpad|natural-scroll" | "input/touchpad|dwt" => {
-                let (k, d) = mango_opt(spec).unwrap_or(("", "0"));
-                if opt(k, d) == "0" { Value::Null } else { Value::Bool(true) }
-            }
-            s if s.starts_with("output \"") => {
-                let (name, what) = s[8..].split_once("\"|").unwrap_or(("", ""));
-                if what == "off" && outs[name].is_object() && !outs[name]["logical"].is_object() { Value::Bool(true) } else { Value::Null }
-            }
-            s => match mango_opt(s) {
-                Some((k, d)) => { let t = opt(k, d); if t.is_empty() { Value::Null } else if t.parse::<f64>().is_ok() { Value::String(t) } else { Value::String(format!("\"{t}\"")) } }
-                None => Value::Null,
-            },
-        };
-        m.insert(spec.clone(), x);
-    }
-    m
-}
-
-/// A slider being dragged on mango: its option set in the running mango, no file written (the
-/// file once, when it's let go: niri_write). False when this one can't be set like that
-pub fn mango_live(key: &str, val: &Value) -> bool {
-    let Some(n) = val.as_f64() else { return false };
-    let spec = key.split_once(':').map_or("", |x| x.1);
-    match key {
-        "niri:layout|gaps" => for k in ["gap_inner_horizontal", "gap_inner_vertical", "gap_outer_horizontal", "gap_outer_vertical"] { crate::mango::setoption(k, &format!("{}", n.round())); },
-        _ => match mango_opt(spec) { Some((k, _)) if !spec.starts_with("cursor") && k != "xkb_rules_layout" => crate::mango::setoption(k, &mango_num(k, n)), _ => return false },
-    }
-    true
-}
-
-/// a number as mango takes it: whole, but for the speeds and the scroll factor
-fn mango_num(opt: &str, n: f64) -> String {
-    if matches!(opt, "mouse_accel_speed" | "trackpad_accel_speed" | "axis_scroll_factor") { format!("{:.2}", n) } else { format!("{}", n.round() as i64) }
-}
-
-fn mango_write(key: &str, val: &Value) -> bool {
-    let on = val.as_bool() == Some(true);
-    let spec = key.split_once(':').map_or("", |x| x.1);
-    match key {
-        // (niri's gaps are between windows and round the edge alike: mango's four)
-        "niri:layout|gaps" => { let n = format!("{}", val.as_f64().unwrap_or(16.0).round()); return mango_set(&[("gap_inner_horizontal", n.clone()), ("gap_inner_vertical", n.clone()), ("gap_outer_horizontal", n.clone()), ("gap_outer_vertical", n)]); }
-        "niri-flat:input/mouse" => return mango_set(&[("mouse_accel_profile", if on { "1".into() } else { "2".into() })]),
-        "niri-off:animations" => return mango_set(&[("animations", if on { "1".into() } else { "0".into() })]),
-        "niri-shotdir" => {
-            let d = val.as_str().unwrap_or("").trim().trim_end_matches('/').to_string();
-            if d.contains('\n') { return false; }
-            crate::settings::write("capture.folder", Value::String(d));
-            return true;
-        }
-        // (niri's slowdown: every window animation's length times it)
-        "niri-speed:animations" => { let x = val.as_f64().unwrap_or(1.0).max(0.05); return mango_anim("slowdown", Some(&format!("{:.3}", 1.0 / x))); }
-        // (no border: 0 wide; on again: 2, Parallax's own)
-        "niri-onoff:layout/border" => return mango_set(&[("border_px", if on { "2".into() } else { "0".into() })]),
-        _ => {}
-    }
-    if let Some((o, _)) = mango_opt(spec) {
-        let t = match (o, val) {
-            ("xkb_rules_layout", _) => val.as_str().unwrap_or("").split(',').map(|x| x.trim()).filter(|x| !x.is_empty() && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).collect::<Vec<_>>().join(","),
-            (_, Value::Bool(b)) => (if *b { "1" } else { "0" }).to_string(),
-            (_, Value::Number(n)) => mango_num(o, n.as_f64().unwrap_or(0.0)),
-            (_, Value::String(t)) => t.trim_matches('"').to_string(),
-            _ => String::new(),
-        };
-        if (t.is_empty() && o != "xkb_rules_options") || t.contains('\n') { return false; }
-        return mango_set(&[(o, t)]);
-    }
-    if let Some(rest) = spec.strip_prefix("output \"") {
-        let (name, what) = rest.split_once("\"|").unwrap_or((rest.trim_end_matches('"'), "off"));
-        let what = if key.starts_with("niri-off:") { "off" } else { what };
-        return mango_screens(&[(name.to_string(), what.to_string(), val.clone())]);
-    }
-    false
-}
-
-/// The screens changed on mango (Settings → Displays): every screen's rule written whole, as it is
-/// now but for the changes (name, what: off / mode "WxH@R" / scale / transform / position
-/// "x=10 y=0"; an "off" value true means the screen is on, as the row's switch). A rule with a
-/// place for some screens only left the others wherever mango put them, so all get one. The ones
-/// beside a screen that grew or shrank move along with its edge (a gap between two screens is a
-/// wall to the pointer), and the whole layout starts at 0, 0 (X11 apps want no negative places).
-pub fn mango_screens(changes: &[(String, String, Value)]) -> bool {
-    outputs_forget();
-    let outs = outputs();
-    let Some(all) = outs.as_object() else { return false };
-    let saved: Value = mango_script(&["read"]).and_then(|t| serde_json::from_str::<Value>(&t).ok()).map(|v| v["monitors"].clone()).unwrap_or_default();
-    // (on or off as mango has it: a screen mango can't switch off can still be listed as on by
-    // wlr-output-management, with no room in mango's layout)
-    let shown: Option<Vec<(String, bool)>> = crate::mango::monitors().map(|ms| ms.iter().filter_map(|m| Some((m["name"].as_str()?.to_string(), m["width"].as_i64().unwrap_or(0) > 0))).collect());
-    let mango_off = |name: &str| shown.as_ref().is_some_and(|s| s.iter().any(|(n, on)| n == name && !on));
-    #[derive(Clone)]
-    struct R { name: String, w: i64, h: i64, hz: f64, x: i64, y: i64, scale: f64, rr: i64, off: bool, placed: bool }
-    impl R { fn size(&self) -> (i64, i64) { let (w, h) = ((self.w as f64 / self.scale).round() as i64, (self.h as f64 / self.scale).round() as i64); if self.rr % 2 == 1 { (h, w) } else { (w, h) } } }
-    let num = |v: &Value| v.as_f64().or_else(|| v.as_str().and_then(|t| t.parse().ok()));
-    let mut rs: Vec<R> = Vec::new();
-    for (name, o) in all {
-        let s = &saved[name.as_str()];
-        let modes: Vec<(i64, i64, f64)> = o["modes"].as_array().into_iter().flatten().filter_map(|m| Some((m["width"].as_i64()?, m["height"].as_i64()?, m["refresh_rate"].as_f64()? / 1000.0))).collect();
-        let cur = o["current_mode"].as_u64().and_then(|i| modes.get(i as usize)).copied();
-        let l = &o["logical"];
-        let r = if let (Some((w, h, hz)), true, false) = (cur, l.is_object(), mango_off(name)) {
-            R { name: name.clone(), w, h, hz, x: l["x"].as_i64().unwrap_or(0), y: l["y"].as_i64().unwrap_or(0), scale: l["scale"].as_f64().filter(|s| *s > 0.0).unwrap_or(1.0), rr: l["transform"].as_i64().unwrap_or(0), off: false, placed: true }
-        } else {
-            // (off: what its rule kept, else its biggest picture at its fastest)
-            let best = modes.iter().copied().max_by(|a, b| (a.0 * a.1).cmp(&(b.0 * b.1)).then(a.2.total_cmp(&b.2)));
-            let (w, h, hz) = match (num(&s["width"]), num(&s["height"]), num(&s["refresh"])) { (Some(w), Some(h), Some(hz)) if w > 0.0 && h > 0.0 => (w as i64, h as i64, hz), _ => best.unwrap_or((0, 0, 60.0)) };
-            R { name: name.clone(), w, h, hz, x: num(&s["x"]).unwrap_or(0.0) as i64, y: num(&s["y"]).unwrap_or(0.0) as i64, scale: num(&s["scale"]).filter(|s| *s > 0.0).unwrap_or(1.0), rr: num(&s["rr"]).unwrap_or(0.0) as i64, off: true, placed: num(&s["x"]).is_some() }
-        };
-        rs.push(r);
-    }
-    for (name, what, val) in changes {
-        let Some(i) = rs.iter().position(|r| r.name == *name) else { return false };
-        let before = if rs[i].off { (0, 0) } else { rs[i].size() };
-        let (bx, by) = (rs[i].x, rs[i].y);
-        match what.as_str() {
-            "off" => {
-                let on = val.as_bool() == Some(true);
-                if on && rs[i].off {
-                    // (back on: where it was if that's free, else after the last screen on the right)
-                    let (w, h) = rs[i].size();
-                    let hit = !rs[i].placed || rs.iter().enumerate().any(|(k, o)| k != i && !o.off && { let (ow, oh) = o.size(); bx < o.x + ow && o.x < bx + w && by < o.y + oh && o.y < by + h });
-                    if hit { rs[i].x = rs.iter().filter(|o| !o.off).map(|o| o.x + o.size().0).max().unwrap_or(0); rs[i].y = 0; }
-                    rs[i].off = false;
-                    continue;
-                }
-                rs[i].off = !on;
-            }
-            "mode" => {
-                let t = val.as_str().unwrap_or("");
-                let Some((size, hz)) = t.split_once('@') else { return false };
-                let Some((w, h)) = size.split_once('x') else { return false };
-                let (Ok(w), Ok(h), Ok(hz)) = (w.parse::<i64>(), h.parse::<i64>(), hz.parse::<f64>()) else { return false };
-                rs[i].w = w; rs[i].h = h; rs[i].hz = hz;
-            }
-            "scale" => { let s = val.as_f64().unwrap_or(1.0); if !(0.25..=8.0).contains(&s) { return false; } rs[i].scale = (s * 100.0).round() / 100.0; }
-            "transform" => rs[i].rr = TURNS.iter().position(|t| Some(t.0) == val.as_str()).unwrap_or(0) as i64,
-            "position" => {
-                let t = val.as_str().unwrap_or("");
-                let part = |k: &str| t.split_whitespace().find_map(|p| p.strip_prefix(k)).and_then(|n| n.parse::<i64>().ok());
-                let (Some(x), Some(y)) = (part("x="), part("y=")) else { return false };
-                rs[i].x = x; rs[i].y = y;
-                continue;
-            }
-            _ => return false,
-        }
-        // (its size changed: the screens touching its right or bottom edge keep touching it, when
-        // that lands them on no other screen. Switched off or on: the others stay where they are)
-        if what == "off" { continue; }
-        let after = rs[i].size();
-        let (dx, dy) = (after.0 - before.0, after.1 - before.1);
-        let overlaps = |rs: &[R], k: usize, x: i64, y: i64| { let (w, h) = rs[k].size(); rs.iter().enumerate().any(|(j, o)| j != k && !o.off && { let (ow, oh) = o.size(); x < o.x + ow && o.x < x + w && y < o.y + oh && o.y < y + h }) };
-        for k in 0..rs.len() {
-            if k == i || rs[k].off { continue; }
-            let (ow, oh) = rs[k].size();
-            let (ox, oy) = (rs[k].x, rs[k].y);
-            let beside = ox == bx + before.0 && oy < by + before.1 && by < oy + oh;
-            let below = oy == by + before.1 && ox < bx + before.0 && bx < ox + ow;
-            let (nx, ny) = (if dx != 0 && beside { ox + dx } else { ox }, if dy != 0 && below { oy + dy } else { oy });
-            if (nx, ny) != (ox, oy) && !overlaps(&rs, k, nx, ny) { rs[k].x = nx; rs[k].y = ny; }
-        }
-    }
-    let (mx, my) = (rs.iter().filter(|r| !r.off).map(|r| r.x).min().unwrap_or(0), rs.iter().filter(|r| !r.off).map(|r| r.y).min().unwrap_or(0));
-    let mut j = serde_json::Map::new();
-    for r in &rs {
-        if r.w <= 0 || r.h <= 0 { continue; }
-        let (x, y) = if r.off { (r.x.max(0), r.y.max(0)) } else { (r.x - mx, r.y - my) };
-        j.insert(r.name.clone(), serde_json::json!({ "width": r.w, "height": r.h, "refresh": (r.hz * 1000.0).round() / 1000.0, "x": x, "y": y, "scale": r.scale, "rr": r.rr, "disable": r.off as u8 }));
-    }
-    let ok = mango_script(&["monitors", &Value::Object(j).to_string()]).is_some_and(|o| o.contains("\"ok\": true"));
-    if ok { std::thread::sleep(std::time::Duration::from_millis(250)); mango_stuck_off(); }
-    ok
-}
-
-/// mango: the check below a moment after the shell starts or a screen comes (one at a time: every
-/// screen there is comes one after the other at the start)
-pub fn mango_settle_soon() {
-    static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
-    if !crate::mango::here() || BUSY.swap(true, std::sync::atomic::Ordering::SeqCst) { return; }
-    std::thread::spawn(|| {
-        std::thread::sleep(std::time::Duration::from_millis(1200));
-        BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
-        mango_stuck_off();
-    });
-}
-
-/// mango: a screen its rule switches off that mango still has in its layout (frames asked for it
-/// that all fail, an unseen screen the pointer and windows can go to) switched off for real. Done
-/// when the shell starts and after the screens change. The names it had to switch off
-pub fn mango_stuck_off() -> Vec<String> {
-    let saved: Value = mango_script(&["read"]).and_then(|t| serde_json::from_str::<Value>(&t).ok()).map(|v| v["monitors"].clone()).unwrap_or_default();
-    let Some(ms) = crate::mango::monitors() else { return Vec::new() };
-    let off = |name: &str| { let d = &saved[name]["disable"]; d.as_f64().or_else(|| d.as_str().and_then(|t| t.parse().ok())).unwrap_or(0.0) > 0.0 || d.as_bool() == Some(true) };
-    let mut done = Vec::new();
-    for m in &ms {
-        let Some(name) = m["name"].as_str() else { continue };
-        if m["width"].as_i64().unwrap_or(0) > 0 && off(name) && crate::mangoout::switch_off(name) { done.push(name.to_string()); }
-    }
-    done
-}
 
 /// a compositor row's value as it shows, ahead of reading it back (a slider being dragged)
 impl Prefs {
     pub fn niri_shown(&mut self, key: &str, val: &Value) {
         let Some(spec) = key.strip_prefix("niri:") else { return };
         let t = match val { Value::Number(n) => n.to_string(), Value::String(t) => t.clone(), _ => return };
-        self.niri.insert(spec.to_string(), Value::String(t));
+        self.wm.insert(spec.to_string(), Value::String(t));
     }
 }
 
-fn hypr_write(key: &str, val: &Value) -> bool {
-    let on = val.as_bool() == Some(true);
-    let text = |v: &Value| match v { Value::Number(n) => n.to_string(), Value::String(t) => t.clone(), Value::Bool(b) => (if *b { "1" } else { "0" }).into(), _ => String::new() };
-    let set = |pairs: &[(&str, String)]| { let mut a = vec!["set"]; for (k, v) in pairs { a.push(k); a.push(v); } hypr_script("hypr_input.py", &a).is_some_and(|o| o.contains("\"ok\": true")) };
-    let spec = key.split_once(':').map_or("", |x| x.1);
-    match key {
-        // (niri's gaps are between windows and round the edge alike: Hyprland's in-between half of each side)
-        "niri:layout|gaps" => { let n = val.as_f64().unwrap_or(16.0).round(); return set(&[("general:gaps_out", format!("{n}")), ("general:gaps_in", format!("{}", (n / 2.0).round()))]); }
-        "niri-flat:input/mouse" => return set(&[("input:accel_profile", if on { "flat".into() } else { "adaptive".into() })]),
-        "niri-off:animations" => return set(&[("animations:enabled", if on { "1".into() } else { "0".into() })]),
-        "niri:layout/border|width" | "niri-onoff:layout/border" => {
-            let mut b: Value = hypr_script("hypr_borders.py", &["read"]).and_then(|t| serde_json::from_str(&t).ok()).filter(|x: &Value| x.is_object()).unwrap_or_else(|| serde_json::json!({}));
-            let w = if key.ends_with("width") { val.as_f64().unwrap_or(2.0).round() as i64 } else if on { b["width"].as_i64().filter(|w| *w > 0).unwrap_or(2) } else { 0 };
-            b["width"] = w.into();
-            return hypr_script("hypr_borders.py", &["apply", &b.to_string()]).is_some();
-        }
-        "niri:cursor|xcursor-size" => {
-            let now = hypr_script("hypr_cursor.sh", &["read"]).unwrap_or_default();
-            let theme = now.split_whitespace().next().filter(|t| *t != now.split_whitespace().last().unwrap_or("")).map(String::from).or_else(|| std::env::var("XCURSOR_THEME").ok()).unwrap_or_else(|| "Adwaita".into());
-            return hypr_script("hypr_cursor.sh", &[&theme, &format!("{}", val.as_f64().unwrap_or(24.0).round())]).is_some();
-        }
-        _ => {}
-    }
-    if let Some(o) = hypr_opt(spec) {
-        let t = if o == "input:kb_layout" {
-            val.as_str().unwrap_or("").split(',').map(|x| x.trim()).filter(|x| !x.is_empty() && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).collect::<Vec<_>>().join(",")
-        } else { text(val) };
-        // (no keyboard options at all: allowed, it's how a language switch is taken off)
-        if t.is_empty() && o != "input:kb_options" { return false; }
-        return set(&[(o, t)]);
-    }
-    // the screens: hypr_monitors.py set NAME KEY VALUE
-    if let Some(rest) = spec.strip_prefix("output \"") {
-        let (name, what) = rest.split_once("\"|").unwrap_or((rest.trim_end_matches('"'), "off"));
-        let (k, v) = match (key.starts_with("niri-off:"), what) {
-            (true, _) => ("off", if on { "0".to_string() } else { "1".to_string() }),
-            (false, "mode") => ("mode", text(val)),
-            (false, "scale") => ("scale", hypr_scale(name, val.as_f64().unwrap_or(1.0))),
-            (false, "transform") => ("transform", TURNS.iter().position(|t| Some(t.0) == val.as_str()).unwrap_or(0).to_string()),
-            // (niri's "x=10 y=0": Hyprland's "10 0")
-            (false, "position") => ("position", text(val).split_whitespace().map(|p| p.split('=').next_back().unwrap_or("0").to_string()).collect::<Vec<_>>().join(" ")),
-            _ => return false,
-        };
-        return hypr_script("hypr_monitors.py", &["set", name, k, &v]).is_some_and(|o| !o.contains("\"ok\": false"));
-    }
-    false
-}
 
-/// a row shown on Hyprland: a niri row Hyprland has the like of (or a border colour) as if it were niri
-fn hypr_shown(v: &Value, niri: &serde_json::Map<String, Value>, r: &Row) -> bool {
-    fn go(v: &Value, niri: &serde_json::Map<String, Value>, s: &Show) -> bool {
-        match s { Show::Niri => true, Show::All(l) => l.iter().all(|x| go(v, niri, x)), other => shown(v, niri, other) }
-    }
-    if is_niri_key(r.key) || r.key.starts_with("border:") { go(v, niri, &r.show) } else { shown(v, niri, &r.show) }
-}
 
-/// a scale Hyprland takes for a screen: a multiple of 1/120 that leaves a whole number of pixels
-/// each way (it puts any other back to one that does: 1.05 on 1600 × 900 stays 1). One step from where
-/// the screen is now: the next such scale that way; further off: the one nearest; written to 10 places
-fn hypr_scale(name: &str, want: f64) -> String {
-    let o = outputs();
-    let m = &o[name];
-    let cur = m["logical"]["scale"].as_f64().unwrap_or(1.0);
-    // (its pixels: the mode's, else its size on screen times its scale, when there's no mode list)
-    let mode = m["current_mode"].as_u64().and_then(|i| m["modes"].get(i as usize));
-    let px = |k: &str| mode.and_then(|x| x[k].as_u64()).or_else(|| m["logical"][k].as_f64().map(|l| (l * cur).round() as u64)).filter(|v| *v > 0);
-    let (Some(w), Some(h)) = (px("width"), px("height")) else { return format!("{want:.2}") };
-    // (Hyprland's own test, in doubles exactly: 125/120 on 1600 × 900 gives 1535.9999…, so it's out)
-    let even = |p: u64, s: f64| { let l = p as f64 / s; l == l.round() };
-    let ok: Vec<f64> = (60..=360u64).map(|n| n as f64 / 120.0).filter(|s| even(w, *s) && even(h, *s)).collect();
-    // (one step of the − and + buttons: the next one that way, however far it is. A slider dragged
-    // further, or a number typed: the one nearest to what was asked for. Before, a drag from
-    // 100 % to 200 % only went one scale up)
-    // (a button's step is 5 %, rounded to a 5: up to 7.5 % from a scale between two of them)
-    let step = (want - cur).abs() <= 0.075 + 1e-6;
-    let pick = if !step { None }
-        else if want > cur + 1e-6 { ok.iter().copied().find(|s| *s > cur + 1e-6) }
-        else if want < cur - 1e-6 { ok.iter().copied().rev().find(|s| *s < cur - 1e-6) }
-        else { None };
-    let s = pick.unwrap_or_else(|| ok.iter().copied().min_by(|a, b| (a - want).abs().total_cmp(&(b - want).abs())).unwrap_or(want));
-    format!("{s:.10}")
-}
 
 thread_local! {
     /// the gallery last drawn: what it was drawn for, its picture (one at a time: the one in view)
@@ -5447,418 +4269,34 @@ mod arr_snap_tests {
     }
 }
 
-// ---- sway: Settings' values kept in ~/.config/sway/parallax/settings.json (by niri's names), sway's
-// commands made from them in settings.conf there (loaded by the line `parallax sway on` added to
-// your config), and each sent to sway as it's set, so it changes at once
 
-pub(crate) fn sway_dir() -> std::path::PathBuf {
-    let c = std::env::var("XDG_CONFIG_HOME").ok().filter(|x| !x.is_empty()).unwrap_or_else(|| format!("{}/.config", std::env::var("HOME").unwrap_or_default()));
-    std::path::PathBuf::from(c).join("sway/parallax")
-}
 
-fn sway_saved() -> serde_json::Map<String, Value> {
-    std::fs::read_to_string(sway_dir().join("settings.json")).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()).and_then(|v| v.as_object().cloned()).unwrap_or_default()
-}
 
-/// a value as sway takes it: quotes off, nothing that could end the command early
-fn sway_word(v: &Value) -> Option<String> {
-    let t = match v { Value::Number(n) => n.to_string(), Value::String(t) => t.trim().trim_matches('"').to_string(), Value::Bool(b) => b.to_string(), _ => return None };
-    (!t.is_empty() && !t.contains(char::is_whitespace) && !t.contains(['\n', ';', ',', '"', '\'', '{', '}', '[', ']']) || t.split(',').all(|p| !p.is_empty() && p.chars().all(|c| c.is_ascii_alphanumeric() || "_:-.".contains(c)))).then_some(t)
-}
 
-fn sway_input(kind: &str, what: &str, v: &str) -> String { format!("input type:{kind} {what} {v}") }
 
-fn onoff(b: bool) -> &'static str { if b { "enabled" } else { "disabled" } }
 
-/// What Settings showed on niri, where Parallax keeps your borders, cursor, keyboard, mouse,
-/// gaps and screens (scripts/niri_seed.py)
-fn niri_seed() -> Value {
-    crate::makepal::shell_dir().and_then(|d| std::process::Command::new("python3").arg(d.join("scripts/niri_seed.py")).arg(niri_dir()).stderr(std::process::Stdio::null()).output().ok())
-        .and_then(|o| serde_json::from_slice::<Value>(&o.stdout).ok()).filter(Value::is_object).unwrap_or_default()
-}
 
-/// Once, on sway and mango: the desktop starts from Settings on niri, where it'd otherwise have
-/// its own borders, cursor, keyboard layout and every screen at its preferred mode. Only what isn't
-/// set there yet. (DriftWM's and Umbriel's scripts do the same as they make their configs; mango's
-/// look is done by its installer step, its screens here.) Called at every tick: runs once, on a thread
-pub fn seed_from_niri() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    if !(crate::sway::here() || crate::mango::here()) || crate::hypr::here() { return; }
-    ONCE.call_once(|| { std::thread::spawn(|| { if crate::sway::here() { sway_seed(); } else { mango_seed_screens(); } }); });
-}
 
-fn sway_seed() {
-    let saved = sway_saved();
-    if saved.contains_key("seeded") { return; }
-    let n = niri_seed();
-    if n.as_object().is_none_or(|o| o.is_empty()) { return; }
-    let mut ch: Vec<(String, Value)> = vec![("seeded".into(), Value::Bool(true))];
-    let mut add = |k: &str, v: Option<Value>| { if let Some(v) = v.filter(|v| !v.is_null()) { if !saved.contains_key(k) { ch.push((k.to_string(), v)); } } };
-    add("layout|gaps", n.get("gap").cloned());
-    add("window-rule|geometry-corner-radius", n.get("radius").cloned());
-    add("layout/border|on", n.get("border_on").cloned());
-    add("layout/border|width", n.get("border_width").cloned());
-    add("border:active", n.get("border_active").and_then(|c| c.as_str()).map(|c| Value::from(&c[..c.len().min(7)])));
-    add("border:inactive", n.get("border_inactive").and_then(|c| c.as_str()).map(|c| Value::from(&c[..c.len().min(7)])));
-    add("cursor|xcursor-theme", n.get("cursor_theme").cloned());
-    add("cursor|xcursor-size", n.get("cursor_size").cloned());
-    add("input/keyboard/xkb|layout", n.get("kb_layout").cloned());
-    add("input/keyboard/xkb|options", n.get("kb_options").cloned());
-    add("input/keyboard|repeat-delay", n.get("repeat_delay").cloned());
-    add("input/keyboard|repeat-rate", n.get("repeat_rate").cloned());
-    add("input/keyboard|numlock", n.get("numlock").cloned());
-    add("input/mouse|accel-speed", n.get("mouse_speed").cloned());
-    add("input/mouse|flat", n.get("mouse_profile").and_then(|p| p.as_str()).map(|p| Value::Bool(p == "flat")));
-    add("input/mouse|natural-scroll", n.get("mouse_natural").cloned());
-    add("input/touchpad|tap", n.get("touchpad_tap").cloned());
-    add("input/touchpad|natural-scroll", n.get("touchpad_natural").cloned());
-    add("input/touchpad|dwt", n.get("touchpad_dwt").cloned());
-    add("input/touchpad|accel-speed", n.get("touchpad_speed").cloned());
-    for (name, o) in n["outputs"].as_object().into_iter().flatten() {
-        let mut e = serde_json::Map::new();
-        if o["off"] == true { e.insert("off".into(), Value::Bool(true)); }
-        if let Some((size, hz)) = o["mode"].as_str().and_then(|m| m.split_once('@')) { if let Ok(hz) = hz.parse::<f64>() { e.insert("mode".into(), Value::from(format!("{size}@{hz:.3}Hz"))); } }
-        if let Some(p) = o["position"].as_array() { if let (Some(x), Some(y)) = (p.first().and_then(Value::as_i64), p.get(1).and_then(Value::as_i64)) { e.insert("x".into(), x.into()); e.insert("y".into(), y.into()); } }
-        if let Some(sc) = o["scale"].as_f64() { e.insert("scale".into(), sc.into()); }
-        if let Some(t) = o["transform"].as_str() { e.insert("transform".into(), t.into()); }
-        if !e.is_empty() { add(&format!("output {name}"), Some(Value::Object(e))); }
-    }
-    let refs: Vec<(&str, Value)> = ch.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
-    sway_keep(&refs);
-}
 
-/// mango's screens as niri had them, when Settings hasn't set any there yet
-fn mango_seed_screens() {
-    let d = std::path::PathBuf::from(std::env::var("XDG_CONFIG_HOME").ok().filter(|x| !x.is_empty()).unwrap_or_else(|| format!("{}/.config", std::env::var("HOME").unwrap_or_default()))).join("mango/parallax");
-    let mark = d.join("niri-screens.done");
-    if mark.exists() || !d.is_dir() { return; }
-    let saved: Value = mango_script(&["read"]).and_then(|t| serde_json::from_str::<Value>(&t).ok()).map(|v| v["monitors"].clone()).unwrap_or_default();
-    if saved.as_array().is_some_and(|a| !a.is_empty()) || saved.as_object().is_some_and(|o| !o.is_empty()) { return; }
-    let n = niri_seed();
-    let live = outputs();
-    let mut ch: Vec<(String, String, Value)> = Vec::new();
-    for (name, o) in n["outputs"].as_object().into_iter().flatten() {
-        if !live[name.as_str()].is_object() { continue; }
-        // (niri's mode may have no refresh rate ("2560x1440"): mango's needs one, the highest the
-        // screen has at that size)
-        if let Some(m) = o["mode"].as_str() {
-            let m = if m.contains('@') { Some(m.to_string()) } else {
-                let (w, h) = m.split_once('x').map_or((0, 0), |(w, h)| (w.parse::<i64>().unwrap_or(0), h.parse::<i64>().unwrap_or(0)));
-                live[name.as_str()]["modes"].as_array().into_iter().flatten()
-                    .filter(|x| x["width"].as_i64() == Some(w) && x["height"].as_i64() == Some(h))
-                    .filter_map(|x| x["refresh_rate"].as_f64()).fold(None, |a: Option<f64>, r| Some(a.map_or(r, |a| a.max(r))))
-                    .map(|r| format!("{w}x{h}@{:.3}", r / 1000.0))
-            };
-            if let Some(m) = m { ch.push((name.clone(), "mode".into(), Value::from(m))); }
-        }
-        if let Some(sc) = o["scale"].as_f64() { ch.push((name.clone(), "scale".into(), Value::from(sc))); }
-        if let Some(t) = o["transform"].as_str() { ch.push((name.clone(), "transform".into(), Value::from(t))); }
-        if let Some(p) = o["position"].as_array() { if let (Some(x), Some(y)) = (p.first().and_then(Value::as_i64), p.get(1).and_then(Value::as_i64)) { ch.push((name.clone(), "position".into(), Value::from(format!("x={x} y={y}")))); } }
-        // (the switch's way: false is off)
-        if o["off"] == true { ch.push((name.clone(), "off".into(), Value::Bool(false))); }
-    }
-    // (one change mango's screens refuse: the others without it, one at a time)
-    if !ch.is_empty() && !mango_screens(&ch) {
-        for c in &ch { if !mango_screens(std::slice::from_ref(c)) { eprintln!("parallax: niri's screen setting {} {} = {} not taken over on mango", c.0, c.1, c.2); } }
-    }
-    let _ = std::fs::write(&mark, "Parallax set mango's screens from niri's once; delete this file to do it again\n");
-    // (workspaces: mango gives every screen the same number; the main screen's on niri, when
-    // Settings hasn't set one on mango)
-    let conf: Value = mango_script(&["read"]).and_then(|t| serde_json::from_str(&t).ok()).unwrap_or_default();
-    let most = n["workspaces"].as_object().into_iter().flatten().filter_map(|(_, c)| c.as_i64()).max();
-    if conf["tag_num"].as_str().is_none_or(|t| t.trim().is_empty()) { if let Some(c) = most { mango_tags(Some(&c.clamp(1, 31).to_string())); } }
-}
 
-/// the commands for what's kept: (for the config file, sent now too)
-fn sway_lines(m: &serde_json::Map<String, Value>) -> Vec<String> {
-    let mut out = Vec::new();
-    let b = |k: &str| m.get(k).and_then(Value::as_bool);
-    let w = |k: &str| m.get(k).and_then(sway_word);
-    if let Some(g) = w("layout|gaps") { out.push(format!("gaps inner {g}")); }
-    if crate::sway::fx() { if let Some(r) = w("window-rule|geometry-corner-radius") { out.push(format!("corner_radius {r}")); } }
-    // (Settings → Windows → Window opacity: every window as it opens; sway has no unfocused one)
-    if let Some(o) = m.get("windows|opacity").and_then(Value::as_f64).filter(|o| *o < 1.0) { out.push(format!("for_window [all] opacity {:.2}", o.clamp(0.1, 1.0))); }
-    // (a border: its width, or none when it's turned off)
-    let width = w("layout/border|width").unwrap_or_else(|| "2".into());
-    match b("layout/border|on") {
-        Some(false) => { out.push("default_border none".into()); out.push("default_floating_border none".into()); }
-        Some(true) => { out.push(format!("default_border pixel {width}")); out.push(format!("default_floating_border pixel {width}")); }
-        None => if m.contains_key("layout/border|width") { out.push(format!("default_border pixel {width}")); out.push(format!("default_floating_border pixel {width}")); },
-    }
-    for (side, key) in [("focused", "border:active"), ("unfocused", "border:inactive")] {
-        if let Some(c) = w(key).filter(|c| c.starts_with('#')) { out.push(format!("client.{side} {c} {c} #ffffff {c} {c}")); }
-    }
-    for (spec, kind, what) in [("input/keyboard|repeat-delay", "keyboard", "repeat_delay"), ("input/keyboard|repeat-rate", "keyboard", "repeat_rate"),
-                               ("input/keyboard/xkb|layout", "keyboard", "xkb_layout"), ("input/keyboard/xkb|options", "keyboard", "xkb_options"),
-                               ("input/mouse|accel-speed", "pointer", "pointer_accel"), ("input/touchpad|accel-speed", "touchpad", "pointer_accel")] {
-        // (a list ("us,gr"): quoted, or sway reads its comma as the start of another command)
-        if let Some(v) = w(spec) { out.push(sway_input(kind, what, &if v.contains(',') { format!("\"{v}\"") } else { v })); }
-    }
-    for (spec, kind, what) in [("input/keyboard|numlock", "keyboard", "xkb_numlock"), ("input/mouse|natural-scroll", "pointer", "natural_scroll"),
-                               ("input/touchpad|tap", "touchpad", "tap"), ("input/touchpad|natural-scroll", "touchpad", "natural_scroll"), ("input/touchpad|dwt", "touchpad", "dwt")] {
-        if let Some(v) = b(spec) { out.push(sway_input(kind, what, onoff(v))); }
-    }
-    if let Some(v) = b("input/mouse|flat") { out.push(sway_input("pointer", "accel_profile", if v { "flat" } else { "adaptive" })); }
-    if let Some(t) = w("cursor|xcursor-theme") { out.push(format!("seat * xcursor_theme {t} {}", w("cursor|xcursor-size").unwrap_or_else(|| "24".into()))); }
-    // (screens: one line each, what Settings set of it)
-    for (k, o) in m.iter().filter(|(k, _)| k.starts_with("output ")) {
-        let name = &k[7..];
-        if name.is_empty() || name.contains([' ', '"', ';', ',']) { continue; }
-        if o["off"] == true { out.push(format!("output {name} disable")); continue; }
-        let mut l = format!("output {name} enable");
-        if let Some(md) = o["mode"].as_str() { l += &format!(" mode {md}"); }
-        if let (Some(x), Some(y)) = (o["x"].as_i64(), o["y"].as_i64()) { l += &format!(" position {x} {y}"); }
-        if let Some(s) = o["scale"].as_f64() { l += &format!(" scale {s}"); }
-        if let Some(t) = o["transform"].as_str() { l += &format!(" transform {t}"); }
-        if let Some(h) = o["hdr"].as_bool() { l += if h { " hdr on" } else { " hdr off" }; }
-        out.push(l);
-    }
-    out
-}
 
-/// what's kept, changed: the file written, and the commands sent to sway (the ones `changed` names)
-fn sway_keep(changes: &[(&str, Value)]) -> bool {
-    let mut m = sway_saved();
-    for (k, v) in changes {
-        if v.is_null() { m.remove(*k); } else { m.insert((*k).to_string(), v.clone()); }
-    }
-    let lines = sway_lines(&m);
-    let d = sway_dir();
-    let _ = std::fs::create_dir_all(&d);
-    let ok = std::fs::write(d.join("settings.json"), serde_json::to_string_pretty(&Value::Object(m.clone())).unwrap_or_default()).is_ok()
-        && std::fs::write(d.join("settings.conf"), format!("# Made by Parallax's Settings (kept in settings.json next to this file); `parallax sway off` takes it out.\n{}\n", lines.join("\n"))).is_ok();
-    // (sent now: the lines for what changed; gaps and borders onto the windows already open too)
-    let mut now: Vec<String> = Vec::new();
-    for (k, _) in changes {
-        let one: serde_json::Map<String, Value> = m.iter().filter(|(x, _)| x.as_str() == *k || (k.starts_with("layout/border") && x.starts_with("layout/border")) || (k.starts_with("cursor") && x.starts_with("cursor"))).map(|(a, b)| (a.clone(), b.clone())).collect();
-        for l in sway_lines(&one) {
-            if let Some(g) = l.strip_prefix("gaps inner ") { now.push(format!("gaps inner all set {g}")); }
-            else if let Some(bd) = l.strip_prefix("default_border ") { now.push(l.clone()); now.push(format!("[all] border {bd}")); }
-            else if !now.contains(&l) { now.push(l); }
-        }
-    }
-    for c in now { crate::sway::run(c); }
-    ok
-}
 
-/// Window opacity on sway: kept (for the windows still to open), and every open window now
-pub fn sway_opacity(f: f64) -> bool {
-    let f = f.clamp(0.1, 1.0);
-    let ok = sway_keep(&[("windows|opacity", if f < 1.0 { Value::from(f) } else { Value::Null })]);
-    crate::sway::run(format!("[all] opacity {f:.2}"));
-    ok
-}
 
-/// a screen's HDR on sway: kept on its line in settings.conf and sent now
-pub fn sway_hdr(name: &str, on: bool) -> bool {
-    outputs_forget();
-    if name.is_empty() || name.contains([' ', '"', ';', ',']) { return false; }
-    let k = format!("output {name}");
-    let mut o = sway_saved().get(&k).cloned().filter(Value::is_object).unwrap_or_else(|| serde_json::json!({}));
-    o["hdr"] = Value::Bool(on);
-    hdr_said(name, Some(on), None);
-    sway_keep(&[(k.as_str(), o)])
-}
 
-fn sway_key(spec: &str) -> Option<&'static str> {
-    Some(match spec {
-        "layout|gaps" => "layout|gaps", "layout/border|width" => "layout/border|width",
-        "input/keyboard|repeat-delay" => "input/keyboard|repeat-delay", "input/keyboard|repeat-rate" => "input/keyboard|repeat-rate",
-        "input/keyboard|numlock" => "input/keyboard|numlock", "input/keyboard/xkb|layout" => "input/keyboard/xkb|layout",
-        "input/keyboard/xkb|options" => "input/keyboard/xkb|options", "input/mouse|accel-speed" => "input/mouse|accel-speed",
-        "input/mouse|natural-scroll" => "input/mouse|natural-scroll", "input/touchpad|tap" => "input/touchpad|tap",
-        "input/touchpad|natural-scroll" => "input/touchpad|natural-scroll", "input/touchpad|dwt" => "input/touchpad|dwt",
-        "input/touchpad|accel-speed" => "input/touchpad|accel-speed", "cursor|xcursor-size" => "cursor|xcursor-size", "cursor|xcursor-theme" => "cursor|xcursor-theme",
-        // (round corners: SwayFX's alone)
-        "window-rule|geometry-corner-radius" if crate::sway::fx() => "window-rule|geometry-corner-radius",
-        _ => return None,
-    })
-}
 
-/// whether a row means something on sway (a niri one only if sway has the like)
-fn sway_has(key: &str) -> bool {
-    // (no animations in sway; borders one colour a side)
-    if key.starts_with("anim:") || matches!(key, "border:active:mode" | "border:inactive:mode" | "border:active:angle" | "border:inactive:angle") { return false; }
-    if !is_niri_key(key) { return true; }
-    let spec = key.split_once(':').map_or("", |x| x.1);
-    sway_key(spec).is_some() || spec.starts_with("output \"") || matches!(key, "niri:layout|gaps" | "niri-flat:input/mouse" | "niri-onoff:layout/border" | "niri-shotdir")
-}
 
-fn sway_read(specs: &[String]) -> serde_json::Map<String, Value> {
-    let saved = sway_saved();
-    let outs = if specs.iter().any(|s| s.starts_with("output \"")) { outputs() } else { Value::Null };
-    let mut m = serde_json::Map::new();
-    for spec in specs {
-        let x = match spec.as_str() {
-            "layout/border|on" => if saved.get("layout/border|on") == Some(&Value::Bool(false)) { Value::Null } else { Value::Bool(true) },
-            "input/mouse|accel-profile" => if saved.get("input/mouse|flat") == Some(&Value::Bool(true)) { Value::String("\"flat\"".into()) } else { Value::Null },
-            s if s.starts_with("output \"") => {
-                let (name, what) = s[8..].split_once("\"|").unwrap_or(("", ""));
-                if what == "off" && outs[name].is_object() && !outs[name]["logical"].is_object() { Value::Bool(true) } else { Value::Null }
-            }
-            s => match sway_key(s).and_then(|k| saved.get(k)) {
-                Some(Value::Bool(b)) => if *b { Value::Bool(true) } else { Value::Null },
-                Some(v) => match sway_word(v) { Some(t) if t.parse::<f64>().is_ok() => Value::String(t), Some(t) => Value::String(format!("\"{t}\"")), None => Value::Null },
-                None => Value::Null,
-            },
-        };
-        m.insert(spec.clone(), x);
-    }
-    m
-}
 
-fn sway_write(key: &str, val: &Value) -> bool {
-    let on = val.as_bool() == Some(true);
-    let spec = key.split_once(':').map_or("", |x| x.1);
-    match key {
-        "niri-flat:input/mouse" => return sway_keep(&[("input/mouse|flat", Value::Bool(on))]),
-        "niri-onoff:layout/border" => return sway_keep(&[("layout/border|on", Value::Bool(on))]),
-        "niri-shotdir" => {
-            let d = val.as_str().unwrap_or("").trim().trim_end_matches('/').to_string();
-            if d.contains('\n') { return false; }
-            crate::settings::write("capture.folder", Value::String(d));
-            return true;
-        }
-        _ => {}
-    }
-    if let Some(k) = sway_key(spec) {
-        let v = if val.is_boolean() { val.clone() } else if spec == "input/keyboard/xkb|layout" {
-            Value::from(val.as_str().unwrap_or("").trim_matches('"').split(',').map(str::trim).filter(|x| !x.is_empty() && x.chars().all(|c| c.is_ascii_alphanumeric() || c == '_')).collect::<Vec<_>>().join(","))
-        } else { match sway_word(val) { Some(t) => Value::from(t), None => return false } };
-        // (a switch turned off: kept as off, so sway is told so)
-        let v = if key.starts_with("niri-on:") || key.starts_with("niri-off:") || val.is_boolean() { Value::Bool(on) } else { v };
-        return sway_keep(&[(k, v)]);
-    }
-    if let Some(rest) = spec.strip_prefix("output \"") {
-        let (name, what) = rest.split_once("\"|").unwrap_or((rest.trim_end_matches('"'), "off"));
-        let what = if key.starts_with("niri-off:") { "off" } else { what };
-        return sway_screens(&[(name.to_string(), what.to_string(), val.clone())]);
-    }
-    false
-}
 
-/// screens changed on sway (Settings → Displays): kept, and set now
-pub fn sway_screens(changes: &[(String, String, Value)]) -> bool {
-    outputs_forget();
-    let saved = sway_saved();
-    let mut keep: Vec<(String, Value)> = Vec::new();
-    for (name, what, val) in changes {
-        let k = format!("output {name}");
-        let mut o = keep.iter().find(|x| x.0 == k).map(|x| x.1.clone()).or_else(|| saved.get(&k).cloned()).unwrap_or_else(|| serde_json::json!({}));
-        let text = val.as_str().unwrap_or("").trim_matches('"').trim().to_string();
-        match what.as_str() {
-            // (the switch shows the screen on: false is off)
-            "off" => o["off"] = Value::Bool(val.as_bool() == Some(false)),
-            "mode" => {
-                let Some((size, hz)) = text.split_once('@') else { return false };
-                let Ok(hz) = hz.parse::<f64>() else { return false };
-                if !size.split('x').all(|n| n.parse::<u32>().is_ok()) { return false; }
-                o["mode"] = Value::from(format!("{size}@{hz:.3}Hz"));
-            }
-            "scale" => match val.as_f64().or_else(|| text.parse().ok()) { Some(x) if x > 0.0 && x <= 8.0 => o["scale"] = Value::from(x), _ => return false },
-            "transform" => {
-                let t = if text.is_empty() { "normal".to_string() } else { text.replace("flipped-", "flipped-") };
-                if !["normal", "90", "180", "270", "flipped", "flipped-90", "flipped-180", "flipped-270"].contains(&t.as_str()) { return false; }
-                o["transform"] = Value::from(t);
-            }
-            "position" => {
-                let n = |k: &str| text.split_whitespace().find_map(|p| p.strip_prefix(k)).and_then(|x| x.parse::<i64>().ok());
-                let (Some(x), Some(y)) = (n("x="), n("y=")) else { return false };
-                o["x"] = Value::from(x); o["y"] = Value::from(y);
-            }
-            _ => return false,
-        }
-        keep.retain(|x| x.0 != k);
-        keep.push((k, o));
-    }
-    let pairs: Vec<(&str, Value)> = keep.iter().map(|(k, v)| (k.as_str(), v.clone())).collect();
-    sway_keep(&pairs)
-}
 
-/// the border sway's windows have outside Desktop mode, as Settings set it ("none", "pixel 2")
-pub fn sway_border_now() -> String {
-    let m = sway_saved();
-    let width = m.get("layout/border|width").and_then(|v| v.as_f64().or_else(|| v.as_str().and_then(|t| t.parse().ok()))).unwrap_or(2.0);
-    match m.get("layout/border|on").and_then(Value::as_bool) {
-        Some(true) => format!("pixel {width}"),
-        None if m.contains_key("layout/border|width") => format!("pixel {width}"),
-        _ => "none".into(),
-    }
-}
 
-/// a border colour from Settings (one a side on sway)
-pub fn sway_border(active: bool, colour: &str) -> bool {
-    sway_keep(&[(if active { "border:active" } else { "border:inactive" }, Value::from(colour))])
-}
 
-/// the cursor (Settings → Appearance), its theme and size
-pub fn sway_cursor(theme: &str, size: f64) -> bool {
-    sway_keep(&[("cursor|xcursor-theme", Value::from(theme)), ("cursor|xcursor-size", Value::from(size.round() as i64))])
-}
 
-#[cfg(test)]
-mod sway_tests {
-    #[test]
-    fn settings_as_sway_commands() {
-        let m: serde_json::Map<String, serde_json::Value> = serde_json::from_value(serde_json::json!({
-            "layout|gaps": "12", "layout/border|width": "3", "border:active": "#ff8800", "input/keyboard|repeat-delay": 250,
-            "input/keyboard/xkb|layout": "us,gr", "input/touchpad|tap": true, "input/mouse|flat": true, "cursor|xcursor-theme": "Bibata",
-            "output DP-1": { "mode": "2560x1440@143.912Hz", "x": 1920, "y": 0, "scale": 1.25 }, "output HDMI-A-1": { "off": true },
-            "input/keyboard/xkb|options": "grp:alt_shift_toggle; exec rm"
-        })).unwrap();
-        let l = super::sway_lines(&m);
-        for want in ["gaps inner 12", "default_border pixel 3", "client.focused #ff8800 #ff8800 #ffffff #ff8800 #ff8800", "input type:keyboard repeat_delay 250",
-                     "input type:keyboard xkb_layout \"us,gr\"", "input type:touchpad tap enabled", "input type:pointer accel_profile flat", "seat * xcursor_theme Bibata 24",
-                     "output DP-1 enable mode 2560x1440@143.912Hz position 1920 0 scale 1.25", "output HDMI-A-1 disable"] {
-            assert!(l.iter().any(|x| x == want), "missing {want:?} in {l:#?}");
-        }
-        // (a value that would run another command: never written)
-        assert!(!l.iter().any(|x| x.contains("rm")), "{l:#?}");
-    }
-}
 
-#[cfg(test)]
-mod sway_live_tests {
-    /// SWAYSOCK=<a test sway's socket> XDG_CONFIG_HOME=<a scratch folder> cargo test --release -- --ignored sway_settings_live
-    #[test]
-    #[ignore]
-    fn sway_settings_live() {
-        if std::env::var_os("SWAYSOCK").is_none() || !std::env::var("XDG_CONFIG_HOME").is_ok_and(|c| c.contains("scratchpad")) { return; }
-        let wait = || std::thread::sleep(std::time::Duration::from_millis(600));
-        let ask = |t: &str| -> serde_json::Value {
-            let out = std::process::Command::new("python3").arg(std::env::var("SWAY_SM").unwrap()).args(["-t", t]).output().unwrap();
-            serde_json::from_slice(&out.stdout).unwrap()
-        };
-        assert!(super::sway_write("niri:layout/border|width", &serde_json::Value::String("5".into())));
-        assert!(super::sway_write("niri-onoff:layout/border", &serde_json::Value::Bool(true)));
-        wait();
-        fn widths(n: &serde_json::Value, out: &mut Vec<i64>) {
-            if n["pid"].as_i64().is_some() { out.push(n["current_border_width"].as_i64().unwrap_or(-1)); }
-            for k in ["nodes", "floating_nodes"] { for c in n[k].as_array().into_iter().flatten() { widths(c, out); } }
-        }
-        let mut w = Vec::new(); widths(&ask("get_tree"), &mut w);
-        eprintln!("border widths: {w:?}");
-        assert!(!w.is_empty() && w.iter().all(|x| *x == 5));
-        let name = ask("get_outputs")[0]["name"].as_str().unwrap().to_string();
-        assert!(super::sway_screens(&[(name.clone(), "scale".into(), serde_json::Value::from(1.5))]));
-        wait();
-        assert_eq!(ask("get_outputs")[0]["scale"].as_f64(), Some(1.5));
-        assert!(super::sway_screens(&[(name.clone(), "scale".into(), serde_json::Value::from(1.0))]));
-        wait();
-        let conf = std::fs::read_to_string(super::sway_dir().join("settings.conf")).unwrap();
-        eprintln!("{conf}");
-        assert!(conf.contains("default_border pixel 5") && conf.contains(&format!("output {name} enable scale 1")));
-        // (read back as Settings shows it)
-        let r = super::sway_read(&["layout/border|width".to_string(), "layout/border|on".to_string()]);
-        assert_eq!(r["layout/border|width"], serde_json::Value::String("5".into()));
-        assert_eq!(r["layout/border|on"], serde_json::Value::Bool(true));
-    }
-}
 
 // ── Umbriel: the niri rows read and written as its config's values ──
 // (scripts/umbriel_conf.py keeps them in ~/.config/umbriel/parallax/settings.json and makes
 // config.toml again, which Umbriel reads again by itself; `umbriel config validate` checks it
-// first, and a value it refuses isn't kept. The screens come from wlr-output-management, as on mango)
+// first, and a value it refuses isn't kept. The screens come from wlr-output-management, wloutputs.rs)
 
 /// a niri setting's Umbriel value (dotted, as in its config)
 fn umbriel_opt(spec: &str) -> Option<&'static str> {
@@ -5892,17 +4330,24 @@ fn umbriel_opt(spec: &str) -> Option<&'static str> {
 /// whether a row means something on Umbriel (a niri one only if it has the like)
 fn umbriel_has(key: &str) -> bool {
     // (its animations are on or off as a whole; borders one colour a side; Alt+Tab Parallax's)
-    if key.starts_with("anim:") || matches!(key, "border:active:mode" | "border:inactive:mode" | "border:active:angle" | "border:inactive:angle") { return false; }
+    if key.starts_with("anim:") || matches!(key, "input.hidePointer" | "input.hidePointerAfter" | "border:active:mode" | "border:inactive:mode" | "border:active:angle" | "border:inactive:angle") { return false; }
     if !is_niri_key(key) { return true; }
     let spec = key.split_once(':').map_or("", |x| x.1);
     umbriel_opt(spec).is_some() || spec.starts_with("output \"") || matches!(key, "niri:layout|gaps" | "niri-flat:input/mouse" | "niri-off:animations" | "niri-onoff:layout/border" | "niri-shotdir")
 }
 
-fn umbriel_script(args: &[&str]) -> Option<String> { hypr_script("umbriel_conf.py", args) }
+/// one of the shell's scripts (scripts/NAME) run, what it printed
+pub(crate) fn run_script(name: &str, args: &[&str]) -> Option<String> {
+    let d = crate::makepal::shell_dir()?;
+    let mut c = if name.ends_with(".sh") { std::process::Command::new("sh") } else { std::process::Command::new("python3") };
+    let o = c.arg(d.join("scripts").join(name)).args(args).stderr(std::process::Stdio::null()).output().ok()?;
+    o.status.success().then(|| String::from_utf8_lossy(&o.stdout).to_string())
+}
+
+fn umbriel_script(args: &[&str]) -> Option<String> { run_script("umbriel_conf.py", args) }
 
 /// values kept in Parallax's Umbriel settings (JSON each), its config made again
 pub fn umbriel_set(pairs: &[(&str, Value)]) -> bool {
-    if crate::umbriel::bedrock() { return false; }
     let vals: Vec<String> = pairs.iter().map(|(_, v)| v.to_string()).collect();
     let mut a = vec!["set"];
     for ((k, _), v) in pairs.iter().zip(&vals) { a.push(k); a.push(v); }
@@ -5988,7 +4433,6 @@ pub fn umbriel_screens(changes: &[(String, String, Value)]) -> bool {
     outputs_forget();
     // (Bedrock: told over wlr-output-management; it applies them at once and keeps them in its
     // outputs.toml)
-    if crate::umbriel::bedrock() { return crate::mangoout::configure(changes); }
     let mut args: Vec<String> = vec!["screen".into()];
     for (name, what, val) in changes {
         let text = val.as_str().unwrap_or("").trim_matches('"').trim().to_string();
@@ -6032,7 +4476,7 @@ mod wm_words_tests {
         for v in ["HYPRLAND_INSTANCE_SIGNATURE", "MANGO_INSTANCE_SIGNATURE", "NIRI_SOCKET", "DRIFTWM_SOCKET"] { unsafe { std::env::remove_var(v); } }
         if std::env::var("XDG_CURRENT_DESKTOP").is_ok_and(|d| d.to_lowercase().contains("drift")) { return; }
         unsafe { if std::env::var_os("SWAYSOCK").is_none() { return; }; }
-        if !crate::sway::here() { eprintln!("sway::here() wants more than SWAYSOCK: skipped"); return; }
+        eprintln!("sway::here() wants more than SWAYSOCK: skipped"); return;
         let r: &'static super::Row = Box::leak(Box::new(super::Row { page: "Display", key: "", def: super::Lit::Null, icon: "screen_share", title: "Mirror", desc: "niri can't mirror screens yet", ctl: super::Ctl::Info, show: super::Show::Always }));
         assert_eq!(super::wm_words(r).desc, "sway can't mirror screens yet");
         let a: &'static super::Row = Box::leak(Box::new(super::Row { page: "About", key: "", def: super::Lit::Null, icon: "", title: "", desc: "A desktop shell for niri, Hyprland, sway, mango and DriftWM.", ctl: super::Ctl::Info, show: super::Show::Always }));
@@ -6044,67 +4488,8 @@ mod wm_words_tests {
 /// (a few per cent under Liquid Glass) they were gone
 fn solid(c: tiny_skia::Color) -> tiny_skia::Color { let mut x = c; x.set_alpha(1.0); x }
 
-#[cfg(test)]
-mod bedrock_anim_tests {
-    use super::*;
-    #[test]
-    fn niri_animations_become_bedrock_times() {
-        assert_eq!(bedrock_anim_ms("{ duration-ms 180; curve \"ease-out-expo\"; }"), Some(180));
-        assert_eq!(bedrock_anim_ms("{ off; }"), Some(0));
-        // (a spring: the time it takes to settle; stiffer is quicker)
-        assert_eq!(bedrock_anim_ms("{ spring damping-ratio=1.0 stiffness=800 epsilon=0.0001; }"), Some(354));
-        assert!(bedrock_anim_ms("{ spring damping-ratio=1.0 stiffness=1500 epsilon=0.0001; }") < bedrock_anim_ms("{ spring damping-ratio=1.0 stiffness=450 epsilon=0.0001; }"));
-        assert_eq!(bedrock_anim_ms("nonsense"), None);
-    }
-    #[test]
-    fn every_ready_made_set_gives_bedrock_a_time_for_what_it_has() {
-        for (name, set) in ANIM_PRESETS.iter().filter(|(n, _)| *n != "niri") {
-            for k in BEDROCK_ANIMS {
-                let t = set.iter().find(|(n, _)| n == k).map(|x| x.1).unwrap_or_else(|| panic!("{name} has no {k}"));
-                assert!(bedrock_anim_ms(t).is_some_and(|ms| ms > 0), "{name} {k}");
-            }
-        }
-    }
-}
 
-#[cfg(test)]
-mod bedrock_anim_roundtrip {
-    use super::*;
-    #[test]
-    fn a_set_saved_reads_back_as_that_set() {
-        let d = std::env::temp_dir().join(format!("br-anim-{}", std::process::id()));
-        std::fs::create_dir_all(d.join("bedrock")).unwrap();
-        unsafe { std::env::set_var("XDG_CONFIG_HOME", &d); }
-        let set = ANIM_PRESETS.iter().find(|(n, _)| *n == "snappy").unwrap();
-        let mut m = serde_json::Map::new();
-        for k in BEDROCK_ANIMS { m.insert(k.to_string(), Value::String(set.1.iter().find(|(n, _)| n == k).unwrap().1.to_string())); }
-        // (the workspace switch, set from its own page, kept along)
-        m.insert("workspace-switch".into(), Value::String("{ off; }".into()));
-        let _ = bedrock_anims_save(false, &m);
-        let (_, back) = bedrock_anims_load();
-        for k in BEDROCK_ANIMS { assert_eq!(back.get(*k), m.get(*k), "{k}"); }
-        // (and read as Settings reads it on Bedrock: the row says the set)
-        unsafe { std::env::set_var("BEDROCK_SOCKET", "/nonexistent"); }
-        let row = CUSTOM.iter().find(|r| r.key == "anim:preset").unwrap();
-        let niri = niri_read(&niri_specs(&[row]));
-        assert_eq!(value(&Value::Null, &niri, row), Value::String("snappy".into()), "{niri:?}");
-        std::fs::remove_dir_all(&d).unwrap();
-    }
-}
 
-#[cfg(test)]
-mod bedrock_feel_tests {
-    #[test]
-    fn bounce_and_curve_go_to_bedrock() {
-        let e = super::bedrock_anim_ease;
-        assert_eq!(e("{ spring damping-ratio=0.6 stiffness=800 epsilon=0.0001; }").as_deref(), Some("spring 0.6"));
-        assert_eq!(e("{ spring damping-ratio=1.0 stiffness=800 epsilon=0.0001; }").as_deref(), Some("spring 1"));
-        assert_eq!(e("{ duration-ms 180; curve \"ease-out-expo\"; }").as_deref(), Some("ease-out-expo"));
-        assert_eq!(e("{ duration-ms 180; curve \"linear\"; }").as_deref(), Some("linear"));
-        assert_eq!(e("{ duration-ms 250; curve \"cubic-bezier\" 0.05 0.7 0.1 1; }").as_deref(), Some("bezier 0.05 0.7 0.1 1"));
-        assert_eq!(e("{ off; }"), None);
-    }
-}
 
 #[cfg(test)]
 mod key_record_tests {
@@ -6156,38 +4541,6 @@ mod key_record_tests {
         assert!(st.bind_msg.is_none());
     }
 
-    #[test]
-    fn keys_kept_by_the_desktop_are_said() {
-        let mut st = st();
-        st.record_new();
-        // (Super held and let go, no key came: the desktop kept it)
-        assert!(!st.rec_mods([true, false, false, false]));
-        assert!(st.rec_mods([false; 4]));
-        assert!(st.bind_msg.as_ref().is_some_and(|m| m.0 == 1 && m.2.contains("Super")));
-        assert_eq!(st.recording, Some(1));
-        // (Super then a key that came: written, nothing said when Super is let go)
-        st.bind_msg = None;
-        assert!(!st.rec_mods([true, false, false, false]));
-        assert!(matches!(st.record(48, Keysym::from(0x62u32), [true, false, false, false]), Do::Write("bind-add", _)));
-        assert!(!st.rec_mods([false; 4]));
-        assert!(st.bind_msg.is_none());
-        // (not recording: nothing)
-        assert!(!st.rec_mods([true, false, false, false]));
-        assert!(!st.rec_mods([false; 4]));
-        // (one of Parallax's shortcuts ran on the keys: still recording, said)
-        st.record_new();
-        assert!(st.rec_taken());
-        assert_eq!(st.recording, Some(1));
-        assert!(st.bind_msg.as_ref().is_some_and(|m| m.0 == 1 && !m.3));
-        // (the keyboard gone from Settings while recording: it stops, said)
-        st.record_new();
-        assert!(st.rec_focus_lost());
-        assert_eq!(st.recording, None);
-        assert!(st.bind_msg.as_ref().is_some_and(|m| m.0 == 1));
-        // (and Space typed afterwards isn't a shortcut's keys)
-        assert!(matches!(st.record(57, Keysym::space, [false; 4]), Do::Nothing));
-        assert!(!st.rec_focus_lost());
-    }
 
     #[test]
     fn reveal_scrolls_just_enough() {

@@ -11,7 +11,6 @@ mod lyrmask;
 mod lyrtrans;
 mod rtl;
 mod ff;
-mod carry;
 mod audio;
 #[cfg(any(target_os = "openbsd", target_os = "freebsd"))]
 mod bsdsys;
@@ -67,12 +66,9 @@ mod wsfx;
 mod check;
 mod helper;
 mod makepal;
-mod niriconf;
+mod wloutputs;
 mod deskother;
 mod digitfade;
-mod wlrtop;
-mod deskwin;
-mod xbuttons;
 mod wengine;
 mod livegpu;
 mod nightlight;
@@ -102,21 +98,10 @@ mod status;
 mod still;
 mod draw;
 mod hub;
-mod hypr;
-mod hyprgs;
-mod hyprmap;
 mod dynmenu;
 mod morph;
 mod typed;
-mod mango;
-mod drift;
 mod umbriel;
-mod sway;
-mod outpower;
-mod mangoout;
-mod hyprmouse;
-mod hyprdesk;
-mod winmenu;
 mod deskicons;
 mod iconwin;
 mod sidepanel;
@@ -127,7 +112,7 @@ mod launcher;
 mod lyrics;
 mod lock;
 mod menu;
-mod niri;
+mod wm;
 mod notelist;
 mod netpage;
 mod mediapage;
@@ -219,7 +204,7 @@ const MARGIN: i32 = 8;
 #[derive(Default, Clone, PartialEq)]
 pub struct Model {
     pub second: u32,
-    pub workspaces: Vec<niri::Workspace>,
+    pub workspaces: Vec<wm::Workspace>,
     pub title: String,
     pub cpu: u32,
     pub mem: u32,
@@ -1002,22 +987,6 @@ struct AltWin { layer: LayerSurface, pool: Option<SlotPool>, size: (u32, u32), s
     /// the card as last drawn whole (what fades out), a frame asked for
     pic: Option<tiny_skia::Pixmap>, frame_asked: bool }
 
-/// a global shortcut's name (its events), and the manager's (none)
-struct GsShortcut(String);
-struct GsManager;
-impl smithay_client_toolkit::dispatch2::Dispatch2<hyprgs::client::hyprland_global_shortcuts_manager_v1::HyprlandGlobalShortcutsManagerV1, App> for GsManager {
-    fn event(&self, _: &mut App, _: &hyprgs::client::hyprland_global_shortcuts_manager_v1::HyprlandGlobalShortcutsManagerV1, _: hyprgs::client::hyprland_global_shortcuts_manager_v1::Event, _: &Connection, _: &QueueHandle<App>) {}
-}
-impl smithay_client_toolkit::dispatch2::Dispatch2<hyprgs::client::hyprland_global_shortcut_v1::HyprlandGlobalShortcutV1, App> for GsShortcut {
-    fn event(&self, app: &mut App, _: &hyprgs::client::hyprland_global_shortcut_v1::HyprlandGlobalShortcutV1, e: hyprgs::client::hyprland_global_shortcut_v1::Event, _: &Connection, _: &QueueHandle<App>) {
-        use hyprgs::client::hyprland_global_shortcut_v1::Event;
-        let pressed = matches!(e, Event::Pressed { .. });
-        app.global_key(&self.0, pressed);
-    }
-}
-
-/// a window's menu (Desktop mode on Hyprland, winmenu.rs)
-struct WinMenuWin { m: winmenu::Menu, p: Panel, hits: Vec<(f32, f32, f32, f32, &'static str, i64)>, hover: Option<usize> }
 
 /// adding apps to the dock: the picker over it (dockpick.rs)
 /// the user card's power button held (a second: it happens): the widget, which, held since (and
@@ -1232,9 +1201,7 @@ struct LauncherWin { p: Panel, kind: launcher::Kind, icons: icons::Icons, apps: 
     /// the app launcher laid out as the shell's search page (favourites, the grid); how many of
     /// `apps` are apps (after them: a command, emojis, files or a sum's answer while typed), the
     /// emojis once `:` was typed, and whether the arrows moved the grid's selection
-    lay: Option<launcher::Lay>, base: usize, emojis: Option<Vec<launcher::Entry>>, keyed: bool,
-    /// a window picked on Hyprland: gone to once this list is off the screen (launch_or_after)
-    then: Option<launcher::Entry> }
+    lay: Option<launcher::Lay>, base: usize, emojis: Option<Vec<launcher::Entry>>, keyed: bool }
 
 /// what game mode changed (put back when it ends; also kept in the settings as gaming.session)
 #[derive(Clone)]
@@ -1338,7 +1305,7 @@ struct Popups {
     hover: Option<u32>,
 }
 
-enum Ipc { Phone, Board(bool), SharePick(String), Goodbye(Option<String>), LockFx(Option<String>), List(launcher::Kind), Hub, Cc(usize), Page(String), WallNext, DeskMax, DeskShow, DeskIconUp, DeskBars, AutoHide, AppImages, Capture(bool, bool, bool), CaptureSave, WidEdit(bool), PinFile(String), EditFile(String), Record, Timer(u32), Welcome, DockEdit, DeskPreview(Option<(i32, i32, i32, i32)>), DeskMenu(String, i32, i32, bool, bool, String), Lock, Brightness(bright::Ask), Wallpapers, Settings, Search(String),
+enum Ipc { Phone, Board(bool), SharePick(String), Goodbye(Option<String>), LockFx(Option<String>), List(launcher::Kind), Hub, Cc(usize), Page(String), WallNext, DeskShow, AutoHide, AppImages, Capture(bool, bool, bool), CaptureSave, WidEdit(bool), PinFile(String), EditFile(String), Record, Timer(u32), Welcome, DockEdit, Lock, Brightness(bright::Ask), Wallpapers, Settings, Search(String),
     /// Alt+Tab where the desktop has no switcher of its own (`parallax msg alttab`, `… back`): a step
     AltTab(i32) }
 
@@ -1403,12 +1370,10 @@ struct App {
     shadow_links: std::cell::RefCell<Vec<std::rc::Weak<std::cell::RefCell<shadow::Link>>>>,
     bars: Vec<Bar>,
     model: Model,
-    niri: niri::State,
+    wm: wm::State,
     frames: Vec<WinFrame>,
     frame_art: winframes::Art,
     frames_wait: bool,
-    /// the gaps widened for the frames (Hyprland), for this theme
-    frames_room: Option<winframes::Theme>,
     panel_frames: Vec<PanelFrame>,
     panel_frames_wait: bool,
     /// the clear strips (edges, Quick access) and the size each was last made clear at
@@ -1559,9 +1524,7 @@ struct App {
     /// Tools' timer
     timer: toolspage::Timer,
     welcome: Option<WelcomeWin>,
-    /// Hyprland's global shortcuts (Alt+Tab), and the switcher
-    #[allow(dead_code)] // (kept for as long as the shell runs: they're the shortcuts' objects)
-    gs: Vec<hyprgs::client::hyprland_global_shortcut_v1::HyprlandGlobalShortcutV1>,
+    /// Alt+Tab's switcher
     alt: alttab::Switch,
     alt_win: Option<AltWin>,
     /// each surface's frame pacing: when its last frame was asked to be told about (until the
@@ -1638,20 +1601,9 @@ struct App {
     move_twice: bool,
     /// the apps' icons loaded once after starting
     icons_warm: bool,
-    /// Hyprland: the toplevel list and its mapping to windows; window address → its identifier
-    /// (`grim -T`); toplevel object → identifier; Alt+Tab's window pictures, by address
-    #[allow(dead_code)] // (kept: the list lives as long as the shell)
-    tl_list: Option<wayland_protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_list_v1::ExtForeignToplevelListV1>,
-    tl_map: Option<hyprmap::client::hyprland_toplevel_mapping_manager_v1::HyprlandToplevelMappingManagerV1>,
-    tl_addr: std::collections::HashMap<u64, String>,
-    tl_ids: std::collections::HashMap<u32, String>,
+    /// Alt+Tab's window pictures, by window
     alt_thumbs: std::collections::HashMap<u64, tiny_skia::Pixmap>,
     shot_tx: channel::Sender<(u64, tiny_skia::Pixmap)>,
-    /// Hyprland: the window mouse bindings, off while a menu is open
-    hypr_mouse: hyprmouse::HyprMouse,
-    /// Desktop mode on Hyprland: what's sent to it, the window menu
-    hyprdesk: hyprdesk::HyprDesk,
-    winmenu: Option<WinMenuWin>,
     /// the tour went to the wallpaper picker: back to it (its look page) when that closes
     welcome_resume: bool,
     welcome_checked: bool,
@@ -1697,7 +1649,6 @@ struct App {
     /// Super, Ctrl, Alt, Shift held (a shortcut being recorded)
     mods4: [bool; 4],
     /// HDMI scaling changes asked for (only the last one, once they stop, is put in)
-    underscan_gen: u64,
     media: widgets::Media,
     media_art: Option<(String, tiny_skia::Pixmap)>,
     media_feed: Arc<AtomicBool>,
@@ -1713,11 +1664,8 @@ struct App {
     /// the Quickshell shell as helper (Settings, the colours), and for the services the native
     /// shell has no part of yet (`services`: kept running, started again if it stops, not too often)
     palette_key: String,
-    /// the colours made here (makepal.rs), Desktop mode's windows (deskwin.rs) and its outline
+    /// the colours made here (makepal.rs)
     makepal: makepal::MakePal,
-    deskwin: deskwin::DeskWin,
-    preview_win: Option<Panel>,
-    desk_timer: Option<calloop::RegistrationToken>,
     handle: calloop::LoopHandle<'static, App>,
     /// the taskbar being arranged; an app pressed (held a second: arranging), dragged; an app
     /// being picked in the launcher to pin
@@ -1728,8 +1676,6 @@ struct App {
     task_press: Option<(usize, Instant)>,
     /// the start button pressed (where, when): let go soon, the launcher; held, its logo's picker
     start_press: Option<(wl_output::WlOutput, Instant)>,
-    /// where the pointer last really was on the surface it's over (Hyprland enters again at -1,-1)
-    ptr_last: std::collections::HashMap<wayland_client::backend::ObjectId, (f64, f64)>,
     task_held: bool,
     task_drag: Option<(usize, f64, f32)>,
     /// the app pressed or carried is on the dock (not on the bar's own apps): the dock's slots count
@@ -2007,14 +1953,7 @@ fn main() {
     if args.get(1).map(String::as_str) == Some("livewall") { std::process::exit(livegpu::main(&args[2..])); }
     if args.get(1).map(String::as_str) == Some("check") { std::process::exit(check::run(args.iter().any(|a| a == "--json"))); }
     // (the screens as Settings → Displays reads them, as JSON: for a look from a terminal)
-    // (on mango, with NAME WHAT VALUE: a screen changed as Settings does it; WHAT: off (VALUE on / off), mode, scale, transform, position)
     if args.get(1).map(String::as_str) == Some("outputs") {
-        // (mango, `outputs settle`: the screens its rules switch off that it still shows, switched off)
-        if mango::here() && args.get(2).map(String::as_str) == Some("settle") { println!("{:?}", prefs::mango_stuck_off()); return; }
-        if let (true, Some(n), Some(what), Some(v)) = (mango::here(), args.get(2), args.get(3), args.get(4)) {
-            let val = match what.as_str() { "off" => serde_json::Value::Bool(v == "on"), "scale" => serde_json::json!(v.parse::<f64>().unwrap_or(1.0)), _ => serde_json::Value::String(v.clone()) };
-            std::process::exit(if prefs::mango_screens(&[(n.clone(), what.clone(), val)]) { 0 } else { 1 });
-        }
         println!("{}", prefs::outputs());
         return;
     }
@@ -2031,13 +1970,10 @@ fn main() {
     // crash report on distros that collect them)
     let conn = match Connection::connect_to_env() {
         Ok(c) => c,
-        Err(e) => { eprintln!("Parallax's shell runs inside a Wayland session (niri or Hyprland); none found here: {e}"); std::process::exit(1); }
+        Err(e) => { eprintln!("Parallax's shell runs inside a Wayland session (Umbriel); none found here: {e}"); std::process::exit(1); }
     };
     // (Windows → Borders: whether Parallax's windows have their outer line)
     std::thread::spawn(draw::edges_load);
-    // (started under a fullscreen app: the bar and the dock stay under it)
-    hypr::start_under_fullscreen();
-    wsfx::hypr_catch_up();
     wsfx::umbriel_catch_up();
     let (globals, queue): (GlobalList, _) = registry_queue_init::<App>(&conn).expect("registry");
     let qh = queue.handle();
@@ -2046,14 +1982,6 @@ fn main() {
     let compositor = CompositorState::bind(&globals, &qh).expect("wl_compositor");
     let layer_shell = LayerShell::bind(&globals, &qh).expect("layer shell");
     let rel = smithay_client_toolkit::seat::relative_pointer::RelativePointerState::bind(&globals, &qh);
-    // (Hyprland: the shell's global shortcuts, Alt+Tab; registered under the shell's app id so
-    // Parallax's Hyprland keys reach this shell)
-    hypr::menu_rules();
-    hypr::lock_restore();
-    let gs_mgr: Option<hyprgs::client::hyprland_global_shortcuts_manager_v1::HyprlandGlobalShortcutsManagerV1> = if hypr::here() { globals.bind(&qh, 1..=1, GsManager).ok() } else { None };
-    // (Hyprland: each window's identifier for a capture, by its address: Alt+Tab's previews)
-    let tl_map: Option<hyprmap::client::hyprland_toplevel_mapping_manager_v1::HyprlandToplevelMappingManagerV1> = if hypr::here() { globals.bind(&qh, 1..=1, TlMapMgr).ok() } else { None };
-    let tl_list: Option<wayland_protocols::ext::foreign_toplevel_list::v1::client::ext_foreign_toplevel_list_v1::ExtForeignToplevelListV1> = if tl_map.is_some() { globals.bind(&qh, 1..=1, TlList).ok() } else { None };
     let (shot_tx, shot_rx) = channel::channel::<(u64, tiny_skia::Pixmap)>();
     let shm = Shm::bind(&globals, &qh).expect("wl_shm");
     let pool = SlotPool::new(1920 * HEIGHT as usize * 4 * 2, &shm).expect("shm pool");
@@ -2096,11 +2024,10 @@ fn main() {
         compositor, layer_shell, shm, pool,
         bars: Vec::new(),
         model: Model::default(),
-        niri: niri::State::default(),
+        wm: wm::State::default(),
         frames: Vec::new(),
         frame_art: winframes::Art::default(),
         frames_wait: false,
-        frames_room: None,
         panel_frames: Vec::new(),
         panel_frames_wait: false,
         cleared: std::collections::HashMap::new(),
@@ -2194,7 +2121,6 @@ fn main() {
         capture: None,
         timer: Default::default(),
         welcome: None,
-        gs: gs_mgr.as_ref().map(|m| ["parallax-alttab", "parallax-alttab-back", "parallax-alttab-done"].iter().map(|id| m.register_shortcut(id.to_string(), "quickshell".into(), format!("Parallax: {id}"), String::new(), &qh, GsShortcut(id.to_string()))).collect()).unwrap_or_default(),
         alt: Default::default(),
         alt_win: None,
         pace: Default::default(),
@@ -2214,15 +2140,8 @@ fn main() {
         moving: None,
         move_last: None, move_twice: false,
         icons_warm: false,
-        tl_list,
-        tl_map,
-        tl_addr: Default::default(),
-        tl_ids: Default::default(),
         alt_thumbs: Default::default(),
         shot_tx,
-        hypr_mouse: Default::default(),
-        hyprdesk: Default::default(),
-        winmenu: None,
         welcome_resume: false,
         welcome_checked: false,
         pins: Vec::new(),
@@ -2258,7 +2177,6 @@ fn main() {
         ctrl: false,
         paste_on: None,
         mods4: [false; 4],
-        underscan_gen: 0,
         media: widgets::Media::default(),
         media_art: None,
         media_feed: Arc::new(AtomicBool::new(false)),
@@ -2271,16 +2189,12 @@ fn main() {
         status: status::Status::default(),
         palette_key: String::new(),
         makepal: makepal::MakePal::new(),
-        deskwin: deskwin::DeskWin::new(),
-        preview_win: None,
-        desk_timer: None,
         handle: ev.handle(),
         task_edit: false,
         bar_blur: blur_wanted(),
         bar_show: settings::get("bar.show").as_str().unwrap_or("always").to_string(),
         task_press: None,
         start_press: None,
-        ptr_last: std::collections::HashMap::new(),
         task_held: false,
         task_drag: None, task_dock: false,
         task_offs: Vec::new(),
@@ -2637,59 +2551,33 @@ fn main() {
     let screen_msgs = calloop::Dispatcher::new(WaylandSource::new(conn.clone(), queue), |_: (), queue: &mut wayland_client::EventQueue<App>, app: &mut App| queue.dispatch_pending(app));
     ev.handle().register_dispatcher(screen_msgs.clone()).expect("wayland source");
 
-    // the compositor's workspaces and windows: Hyprland's when it's Hyprland, else niri's
-    let (tx, rx) = channel::channel::<niri::Event>();
-    // (niri, mango and Hyprland: KDE's xwaylandvideobridge kept out, only a black window there)
-    niri::keep_out_video_bridge();
+    // the compositor's workspaces and windows: Umbriel's
+    let (tx, rx) = channel::channel::<wm::Event>();
+    // (KDE's xwaylandvideobridge kept out, only a black window there)
+    wm::keep_out_video_bridge();
     // (Windows → Borders as the compositor has it: read only when it was switched before, so after
     // each start every menu had its outline even with Borders off. Off the shell's thread: niri's is
     // read through a script)
     std::thread::spawn(draw::edges_load);
-    // (niri: an X11 app's own maximise and minimise buttons, heard by the shell: xbuttons.rs)
-    if hypr::here() { hypr::listen(tx); } else if mango::here() { mango::listen(tx); } else if drift::here() { drift::listen(tx); } else if umbriel::here() { umbriel::listen(tx); } else if sway::here() { sway::listen(tx); } else { xbuttons::listen(tx.clone()); niri::listen(tx); }
-    // (mango keeps its tag slide in its own config: told at start which way and how long, so it
-    // goes the way the shell's effect and the workspace keys do)
-    // (Bedrock likewise: a style picked before it was there (or on another desktop) reached it only
-    // when changed again, so Fade was a slide there)
-    if mango::here() || umbriel::bedrock() { wsfx::apply(); }
+    if umbriel::here() { umbriel::listen(tx); }
     ev.handle().insert_source(rx, |e, _, app: &mut App| {
         if let channel::Event::Msg(e) = e {
-            let before = (app.niri.layout_idx, app.niri.layouts.len());
-            // (Desktop mode's windows, niri: deskwin.rs)
-            if niri_here() {
-                app.deskwin.event(&e);
-                app.desk_due();
-            }
-            let reloaded = e.get("HyprConfigReloaded").is_some();
-            let wins = app.niri.window_count();
-            let focus_was = app.niri.focused;
-            app.niri.apply(e);
+            let before = (app.wm.layout_idx, app.wm.layouts.len());
+            let wins = app.wm.window_count();
+            let focus_was = app.wm.focused;
+            app.wm.apply(e);
             if !app.frames.is_empty() || winframes::Theme::now().is_some() { app.draw_frames(); }
             // (a window taking the focus: the desktop's icons let go of their selection, as a click
             // anywhere else on the desktop does)
-            if app.niri.focused.is_some() && app.niri.focused != focus_was { app.icons_deselect(); }
+            if app.wm.focused.is_some() && app.wm.focused != focus_was { app.icons_deselect(); }
             // (its sound; a whole list changing at once is the compositor reconnecting, not windows)
-            match app.niri.window_count() as i64 - wins as i64 { 1 | 2 => sounds::ambient("window-open"), -2 | -1 => sounds::ambient("window-close"), _ => {} }
+            match app.wm.window_count() as i64 - wins as i64 { 1 | 2 => sounds::ambient("window-open"), -2 | -1 => sounds::ambient("window-close"), _ => {} }
             app.ws_switched();
-            if reloaded {
-                // (the gaps the frames widened: back to the config's, so widened again)
-                if app.frames_room.is_some() { app.frames_room = None; app.frames_sync(); }
-                let v = prefs::load();
-                app.hyprdesk.sync(&v, &app.painter.colors, true);
-                // (the window bindings switched off for an open menu came back with the config)
-                let want = app.menus_open();
-                app.hypr_mouse.reloaded(want);
-                hypr::menu_rules();
-                // (and its own answer to a lock screen that comes back: allowed again)
-                std::thread::spawn(|| { hypr::lock_restore(); });
-                // (the config read again put Hyprland's effects back: off again while game mode has them off)
-                if settings::lean() { hypr::lean(true); }
-            }
             // (Alt+Tab's order, most recent first: wherever the switcher is Parallax's)
-            if !niri_here() { let f = app.niri.focused_id(); app.alt.touch(f); }
+            let f = app.wm.focused_id(); app.alt.touch(f);
             // (the keyboard's layout switched: its name flashed, as the shell does)
-            if before.1 > 0 && before != (app.niri.layout_idx, app.niri.layouts.len()) {
-                let name = app.niri.layout();
+            if before.1 > 0 && before != (app.wm.layout_idx, app.wm.layouts.len()) {
+                let name = app.wm.layout();
                 app.flash_osd(osd::Level { volume: 0.0, muted: false, brightness: false }, Some(name));
             }
             app.refresh();
@@ -2823,10 +2711,7 @@ fn main() {
                 "brightness up" => Ipc::Brightness(bright::Ask::Up), "brightness down" => Ipc::Brightness(bright::Ask::Down),
                 // (`msg page <name>`, `msg settings <section>`: the Quickshell helper)
                 "wallpaper next" => Ipc::WallNext,
-                "desk maximize" => Ipc::DeskMax,
                 "desk show" => Ipc::DeskShow,
-                "desk iconUp" | "desk \"iconUp\"" => Ipc::DeskIconUp,
-                "desk bars" => Ipc::DeskBars,
                 "autohide" => Ipc::AutoHide,
                 "appimages" => Ipc::AppImages,
                 b if b.starts_with("sharepick ") => Ipc::SharePick(b[10..].trim().to_string()),
@@ -2839,15 +2724,6 @@ fn main() {
                 "welcome" => Ipc::Welcome,
                 "alttab" => Ipc::AltTab(1), "alttab back" => Ipc::AltTab(-1),
                 "dock edit" | "taskbar edit" => Ipc::DockEdit,
-                // (scripts/desk-windows.lua, Desktop mode on Hyprland: the outline of where a
-                // window lands, and a title bar's right click)
-                "desk previewOff" => Ipc::DeskPreview(None),
-                b if b.starts_with("desk preview ") => { let n: Vec<i32> = b[13..].split_whitespace().filter_map(|x| x.trim_matches('"').parse().ok()).collect(); if n.len() == 4 { Ipc::DeskPreview(Some((n[0], n[1], n[2], n[3]))) } else { Ipc::DeskPreview(None) } }
-                b if b.starts_with("desk windowMenu ") => {
-                    let w: Vec<&str> = b[16..].splitn(6, ' ').collect();
-                    let g = |i: usize| w.get(i).map(|x| x.trim_matches('"')).unwrap_or("");
-                    Ipc::DeskMenu(g(0).to_string(), g(1).parse().unwrap_or(0), g(2).parse().unwrap_or(0), g(3) == "true", g(4) == "true", g(5).to_string())
-                }
                 // (`msg goodbye preview [glow|quiet|tv]`: the goodbye played, nothing done at its end)
                 b if b.starts_with("goodbye preview") => Ipc::Goodbye(b[15..].split_whitespace().next().map(str::to_string)),
                 // (`msg lockfx preview [name]`: the lock's transition played over the desktop, nothing locked)
@@ -2861,17 +2737,6 @@ fn main() {
                 b if b.starts_with("capture") && b.split_whitespace().any(|x| x == "save") => Ipc::CaptureSave,
                 b if b.starts_with("capture") => { let w: Vec<&str> = b.split_whitespace().collect(); Ipc::Capture(w.contains(&"video"), w.contains(&"screen"), w.contains(&"edit")) }
                 b if b.starts_with("page ") => Ipc::Page(b[5..].trim().to_string()),
-                // (`parallax new wm`: your desktop settings here saved, for these desktops to start
-                // from the first time Parallax runs on them: carry.rs)
-                b if b.starts_with("carry-save ") => {
-                    let to: Vec<String> = b[11..].split_whitespace().map(str::to_string).collect();
-                    carry::request(to);
-                    continue;
-                }
-                b if b.starts_with("carry-drop ") => {
-                    carry::forget(b[11..].split_whitespace().map(str::to_string).collect());
-                    continue;
-                }
                 // (`msg search <text>`: the launcher, open, with the text typed in: `parallax search`)
                 b if b.starts_with("search ") => Ipc::Search(b[7..].to_string()),
                 b if b.starts_with("settings ") => Ipc::Page(format!("settings {}", b[9..].trim())),
@@ -2882,8 +2747,6 @@ fn main() {
         });
     }
     ev.handle().insert_source(ipc_rx, |e, _, app: &mut App| {
-        // (Hyprland: once this is handled, a menu it opened or closed: the window bindings off or back)
-        if hypr::here() { app.handle.insert_idle(|app: &mut App| { let want = app.menus_open(); app.hypr_mouse.tick(want); }); }
         if let channel::Event::Msg(m) = e {
             if let Ipc::Lock = m { app.lock_now(); return; }
             if app.rec_ipc(&m) { return; }
@@ -2895,8 +2758,6 @@ fn main() {
             if let Ipc::Goodbye(st) = &m { if app.lock.is_none() { app.goodbye_preview(st.as_deref().map(goodbye::Style::from)); } return; }
             if let Ipc::LockFx(n) = &m { app.lock_preview(n.as_deref()); return; }
             if let Ipc::Timer(min) = m { app.start_timer(min); return; }
-            if let Ipc::DeskPreview(r) = m { app.hypr_preview(r); return; }
-            if let Ipc::DeskMenu(a, x, y, max, pin, title) = m { app.open_winmenu(a, x, y, max, pin, title); return; }
             if let Ipc::DockEdit = m { app.task_edit = !app.task_edit; app.task_drag = None; app.redraw_bars(); return; }
             if let Ipc::Welcome = m { if app.lock.is_none() { app.start_welcome(0); } return; }
             if let Ipc::WidEdit(lock) = m { if app.lock.is_none() { app.start_widedit(lock); } return; }
@@ -2925,12 +2786,7 @@ fn main() {
                 app.frame_sync();
                 return;
             }
-            // (Bedrock: its own maximise, inside the gaps with the borders; the niri way did nothing there)
-            if let Ipc::DeskMax = m { if hypr::here() { hyprdesk::toggle_max_focused(); } else if umbriel::bedrock() { umbriel::act("maximize", serde_json::json!({})); } else { app.deskwin.toggle_max(); app.desk_due(); } return; }
             if let Ipc::DeskShow = m { app.show_desktop(); return; }
-            if let Ipc::DeskIconUp = m { app.icon_up(); return; }
-            // (the title bars have just been built: loaded now)
-            if let Ipc::DeskBars = m { if hypr::here() { let v = prefs::load(); app.hyprdesk.sync(&v, &app.painter.colors, true); } return; }
             if let Ipc::WallNext = m { let sc: Vec<String> = app.bars.iter().map(|b| b.name.clone()).collect(); app.playlist.next_now(&sc); return; }
             if let Ipc::Brightness(a) = m { let _ = app.bright.send(a); return; }
             if let Ipc::AltTab(d) = m { if app.lock.is_none() && app.capture.is_none() { app.alt_step(d); } return; }
@@ -3030,15 +2886,11 @@ fn main() {
                 }
             }
             app.island_settings();
-            if hypr::here() { let v = prefs::load(); app.hyprdesk.sync(&v, &app.painter.colors, false); }
             // (what the colours depend on changed: made again by the helper; the night light as set)
             let v: serde_json::Value = (*crate::settings::current()).clone();
             let key = helper::palette_key(&v);
             app.palette_key = key;
             app.makepal.request();
-            app.screens_for_desk();
-            app.deskwin.settings(&v);
-            app.desk_due();
             app.nightlight.tick();
         }
         app.services_tick();
@@ -3361,13 +3213,6 @@ fn clip_pictures() -> Vec<String> {
 fn ease_out(t: f32) -> f32 { 1.0 - (1.0 - t.clamp(0.0, 1.0)).powi(3) }
 
 impl App {
-    /// Hyprland: a menu of the shell's open (its window bindings off meanwhile)
-    fn menus_open(&self) -> bool {
-        self.hub.as_ref().is_some_and(|h| h.p.closing.is_none()) || self.launcher.as_ref().is_some_and(|l| l.p.closing.is_none())
-            || self.settings_win.as_ref().is_some_and(|w| w.p.closing.is_none()) || self.picker.as_ref().is_some_and(|p| p.p.closing.is_none())
-            || self.appimg_win.as_ref().is_some_and(|w| w.p.closing.is_none()) || self.dock_pick.as_ref().is_some_and(|w| w.p.closing.is_none()) || self.share_pick.as_ref().is_some_and(|w| w.p.closing.is_none()) || self.menu.is_some() || self.notelist.is_some() || self.sysdrop.is_some() || self.sound.is_some() || self.playpop.is_some()
-            || self.welcome.is_some() || self.widedit.is_some() || self.board.as_ref().is_some_and(|w| w.closing.is_none() && !w.b.through)
-    }
 
     /// Smooth sailing's part `a`..`b` (of the whole, 0..1) now, eased: 1 when it isn't playing
     fn sail_k(&self, a: f32, b: f32) -> f32 {
@@ -3517,9 +3362,8 @@ impl App {
         winalpha::sync();
         self.frames_sync();
         self.panel_frames_sync();
-        if hypr::here() { let want = self.menus_open(); self.hypr_mouse.tick(want); }
-        self.model.workspaces = self.niri.workspaces.clone();
-        self.model.title = self.niri.focused_title();
+        self.model.workspaces = self.wm.workspaces.clone();
+        self.model.title = self.wm.focused_title();
         self.model.cpu = self.stats.cpu;
         self.model.mem = self.stats.mem;
         let clock = stats::clock();
@@ -3667,16 +3511,12 @@ impl App {
     }
 
     fn screens(&self, on: bool) {
-        if hypr::here() { hypr::screens(on); }
-        else if mango::here() { mango::screens(on); }
-        else if drift::here() || sway::here() { outpower::screens(on); }
-        else if umbriel::here() { umbriel::act(if on { "dpms-on" } else { "dpms-off" }, serde_json::json!({})); }
-        else { crate::reap::bg(std::process::Command::new("niri").args(["msg", "action", if on { "power-on-monitors" } else { "power-off-monitors" }]).spawn()); }
+        if umbriel::here() { umbriel::act(if on { "dpms-on" } else { "dpms-off" }, serde_json::json!({})); }
     }
 
-    /// the monitor you're on (niri's focused workspace's), else the first
+    /// the monitor you're on (the focused workspace's), else the first
     fn focused_output(&self) -> Option<wl_output::WlOutput> {
-        let name = umbriel::pointer_screen().filter(|n| self.bars.iter().any(|b| b.name == *n)).or_else(|| self.niri.workspaces.iter().find(|w| w.focused).and_then(|w| w.output.clone()));
+        let name = self.wm.workspaces.iter().find(|w| w.focused).and_then(|w| w.output.clone());
         self.bars.iter().find(|b| Some(&b.name) == name.as_ref()).or(self.bars.first()).map(|b| b.output.clone())
     }
 
@@ -3685,11 +3525,11 @@ impl App {
 
     /// what the taskbar shows now
     fn bottom(&self) -> desk::Bottom {
-        let (open, focused) = self.niri.apps();
+        let (open, focused) = self.wm.apps();
         // (which app a window belongs to: appmatch.rs. Only the names were looked at, and a pinned
         // Spotify opened a second icon beside its own (#65))
         let same = appmatch::same;
-        let asking = self.niri.asking_apps();
+        let asking = self.wm.asking_apps();
         let mut apps: Vec<desk::App> = self.pinned.iter().map(|(id, ic)| desk::App {
             id: id.clone(), icon: ic.clone(),
             running: open.iter().any(|o| same(o, id)),
@@ -3792,7 +3632,7 @@ impl App {
     /// did. Whether they move still
     fn ws_step(&mut self) -> bool {
         let speed = draw::anim_speed();
-        let want: Vec<(u64, (f32, f32))> = self.niri.workspaces.iter().map(|w| (w.id, desk::ws_look(w))).collect();
+        let want: Vec<(u64, (f32, f32))> = self.wm.workspaces.iter().map(|w| (w.id, desk::ws_look(w))).collect();
         self.ws_look.retain(|id, _| want.iter().any(|(i, _)| i == id));
         let mut moving = false;
         for (id, (th, tt)) in want {
@@ -4182,12 +4022,12 @@ impl App {
             notes: b.notes, dnd: b.dnd, net: b.net, volume: b.volume,
             game: self.game.is_some(), night: nightlight::NightLight::enabled(), awake: self.awake,
             hms, date: (d1, d2), weather: self.status.weather.clone(),
-            ws: self.niri.workspaces.iter().filter(|w| w.output.as_deref() == Some(output_name)).cloned().collect(),
-            title: self.niri.focused_title(), media: if self.media.title.is_empty() { String::new() } else { self.media.title.clone() }, layout: self.niri.layout(),
+            ws: self.wm.workspaces.iter().filter(|w| w.output.as_deref() == Some(output_name)).cloned().collect(),
+            title: self.wm.focused_title(), media: if self.media.title.is_empty() { String::new() } else { self.media.title.clone() }, layout: self.wm.layout(),
             battery: battery_now(), apps: b.apps, tray: b.tray,
             vram: if self.stats.vram_total > 0 { (self.stats.vram_used as f64 * 100.0 / self.stats.vram_total as f64).round() as u32 } else { 0 }, gtemp: self.stats.gpu_temp,
             artist: self.media.artist.clone(), art: self.media_art.is_some(),
-            app: { let id = self.niri.apps().1.unwrap_or_default(); (self.app_name(&id), id) },
+            app: { let id = self.wm.apps().1.unwrap_or_default(); (self.app_name(&id), id) },
             bar_id: at.unwrap_or(0), hover: at.and_then(|i| self.bars[i].hover_x),
             edit: self.task_edit, pinned_n: self.pinned.len(), drag: self.task_drag.map(|(i, _, d)| (i, d)), offs: self.task_offs.clone(),
             wiggle: (self.task_edit && draw::animations_on()).then(|| self.started.elapsed().as_secs_f32() % 3600.0),
@@ -4273,7 +4113,7 @@ impl App {
         let at = spec.place(sw as f32, sh as f32, want_w as f32);
         let want_away = leaving || (!hidden && !always && !bar.hovered && !bar.edge_hovered && !grace && !menus && !self.task_edit && match spec.show.as_str() {
             "edge" => true,
-            _ => self.niri.overlaps(&name, at[0] as f64, at[1] as f64, at[2] as f64, at[3] as f64),
+            _ => self.wm.overlaps(&name, at[0] as f64, at[1] as f64, at[2] as f64, at[3] as f64),
         });
         let edge_anchor = match spec.edge() { "left" => Anchor::LEFT, "right" => Anchor::RIGHT, "bottom" => Anchor::BOTTOM, _ => Anchor::TOP };
         let edge_t = self.edge_thickness(&self.bars[i].output, spec.edge());
@@ -4617,15 +4457,15 @@ impl App {
         let spec = &self.dock_spec;
         let all = self.bottom().apps;
         let name = &self.bars[i].name;
-        let wins = self.niri.window_apps();
-        let ws_on: Vec<u64> = self.niri.workspaces.iter().filter(|w| w.output.as_deref() == Some(name.as_str())).map(|w| w.id).collect();
-        let active = self.niri.workspaces.iter().find(|w| w.output.as_deref() == Some(name.as_str()) && w.active).map(|w| w.id);
+        let wins = self.wm.window_apps();
+        let ws_on: Vec<u64> = self.wm.workspaces.iter().filter(|w| w.output.as_deref() == Some(name.as_str())).map(|w| w.id).collect();
+        let active = self.wm.workspaces.iter().find(|w| w.output.as_deref() == Some(name.as_str()) && w.active).map(|w| w.id);
         // (apps whose windows are all on another screen that has a dock: left to that one)
         let mut elsewhere: Vec<String> = Vec::new();
         if spec.own_screen {
             let docked: Vec<&str> = self.bars.iter().map(|b| b.name.as_str()).filter(|n| !spec.hidden.iter().any(|h| h == n)).collect();
             if docked.len() >= 2 && docked.contains(&name.as_str()) {
-                let out_of = |ws: Option<u64>| ws.and_then(|id| self.niri.workspaces.iter().find(|w| w.id == id)).and_then(|w| w.output.clone());
+                let out_of = |ws: Option<u64>| ws.and_then(|id| self.wm.workspaces.iter().find(|w| w.id == id)).and_then(|w| w.output.clone());
                 for a in &all {
                     let on: Vec<String> = wins.iter().filter(|(_, w)| appmatch::same(w, &a.id)).filter_map(|(ws, _)| out_of(*ws)).collect();
                     if !on.contains(name) && on.iter().any(|o| docked.contains(&o.as_str())) { elsewhere.push(a.id.clone()); }
@@ -4721,14 +4561,14 @@ impl App {
             "right" => (sw - face_cap.1 as f64 - room as f64, (sh - face_cap.0 as f64) / 2.0, face_cap.1 as f64, face_cap.0 as f64),
             _ => ((sw - face_cap.0 as f64) / 2.0, sh - face_cap.1 as f64 - room as f64, face_cap.0 as f64, face_cap.1 as f64),
         };
-        let covered = spec.show == "dodge" && self.niri.overlaps(&name, cx, cy, cw_, ch_);
+        let covered = spec.show == "dodge" && self.wm.overlaps(&name, cx, cy, cw_, ch_);
         let _glass = {
             let b = &self.bars[i];
             // (its own glass, Dock → Glass, whatever the style)
             if spec.glass { finish::glass_ctx(&b.name, wall::path_for(&b.name), b.wall.size, (cx.round() as i32, cy.round() as i32), b.scale as f32) }
             else { let o = b.output.clone(); self.glass_for(&o, Some((cx.round() as i32, cy.round() as i32)), cw_ as f32) }
         };
-        let empty_ws = self.niri.workspaces.iter().find(|w| w.output.as_deref() == Some(name.as_str()) && w.active).is_some_and(|w| !w.has_windows);
+        let empty_ws = self.wm.workspaces.iter().find(|w| w.output.as_deref() == Some(name.as_str()) && w.active).is_some_and(|w| !w.has_windows);
         let base = ed.on || spec.exclusive || match spec.show.as_str() { "always" => true, "empty" => empty_ws, "dodge" => !covered, _ => false };
         let anchor = match spec.edge.as_str() { "top" => Anchor::TOP, "left" => Anchor::LEFT, "right" => Anchor::RIGHT, _ => Anchor::BOTTOM };
         // (moved to another edge: made again there)
@@ -4806,8 +4646,8 @@ impl App {
             dk.size = size; dk.cap = cap;
             dk.layer.set_size(size.0, size.1);
             dk.drawn.clear();
-            // (drawn once it's that size; or the size goes with this picture: size_with_picture)
-            if !(dk.configured && size_with_picture()) { dk.configured = false; dk.layer.commit(); return; }
+            // (drawn once it's that size)
+            dk.configured = false; dk.layer.commit(); return;
         }
         if !dk.configured { return; }
         // (the player's song, #62: where it is now, the player picked's name while it isn't open)
@@ -5090,7 +4930,7 @@ impl App {
         let sail_bar = self.sail_k(0.0, 0.45);
         let _prof = prof::Span::new("draw_minis");
         let ws_moving = self.ws_step();
-        let ws: Vec<niri::Workspace> = self.niri.workspaces.iter().filter(|w| w.output.as_deref() == Some(self.bars[i].name.as_str())).cloned().collect();
+        let ws: Vec<wm::Workspace> = self.wm.workspaces.iter().filter(|w| w.output.as_deref() == Some(self.bars[i].name.as_str())).cloned().collect();
         let looks: Vec<(f32, f32)> = ws.iter().map(|w| self.ws_look.get(&w.id).map_or(desk::ws_look(w), |l| (l.0.now(), l.1.now()))).collect();
         let (hms, d1, d2) = stats::clock_parts();
         let weather = self.status.weather.clone();
@@ -5145,7 +4985,7 @@ impl App {
                     m.size = surf;
                     m.layer.set_size(surf.0, surf.1);
                     m.drawn.clear();
-                    if !(m.configured && size_with_picture()) { m.configured = false; m.layer.commit(); }
+                    m.configured = false; m.layer.commit();
                 }
             }
         }
@@ -5157,9 +4997,9 @@ impl App {
             if m.leaving { return true; }
             if m.hovered || m.strip_held || editing || m.left_at.is_some_and(|t| t.elapsed() < Duration::from_millis(MINI_STAY)) { return false; }
             let (x, y) = homes[k].0;
-            match m.spec.show.as_str() { "edge" => true, "dodge" => self.niri.overlaps(&name, x as f64, y as f64, m.size.0 as f64, m.size.1 as f64), _ => false }
+            match m.spec.show.as_str() { "edge" => true, "dodge" => self.wm.overlaps(&name, x as f64, y as f64, m.size.0 as f64, m.size.1 as f64), _ => false }
         }).collect();
-        if std::env::var_os("PARALLAX_BAR_DEBUG").is_some() { eprintln!("minis on {name} (w {sw}): at {:?} tucked {tucks:?}; {}", homes.iter().map(|h| h.0).collect::<Vec<_>>(), self.niri.debug_tiles()); }
+        if std::env::var_os("PARALLAX_BAR_DEBUG").is_some() { eprintln!("minis on {name} (w {sw}): at {:?} tucked {tucks:?}; {}", homes.iter().map(|h| h.0).collect::<Vec<_>>(), self.wm.debug_tiles()); }
         let mut more = false;
         // (the one carried under the pointer while they're moved: off the screen meanwhile)
         let carried = self.mini_edit.as_ref().filter(|e| e.bar == i).and_then(|e| e.drag.map(|d| d.0));
@@ -5869,8 +5709,8 @@ impl App {
         if w["livePause"].as_bool() == Some(false) { return false; }
         let Some(size) = self.bars.iter().find(|b| b.name == name).map(|b| b.wall.size) else { return false };
         match w["livePauseWhen"].as_str() {
-            Some("windows") => self.niri.has_windows(name),
-            Some("maximized") => self.niri.covers_most(name, size.0 as f64, size.1 as f64),
+            Some("windows") => self.wm.has_windows(name),
+            Some("maximized") => self.wm.covers_most(name, size.0 as f64, size.1 as f64),
             _ => self.quick_fullscreen(name),
         }
     }
@@ -5915,7 +5755,7 @@ impl App {
         // pause under, or on battery): this picture is held, so the player stops; looked at again
         // twice a second, and on it goes once the app is gone)
         let covered = self.live_hold(name);
-        if std::env::var_os("PARALLAX_LIVE_DEBUG").is_some() { eprintln!("live {name}: covered {covered} size {:?} {}", self.bars.iter().find(|b| b.name == name).map(|b| b.wall.size), self.niri.debug_tiles()); }
+        if std::env::var_os("PARALLAX_LIVE_DEBUG").is_some() { eprintln!("live {name}: covered {covered} size {:?} {}", self.bars.iter().find(|b| b.name == name).map(|b| b.wall.size), self.wm.debug_tiles()); }
         if covered {
             let Some(b) = self.bars.iter_mut().find(|b| b.name == name) else { return };
             let Some(lv) = b.wall.live.as_mut().filter(|l| l.turn == turn) else { return };
@@ -6050,7 +5890,7 @@ impl App {
     /// Desktop mode: the desktop shown (every window in view minimised), or those windows back
     fn show_desktop(&mut self) {
         if !prefs::desk_on(&prefs::load()) { return; }
-        if hypr::here() { hyprdesk::show_desktop(); } else if mango::here() { mango::show_desktop(); } else if drift::here() { drift::show_desktop(); } else if umbriel::here() { umbriel::show_desktop(); } else if sway::here() { sway::show_desktop(); } else if niri_here() { self.deskwin.show_desktop(); self.desk_due(); }
+        if umbriel::here() { umbriel::show_desktop(); }
     }
 
     fn show_osd(&mut self, level: osd::Level) { self.flash_osd(level, None); }
@@ -6682,11 +6522,11 @@ impl App {
         let Ok((buffer, canvas)) = h.p.pool.buffer_exact(w, hh, w * 4, wl_shm::Format::Argb8888) else { return };
         let date = stats::long_date();
         let user = std::env::var("USER").unwrap_or_else(|_| lock::user());
-        let layout = self.niri.layout();
+        let layout = self.wm.layout();
         let extra = cc::Extra { weather: self.status.weather.as_ref(), clips: &h.clips, info: &h.info, stats: Some(&self.stats), disks: &h.disks, pings: &h.pings };
         let gv: serde_json::Value = (*crate::settings::current()).clone();
         let gaming = cc::Gaming { active: self.game.is_some(), overlay: gv["gaming"]["overlay"].as_bool() == Some(true), lean: gv["gaming"]["lean"].as_bool() != Some(false),
-            hide_island: gv["gaming"]["hideIsland"].as_bool() == Some(true), armed: self.kill_armed.is_some_and(|t| t.elapsed() < Duration::from_secs(4)), focused_app: self.niri.apps().1.unwrap_or_default() };
+            hide_island: gv["gaming"]["hideIsland"].as_bool() == Some(true), armed: self.kill_armed.is_some_and(|t| t.elapsed() < Duration::from_secs(4)), focused_app: self.wm.apps().1.unwrap_or_default() };
         // (a power button held a whole second: done)
         let level = h.hold.map(|(i, t)| (i, (t.elapsed().as_secs_f32() / 1.0).min(1.0)));
         if let Some((i, l)) = level { if l >= 1.0 { h.hold = None; self.power_action(i); return; } }
@@ -6919,8 +6759,6 @@ impl App {
             let screen = self.bars.iter().find(|b| b.output == h.p.output).map(|b| b.wall.size).unwrap_or((0, 0));
             let ww = h.p.size.0;
             hub_resize(h, ww, want, screen, true);
-            // (a size that goes with its next picture: that one, now)
-            if h.p.configured && size_with_picture() { self.handle.insert_idle(|app: &mut App| app.draw_hub()); }
         }
     }
 
@@ -6967,16 +6805,6 @@ impl App {
     fn frames_sync(&mut self) {
         let theme = winframes::Theme::now();
         let on = theme.is_some() && self.lock.is_none();
-        hypr::FOLLOW.store(on && hypr::here(), std::sync::atomic::Ordering::Relaxed);
-        // (room made for them between windows: Hyprland's gaps widened while they show)
-        let room = theme.filter(|_| hypr::here() && settings::get("windows.frameRoom").as_bool() != Some(false));
-        if room != self.frames_room {
-            match room {
-                Some(t) => { let (i, o) = winframes::room(t); hypr::frame_room(true, i, o); }
-                None => hypr::frame_room(false, 0, 0),
-            }
-            self.frames_room = room;
-        }
         if !on {
             if !self.frames.is_empty() { self.frames.clear(); self.frame_art.keep_only(&[]); }
             return;
@@ -7150,7 +6978,7 @@ impl App {
         let mut seen: Vec<u64> = Vec::new();
         let screens: Vec<(String, wl_output::WlOutput, i32)> = self.bars.iter().map(|b| (b.name.clone(), b.output.clone(), b.scale.max(1))).collect();
         for (name, output, sc) in &screens {
-            let wins: Vec<(u64, [f64; 4], bool)> = self.niri.frames_on(name).into_iter().filter(|w| !only || w.2).collect();
+            let wins: Vec<(u64, [f64; 4], bool)> = self.wm.frames_on(name).into_iter().filter(|w| !only || w.2).collect();
             for (id, r, focused) in wins {
                 used.push(id);
                 seen.push(id);
@@ -7186,7 +7014,7 @@ impl App {
         while k < self.frames.len() {
             let id = self.frames[k].id;
             if seen.contains(&id) { k += 1; continue; }
-            let closed = !self.niri.has_window(id);
+            let closed = !self.wm.has_window(id);
             let f = &mut self.frames[k];
             if !closed || out_ms <= 0.0 || f.born.is_none() || f.sides.is_empty() { self.frames.remove(k); continue; }
             let gone = *f.gone.get_or_insert(now);
@@ -7562,11 +7390,10 @@ impl App {
     }
 
     /// game mode's "Strip the shell down": the shell drawn without its effects (settings::current
-    /// reads them as off) and Hyprland's own off; or all of it back
+    /// reads them as off); or all of it back
     fn game_lean(&mut self, want: bool) {
         if settings::lean() == want { return; }
         settings::set_lean(want);
-        hypr::lean(want);
     }
 
     /// game mode's other two: the bar tucked away (as its "only when you touch the edge"), the
@@ -7874,7 +7701,7 @@ impl App {
                 hub::profile_set(next.into());
                 self.hub_data.profile = next.into();
             }
-            Tile(7) => if mango::here() { mango::next_layout() } else if drift::here() { drift::next_layout() } else if umbriel::here() { umbriel::next_layout() } else if sway::here() { sway::next_layout() } else if hypr::here() { hub::act("hyprctl", vec!["switchxkblayout".into(), "all".into(), "next".into()]) } else { hub::act("niri", vec!["msg".into(), "action".into(), "switch-layout".into(), "next".into()]) },
+            Tile(7) => if umbriel::here() { umbriel::next_layout() },
             Tile(8) => { self.toggle_recording(); }
             _ => {}
         }
@@ -7943,8 +7770,7 @@ impl App {
                 if self.kill_armed.is_some_and(|t| t.elapsed() < Duration::from_secs(4)) {
                     self.kill_armed = None;
                     // (the focused window's program, as the shell's GameMode.killFocused)
-                    let pid = if hypr::here() { hypr::focused_pid() } else if mango::here() { mango::focused_pid() } else if drift::here() { drift::focused_pid() } else if umbriel::here() { umbriel::focused_pid() } else if sway::here() { sway::focused_pid() } else { std::process::Command::new("niri").args(["msg", "-j", "focused-window"]).output().ok()
-                        .and_then(|o| serde_json::from_slice::<serde_json::Value>(&o.stdout).ok()).and_then(|v| v["pid"].as_u64()) };
+                    let pid = if umbriel::here() { umbriel::focused_pid() } else { None };
                     if let Some(pid) = pid.filter(|p| *p > 1 && *p != std::process::id() as u64) {
                         crate::reap::bg(std::process::Command::new("kill").args(["-9", &pid.to_string()]).spawn());
                     }
@@ -8179,10 +8005,8 @@ impl App {
             _ => (top, gap, left),
         };
         self.drop_last = (top, gap, left);
-        // (the keys: when asked, which niri and Hyprland give a menu as it comes up. Bedrock up to
-        // 8.0.3 gave them only once the menu was clicked, so Escape did nothing on a drop-down just
-        // opened: there it holds them while it's open. A click outside closes it anyway)
-        let keys = if crate::umbriel::bedrock() { KeyboardInteractivity::Exclusive } else { KeyboardInteractivity::OnDemand };
+        // (the keys: when asked, which Umbriel gives a menu as it comes up)
+        let keys = KeyboardInteractivity::OnDemand;
         let mut p = self.make_panel(output, ns, Layer::Overlay, if top { Anchor::TOP | Anchor::LEFT } else { Anchor::BOTTOM | Anchor::LEFT }, size, (0, 0), keys);
         p.layer.set_exclusive_zone(-1);
         p.join_to(join, match page.and_then(menu_bar_edge) { Some(e) if !matches!(draw::menu_anim(), draw::Anim::Fx(_)) => draw::edge_anim(e), _ => if top { draw::Anim::Drop } else { draw::Anim::Slide } });
@@ -8225,7 +8049,7 @@ impl App {
         let (left, top) = (left.round() as i32, top.round() as i32);
         self.close_menus();
         if let Some(n) = &mut self.playpop { n.p.gone(); }
-        let keys = if crate::umbriel::bedrock() { KeyboardInteractivity::Exclusive } else { KeyboardInteractivity::OnDemand };
+        let keys = { KeyboardInteractivity::OnDemand };
         let mut p = self.make_panel(&output, "parallax-native-player", Layer::Overlay, Anchor::TOP | Anchor::LEFT, (playpop::W, playpop::h()), (0, 0), keys);
         p.layer.set_exclusive_zone(-1);
         p.join_to(None, draw::edge_anim(e));
@@ -8426,17 +8250,7 @@ impl App {
         if self.painter.fonts_changed() { self.redraw_bars(); self.draw_widgets(); if self.hub.is_some() { self.draw_hub(); } if self.launcher.is_some() { self.draw_launcher(); } if let Some(w) = &mut self.settings_win { w.st.chrome = None; } if self.settings_win.is_some() { self.draw_settings(); } }
         // (blur behind panels only while something shows through them: see blur_wanted)
         let blur = blur_wanted();
-        // (mango: that blur and Desktop mode's windows are rules in its config)
-        if mango::here() { niriconf::mango_sync(&settings::raw(), blur); }
-        // (sway and mango: Settings on niri carried over, once)
-        if self.ticks > 2 { prefs::seed_from_niri(); }
-        // (settings saved on another desktop for this one (`parallax new wm`): written once, after
-        // the niri carry-over above, so they win over it)
-        if self.ticks > 4 {
-            static CARRY: std::sync::Once = std::sync::Once::new();
-            CARRY.call_once(|| { std::thread::spawn(|| { std::thread::sleep(std::time::Duration::from_secs(2)); carry::apply_pending(); }); });
-        }
-        // (Desktop mode's windows on mango, sway and Umbriel: when its settings change)
+        // (Desktop mode's windows on Umbriel: when its settings change)
         deskother::sync(&settings::raw());
         // (No animations: windows and workspaces too)
         if still::sync(&settings::raw()) { self.makepal.request(); }
@@ -8446,20 +8260,13 @@ impl App {
             self.refresh();
         }
         // (Desktop mode on Hyprland: the first sync, and each app's window size noted)
-        if hypr::here() {
-            let v = prefs::load();
-            if self.ticks == 3 { self.hyprdesk.sync(&v, &self.painter.colors, false); }
-            // (a config reload it didn't hear of: the title bars set up again)
-            if self.ticks % 4 == 0 && self.hyprdesk.bars_lost(&v) { self.hyprdesk.sync(&v, &self.painter.colors, true); }
-            if let Some(sizes) = self.hyprdesk.note_sizes(&v) { settings::write("desktop.sizes", sizes); }
-        }
         // (the Phone page open: a phone plugged in or allowed shows by itself)
         if self.ticks % 2 == 0 && self.settings_win.as_ref().is_some_and(|w| w.st.tab == "phone" && w.p.closing.is_none()) { phone::look(false); }
         self.updates.tick();
         let screens: Vec<String> = self.bars.iter().map(|b| b.name.clone()).collect();
         self.playlist.tick(&screens, self.game.is_some());
         if self.ticks % 10 == 0 {
-            let app = self.niri.apps().1.unwrap_or_default();
+            let app = self.wm.apps().1.unwrap_or_default();
             let entries = &self.app_names;
             let name = |id: &str| name_in(entries, id);
             self.wellbeing.tick(&app, self.wb_idle || self.lock.is_some(), &name);
@@ -8494,7 +8301,6 @@ impl App {
             self.palette_key = helper::palette_key(&v);
             self.nightlight.tick();
             self.makepal.request();
-            if niri_here() { self.screens_for_desk(); self.deskwin.settings(&v); self.desk_due(); }
         }
         // the equaliser back on at login, and EasyEffects started again if it went (as core/Eq.qml)
         if self.ticks == 3 || self.ticks % 30 == 0 {
@@ -8537,87 +8343,17 @@ impl App {
         self.reload_pinned();
     }
 
-    /// a taskbar app clicked: its windows (deskwin.rs: minimise, the next one), else started
+    /// a taskbar app clicked: its windows (deskother.rs: minimise, the next one), else started
     fn task_activate(&mut self, i: usize) {
         let b = self.bottom();
         let Some(a) = b.apps.get(i).cloned() else { return };
-        if niri_here() && self.deskwin.activate(&a.id) { return; }
-        if hypr::here() && hyprdesk::want(&prefs::load()).on && hyprdesk::activate(&a.id) { return; }
-        // (mango, sway, Umbriel: the window in front minimised, a minimised one brought back)
-        let shown = self.niri.focused.filter(|f| self.niri.windows_of(&a.id).contains(f));
-        if let Some(w) = shown.or_else(|| self.niri.window_of(&a.id)) { if deskother::activate(w) { return; } }
-        match self.niri.window_of(&a.id) {
-            Some(w) if hypr::here() => hypr::focus_window(w),
-            Some(w) if mango::here() => mango::focus_window(w),
-            Some(w) if drift::here() => drift::focus_window(w),
+        // (the window in front minimised, a minimised one brought back)
+        let shown = self.wm.focused.filter(|f| self.wm.windows_of(&a.id).contains(f));
+        if let Some(w) = shown.or_else(|| self.wm.window_of(&a.id)) { if deskother::activate(w) { return; } }
+        match self.wm.window_of(&a.id) {
             Some(w) if umbriel::here() => umbriel::focus_window(w),
-            Some(w) if sway::here() => sway::focus_window(w),
             _ => { launcher::start(&a.id); }
         }
-    }
-
-    /// each screen's logical size, for Desktop mode's windows
-    fn screens_for_desk(&mut self) {
-        let m = self.bars.iter().filter_map(|b| { let (w, h) = self.outputs.info(&b.output)?.logical_size?; Some((b.name.clone(), [w as f64, h as f64])) }).collect();
-        self.deskwin.set_screens(m);
-        // (each screen's working area, as far as the shell knows it: the screen less the bar's room;
-        // niri's own word for it, when it has said, comes first)
-        let areas = self.bars.iter().filter_map(|b| {
-            let (w, h) = self.outputs.info(&b.output)?.logical_size?;
-            let (dw, dh) = match b.kept { Some(("left" | "right", r)) => (r, 0), Some((_, r)) => (0, r), None => (0, 0) };
-            Some((b.name.clone(), [(w - dw) as f64, (h - dh) as f64]))
-        }).collect();
-        self.deskwin.set_areas(areas);
-    }
-
-    /// Desktop mode's windows: their next timer, and the outline shown or gone
-    fn desk_due(&mut self) {
-        if niri_here() { self.screens_for_desk(); }
-        if self.deskwin.preview_changed { self.deskwin.preview_changed = false; self.show_preview(); }
-        let Some(next) = self.deskwin.tick() else { return };
-        if let Some(t) = self.desk_timer.take() { self.handle.remove(t); }
-        self.desk_timer = self.handle.insert_source(Timer::from_duration(next), |_, _, app: &mut App| {
-            app.desk_timer = None;
-            app.desk_due();
-            TimeoutAction::Drop
-        }).ok();
-    }
-
-    /// the outline of where a dragged window goes (TilePreview.qml): a card with the accent's edge
-    fn show_preview(&mut self) {
-        if let Some(mut p) = self.preview_win.take() { p.gone(); }
-        let Some((out_name, r)) = self.deskwin.preview.clone() else { return };
-        let Some(out) = self.bars.iter().find(|b| b.name == out_name).map(|b| b.output.clone()) else { return };
-        let p = self.make_panel(&out, "parallax-native-tile-preview", Layer::Overlay, Anchor::TOP | Anchor::LEFT, (r[2].max(1.0) as u32, r[3].max(1.0) as u32), (0, 0), KeyboardInteractivity::None);
-        p.layer.set_margin(r[1].round() as i32, 0, 0, r[0].round() as i32);
-        p.layer.set_exclusive_zone(-1);
-        if let Ok(region) = Region::new(&self.compositor) { p.layer.wl_surface().set_input_region(Some(region.wl_region())); }
-        p.layer.commit();
-        self.preview_win = Some(p);
-    }
-
-    fn draw_preview(&mut self) {
-        let _prof = prof::Span::new("draw_preview");
-        let Some(p) = &mut self.preview_win else { return };
-        if !p.configured { return; }
-        let sc = p.scale;
-        let (pw, ph) = (p.size.0 as i32 * sc, p.size.1 as i32 * sc);
-        if p.pool.len() < (pw * ph * 4) as usize { p.pool.resize((pw * ph * 4) as usize).ok(); }
-        let Ok((buffer, canvas)) = p.pool.buffer_exact(pw, ph, pw * 4, wl_shm::Format::Argb8888) else { return };
-        canvas.fill(0);
-        if let Some(mut pm) = tiny_skia::PixmapMut::from_bytes(canvas, pw as u32, ph as u32) {
-            let s = sc as f32;
-            let r = 16.0 * s;
-            let mut a = self.painter.colors.accent; a.set_alpha(0.9);
-            draw::Painter::pill(&mut pm, 0.0, 0.0, pw as f32, ph as f32, r, a);
-            notify::clear_inside(&mut pm, 2.0 * s, 2.0 * s, pw as f32 - 4.0 * s, ph as f32 - 4.0 * s, r - 2.0 * s);
-            let mut f = self.painter.colors.card(); f.set_alpha(0.35);
-            draw::Painter::pill(&mut pm, 2.0 * s, 2.0 * s, pw as f32 - 4.0 * s, ph as f32 - 4.0 * s, r - 2.0 * s, f);
-        }
-        let surf = p.layer.wl_surface();
-        surf.set_buffer_scale(sc);
-        surf.damage_buffer(0, 0, pw, ph);
-        if buffer.attach_to(surf).is_ok() { p.layer.commit(); }
     }
 
     /// the weather's place: a city by name (Open-Meteo's geocoding, its first match), or (None) from
@@ -9302,8 +9038,8 @@ impl App {
         if stamp == self.ws_stamp { return; }
         self.ws_stamp = stamp;
         let (style, _, _) = wsfx::setting();
-        match wsfx::kind_of(&style, ws_own()) {
-            Some(k) if k.uses_cover(ws_own()) && !draw::still() => {
+        match wsfx::kind_of(&style, true) {
+            Some(k) if k.uses_cover(true) && !draw::still() => {
                 let screens: Vec<(String, u32, u32)> = self.bars.iter().filter_map(|b| { let (w, h) = self.outputs.info(&b.output)?.logical_size?; Some((b.name.clone(), w as u32 * b.scale as u32, h as u32 * b.scale as u32)) }).collect();
                 for (n, w, h) in screens { let (cw, ch) = self.ws_px(k, w, h); self.ws_covers.get(&n, cw, ch); }
             }
@@ -9313,13 +9049,13 @@ impl App {
 
     fn ws_switched(&mut self) {
         self.ws_prepare();
-        let changed = self.ws_seen.changed(&self.niri.workspaces);
+        let changed = self.ws_seen.changed(&self.wm.workspaces);
         if changed.is_empty() { return; }
         sounds::ambient("workspace");
         if std::env::var_os("PARALLAX_BAR_DEBUG").is_some() { eprintln!("workspace switch: {changed:?} style {:?}", wsfx::setting()); }
         let (style, speed, _) = wsfx::setting();
-        let Some(kind) = wsfx::kind_of(&style, ws_own()).filter(|_| !draw::still()) else { self.ws_covers.clear(); return; };
-        let covered = kind.uses_cover(ws_own());
+        let Some(kind) = wsfx::kind_of(&style, true).filter(|_| !draw::still()) else { self.ws_covers.clear(); return; };
+        let covered = kind.uses_cover(true);
         if !covered { self.ws_covers.clear(); }
         let ms = wsfx::ms_of(kind, &speed);
         for (screen, dir) in changed {
@@ -9356,7 +9092,7 @@ impl App {
 
     /// the size an effect is drawn at on a screen `w` × `h` pixels (smaller, without a viewporter: as big)
     fn ws_px(&self, kind: wsfx::Kind, w: u32, h: u32) -> (u32, u32) {
-        let f = if self.viewporter.get().is_ok() { wsfx::shrink(kind, w, h, kind.uses_cover(ws_own())) } else { 1.0 };
+        let f = if self.viewporter.get().is_ok() { wsfx::shrink(kind, w, h, kind.uses_cover(true)) } else { 1.0 };
         (((w as f32 * f).round() as u32).max(1), ((h as f32 * f).round() as u32).max(1))
     }
 
@@ -9413,7 +9149,7 @@ impl App {
             let Some(pool) = &mut a.pool else { continue };
             let Ok((buffer, canvas)) = pool.buffer_exact(w, h, w * 4, wl_shm::Format::Argb8888) else { continue };
             let el = a.start.elapsed().as_secs_f32() * 1000.0;
-            let cover = if a.kind.uses_cover(ws_own()) { self.ws_covers.peek(&a.name) } else { None };
+            let cover = if a.kind.uses_cover(true) { self.ws_covers.peek(&a.name) } else { None };
             // (the bar, the dock and the mini bars on this screen stay on top)
             let k = w as f32 / a.size.0.max(1) as f32;
             let holes: Vec<(f32, f32, f32, f32, f32)> = holes_by.iter().find(|(n, _)| *n == a.name).map(|(_, l)| l.iter().map(|h| (h.0 * k, h.1 * k, h.2 * k, h.3 * k, h.4 * k)).collect()).unwrap_or_default();
@@ -9768,88 +9504,21 @@ impl App {
         self.draw_hub();
     }
 
-    // ── Desktop mode on Hyprland: the outline, a window's menu ──
-
-    /// the outline of where a dragged window lands (desktop coordinates), or gone
-    fn hypr_preview(&mut self, r: Option<(i32, i32, i32, i32)>) {
-        let Some((x, y, w, h)) = r else { self.deskwin.preview = None; self.show_preview(); return; };
-        // (on the screen it's on, in that screen's own coordinates)
-        let found = self.bars.iter().find_map(|b| {
-            let i = self.outputs.info(&b.output)?;
-            let ((ox, oy), (ow, oh)) = (i.logical_position?, i.logical_size?);
-            (x >= ox && x < ox + ow && y >= oy && y < oy + oh).then(|| (b.name.clone(), ox, oy))
-        });
-        let Some((name, ox, oy)) = found else { return };
-        self.deskwin.preview = Some((name, [(x - ox) as f64, (y - oy) as f64, w as f64, h as f64]));
-        self.show_preview();
-    }
-
-    fn open_winmenu(&mut self, addr: String, x: i32, y: i32, max: bool, pin: bool, title: String) {
-        if let Some(mut w) = self.winmenu.take() { w.p.gone(); }
-        let m = winmenu::Menu { addr, max, pin, title };
-        let found = self.bars.iter().find_map(|b| {
-            let i = self.outputs.info(&b.output)?;
-            let ((ox, oy), (ow, oh)) = (i.logical_position?, i.logical_size?);
-            (x >= ox && x < ox + ow && y >= oy && y < oy + oh).then(|| (b.output.clone(), x - ox, y - oy, ow, oh))
-        });
-        let Some((out, lx, ly, ow, oh)) = found else { return };
-        let (mw, mh) = (winmenu::W as i32, winmenu::height(&m) as i32);
-        let p = self.make_panel(&out, "parallax-native-window-menu", Layer::Overlay, Anchor::TOP | Anchor::LEFT, (mw as u32, mh as u32), (0, 0), KeyboardInteractivity::OnDemand);
-        p.layer.set_margin(ly.clamp(0, (oh - mh).max(0)), 0, 0, lx.clamp(0, (ow - mw).max(0)));
-        p.layer.set_exclusive_zone(-1);
-        p.layer.commit();
-        self.winmenu = Some(WinMenuWin { m, p, hits: Vec::new(), hover: None });
-    }
-
-    fn draw_winmenu(&mut self) {
-        let _prof = prof::Span::new("draw_winmenu");
-        let _glass = match self.winmenu.as_ref() { Some(x) => self.glass_panel(&x.p), None => finish::GlassCtx };
-        let Some(w) = &mut self.winmenu else { return };
-        if !w.p.configured { return; }
-        let sc = w.p.scale;
-        let (pw, ph) = (w.p.size.0 as i32 * sc, w.p.size.1 as i32 * sc);
-        if w.p.pool.len() < (pw * ph * 4) as usize { w.p.pool.resize((pw * ph * 4) as usize).ok(); }
-        let Ok((buffer, canvas)) = w.p.pool.buffer_exact(pw, ph, pw * 4, wl_shm::Format::Argb8888) else { return };
-        w.hits = winmenu::paint(&mut self.painter, canvas, pw as u32, ph as u32, sc as f32, &w.m, w.hover);
-        let s = w.p.layer.wl_surface();
-        s.set_buffer_scale(sc);
-        s.damage_buffer(0, 0, pw, ph);
-        let s = &s.clone();
-        w.p.shadow_frame(None, w.p.beside_alpha(), &self.painter.colors);
-        if buffer.attach_to(s).is_ok() { w.p.layer.commit(); }
-    }
-
-    // ── Alt+Tab: on Hyprland by its global shortcuts (Alt let go is one of them); on the other
-    // desktops with no switcher of their own (Umbriel, sway) the desktop's Alt+Tab key runs
-    // `parallax msg alttab`, the card takes the keyboard, and Alt let go is seen there ──
-
-    fn global_key(&mut self, name: &str, pressed: bool) {
-        match (name, pressed) {
-            ("parallax-alttab", true) => self.alt_step(1),
-            ("parallax-alttab-back", true) => self.alt_step(-1),
-            ("parallax-alttab-done", _) => self.alt_done(),
-            _ => {}
-        }
-    }
+    // ── Alt+Tab: Umbriel has no switcher of its own: its Alt+Tab key runs `parallax msg alttab`,
+    // the card takes the keyboard, and Alt let go is seen there ──
 
     fn alt_step(&mut self, d: i32) {
-        let wl = self.niri.window_list();
+        let wl = self.wm.window_list();
         self.alt.prune(&wl.iter().map(|w| (w.0, w.3)).collect::<Vec<_>>());
         let wins: Vec<alttab::Win> = wl.into_iter().map(|w| alttab::Win { id: w.0, app: w.1, title: w.2 }).collect();
         let was = self.alt.active;
-        let f = self.niri.focused_id();
+        let f = self.wm.focused_id();
         self.alt.step(d, wins, f);
         // (a row scrolled into view: its pictures (#30))
         if was && self.alt_win.as_ref().is_some_and(|a| a.closing.is_none()) { self.alt_shots(); }
         if !was && self.alt.active {
-            // (there at once; a wait can be set (alttab.hyprDelay, ms): then a quick Alt+Tab just goes back to the last window)
-            // (off Hyprland the card is how Alt let go is seen: always there, at once)
-            let delay = if hypr::here() { settings::get("alttab.hyprDelay").as_u64().unwrap_or(0) } else { 0 };
-            let show = !hypr::here() || settings::get("alttab.hyprShow").as_bool() != Some(false);
-            if show && delay == 0 { self.alt_show(); }
-            else if show {
-                let _ = self.handle.insert_source(calloop::timer::Timer::from_duration(Duration::from_millis(delay)), |_, _, app: &mut App| { if app.alt.active { app.alt_show(); } calloop::timer::TimeoutAction::Drop });
-            }
+            // (the card is how Alt let go is seen: always there, at once)
+            self.alt_show();
             // (a lost release, say Alt let go while a game had the keyboard: not left open)
             let _ = self.handle.insert_source(calloop::timer::Timer::from_duration(Duration::from_secs(15)), |_, _, app: &mut App| { if app.alt.since.is_some_and(|t| t.elapsed() >= Duration::from_secs(15)) { app.alt.active = false; app.alt.list.clear(); app.alt_win = None; } calloop::timer::TimeoutAction::Drop });
         }
@@ -9857,23 +9526,21 @@ impl App {
     }
 
     fn alt_done(&mut self) {
-        let f = self.niri.focused_id();
+        let f = self.wm.focused_id();
         let pick = self.alt.done(f);
         // (the card fades out as the window comes; nothing drawn yet, or no animations: gone)
         match &mut self.alt_win {
             Some(aw) if aw.pic.is_some() && aw.configured && draw::anim_speed() > 0.0 => { if aw.closing.is_none() { aw.closing = Some(Instant::now()); } }
             _ => self.alt_win = None,
         }
-        if hypr::here() { if let Some(id) = pick { hypr::focus_window(id); } }
-        else {
-            // (the keyboard given back first, the window gone to a moment after: asked while the
+                    // (the keyboard given back first, the window gone to a moment after: asked while the
             // card holds the keyboard, a desktop hands it back to the window you came from as the
             // card goes, #33's trap)
             if let Some(aw) = &self.alt_win { aw.layer.set_keyboard_interactivity(KeyboardInteractivity::None); aw.layer.commit(); }
             if let Some(id) = pick {
                 let _ = self.handle.insert_source(calloop::timer::Timer::from_duration(Duration::from_millis(40)), move |_, _, _: &mut App| { focus_any(id); calloop::timer::TimeoutAction::Drop });
             }
-        }
+        
         self.draw_alt();
     }
 
@@ -9916,7 +9583,7 @@ impl App {
         layer.set_size(w, h);
         layer.set_exclusive_zone(-1);
         // (Hyprland tells Alt let go itself; elsewhere the card has to hold the keyboard to see it)
-        layer.set_keyboard_interactivity(if hypr::here() { KeyboardInteractivity::None } else { KeyboardInteractivity::Exclusive });
+        layer.set_keyboard_interactivity({ KeyboardInteractivity::Exclusive });
         layer.commit();
         self.alt_win = Some(AltWin { layer, pool: None, size: (w, h), scale: b.scale, configured: false, geo, hits: Vec::new(), opened: None, closing: None, ring: None, first_row: 0, pic: None, frame_asked: false });
         // (each window's picture: the one from the last time shown at once, a new one taken in
@@ -9939,12 +9606,10 @@ impl App {
         let Ok(mut asked) = alttab::ASKED.lock() else { return };
         let want: Vec<u64> = self.alt.list.iter().skip(first).take(3 * geo.across).map(|w| w.id).filter(|id| !asked.contains(id)).collect();
         if want.is_empty() { return; }
-        // (each window's name for `grim -T`: Hyprland tells it apart; Umbriel's own window id is
-        // it; sway says it in its tree)
-        let sway_names = if sway::here() { sway::window_idents() } else { Default::default() };
+        // (each window's name for `grim -T`: Umbriel's own window id is it)
         for id in want {
             asked.push(id);
-            let Some(ident) = self.tl_addr.get(&id).cloned().or_else(|| if umbriel::here() { umbriel::window_name(id) } else { sway_names.get(&id).cloned() }) else { continue };
+            let Some(ident) = umbriel::window_name(id) else { continue };
             let tx = self.shot_tx.clone();
             std::thread::spawn(move || { if let Some(px) = alttab::shot(&ident, fw, fh, r) { let _ = tx.send((id, px)); } });
         }
@@ -10643,7 +10308,7 @@ impl App {
             // (niri gives the keyboard to the screen the pointer is on: each screen's takes it, or
             // the keys stopped once the pointer went to the other screen. Hyprland has one focus:
             // the focused screen's alone)
-            layer.set_keyboard_interactivity(if b.name == focused || !hypr::here() { KeyboardInteractivity::Exclusive } else { KeyboardInteractivity::None });
+            layer.set_keyboard_interactivity({ KeyboardInteractivity::Exclusive });
             layer.commit();
             surfs.push(CapSurf { name: b.name.clone(), layer, pool: None, size: (0, 0), scale: b.scale, configured: false, hits: Vec::new(), base, drawn: String::new(), marks: None });
         }
@@ -10994,9 +10659,7 @@ impl App {
             let i = self.outputs.info(&b.output)?;
             Some((b.name.clone(), i.logical_position?, i.logical_size?))
         }).collect();
-        // (the main one picked to begin with: Settings → Displays → Main monitor, else the biggest)
-        let main = if umbriel::bedrock() { prefs::main_screen_wanted() } else { None };
-        st.place(&screens, main.as_deref());
+        st.place(&screens, None);
         // (one asked while another is open: the older one is told nothing is shared)
         if let Some(mut w) = self.share_pick.take() { w.st.answer(false); w.p.gone(); }
         self.close_others("sharepick");
@@ -11338,10 +11001,9 @@ impl App {
         self.draw_settings();
     }
 
-    /// a slider let go on Hyprland: its value written to the config file, once
+    /// a slider let go: its value written to the config file, once
     fn slide_flush(&mut self) {
         let Some((key, value)) = self.slide_pending.take() else { return };
-        if key == "theme.blurStrength" { prefs::hypr_blur_write(value.as_f64().unwrap_or(3.0)); return; }
         prefs::niri_write(key, &value);
         if key.contains("layout/border") { draw::edges_load(); }
         if let Some(w) = &mut self.settings_win { w.st.refresh(); }
@@ -11363,7 +11025,7 @@ impl App {
     /// first app, as if the new shortcut did), and the row says why. True: kept shut
     fn rec_ipc(&mut self, m: &Ipc) -> bool {
         if !matches!(m, Ipc::List(_) | Ipc::Hub | Ipc::Cc(_) | Ipc::Page(_) | Ipc::Settings | Ipc::Wallpapers | Ipc::WallNext | Ipc::AppImages | Ipc::Search(_)
-            | Ipc::Board(_) | Ipc::Capture(..) | Ipc::WidEdit(_) | Ipc::DockEdit | Ipc::Welcome | Ipc::AutoHide | Ipc::DeskShow | Ipc::DeskMax) { return false; }
+            | Ipc::Board(_) | Ipc::Capture(..) | Ipc::WidEdit(_) | Ipc::DockEdit | Ipc::Welcome | Ipc::AutoHide | Ipc::DeskShow) { return false; }
         if !self.settings_win.as_mut().filter(|w| w.p.closing.is_none()).is_some_and(|w| w.st.rec_taken()) { return false; }
         self.draw_settings();
         true
@@ -11481,7 +11143,6 @@ impl App {
         if v["ok"].as_bool() == Some(true) {
             // (Bedrock: its keys made again from the keymap just changed, and read again, as at
             // login; the new shortcut worked only after the next one (#14))
-            if umbriel::bedrock() { profiles::bedrock_rekey(); }
             if let Some(w) = &mut self.settings_win { w.st.bind_msg = None; w.st.refresh(); }
             self.draw_settings();
             return true;
@@ -11532,7 +11193,6 @@ impl App {
         crate::i18n::refresh();
         self.painter.colors = palette::load();
         self.fx_colors();
-        if hypr::here() { let v = prefs::load(); self.hyprdesk.sync(&v, &self.painter.colors, false); }
         for b in &mut self.bars { b.drawn.clear(); if let Some(d) = &mut b.dock { d.drawn.clear(); } for m in &mut b.minis { m.drawn.clear(); } }
         for w in &mut self.widgets { w.drawn.clear(); }
         // (the Frame's strips and Quick access too: left out, the frame's line kept the old colour
@@ -11545,21 +11205,6 @@ impl App {
         self.draw_widgets(); self.draw_hub(); self.draw_launcher(); self.draw_popups(); self.draw_settings();
         // (the wallpaper picker too: its Dark and Light show at once)
         self.draw_picker();
-    }
-
-    /// The pointer hiding by itself (Devices → Keyboard & mouse) is the compositor's to do: told a
-    /// moment after the last change, so a slider being dragged writes its config once. `value`:
-    /// what `key` was just set to (None: back to its default; the file may not have it yet)
-    fn pointer_hide_sync(&mut self, key: &str, value: Option<&serde_json::Value>) {
-        static TURN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-        let mine = TURN.fetch_add(1, Ordering::Relaxed) + 1;
-        let cur = prefs::load();
-        let pick = |k: &str| if key.ends_with(k) { value.cloned().unwrap_or(serde_json::Value::Null) } else { cur["input"][k].clone() };
-        let (on, secs) = (pick("hidePointer").as_bool() == Some(true), pick("hidePointerAfter").as_f64().unwrap_or(3.0));
-        std::thread::spawn(move || {
-            std::thread::sleep(Duration::from_millis(300));
-            if TURN.load(Ordering::Relaxed) == mine { prefs::pointer_hide_apply(on, secs); }
-        });
     }
 
     fn settings_do(&mut self, d: prefs::Do) {
@@ -11588,36 +11233,20 @@ impl App {
             prefs::Do::Write("arrange", value) => {
                 prefs::outputs_forget();
                 // (mango: every screen's place in one go, one reload)
-                if mango::here() {
-                    let moves: Vec<(String, String, serde_json::Value)> = value.as_array().into_iter().flatten().filter_map(|s| Some((s["name"].as_str()?.to_string(), "position".to_string(), serde_json::Value::String(format!("x={} y={}", s["x"].as_i64()?, s["y"].as_i64()?))))).collect();
-                    prefs::mango_screens(&moves);
-                }
                 // (DriftWM: the same, in its config's [[outputs]])
-                if drift::here() {
-                    let moves: Vec<(String, String, serde_json::Value)> = value.as_array().into_iter().flatten().filter_map(|s| Some((s["name"].as_str()?.to_string(), "position".to_string(), serde_json::Value::String(format!("x={} y={}", s["x"].as_i64()?, s["y"].as_i64()?))))).collect();
-                    prefs::drift_screens(&moves);
-                }
                 // (Umbriel: in its config's [output.NAME] tables, which it reads again by itself)
                 if umbriel::here() {
                     let moves: Vec<(String, String, serde_json::Value)> = value.as_array().into_iter().flatten().filter_map(|s| Some((s["name"].as_str()?.to_string(), "position".to_string(), serde_json::Value::String(format!("x={} y={}", s["x"].as_i64()?, s["y"].as_i64()?))))).collect();
                     prefs::umbriel_screens(&moves);
                 }
                 // (sway: kept in Parallax's settings.conf, and set now)
-                if sway::here() {
-                    let moves: Vec<(String, String, serde_json::Value)> = value.as_array().into_iter().flatten().filter_map(|s| Some((s["name"].as_str()?.to_string(), "position".to_string(), serde_json::Value::String(format!("x={} y={}", s["x"].as_i64()?, s["y"].as_i64()?))))).collect();
-                    prefs::sway_screens(&moves);
-                }
                 for s in value.as_array().into_iter().flatten() {
-                    if mango::here() || drift::here() || sway::here() || umbriel::here() { break; }
+                    if umbriel::here() { break; }
                     let (Some(n), Some(x), Some(y)) = (s["name"].as_str(), s["x"].as_i64(), s["y"].as_i64()) else { continue };
                     if n.contains('"') || n.contains('\\') { continue; }
                     prefs::niri_write(&format!("niri:output \"{n}\"|position"), &serde_json::Value::String(format!("x={x} y={y}")));
                     // (niri reads its config again only on its next look at the file: set live too,
                     // or the page read the old places back and the screens jumped back)
-                    if niri_here() {
-                        let _ = std::process::Command::new("niri").args(["msg", "output", n, "position", "set", "--", &x.to_string(), &y.to_string()])
-                            .stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
-                    }
                 }
                 if let Some(w) = &mut self.settings_win { w.st.refresh(); }
                 self.draw_settings();
@@ -11627,22 +11256,6 @@ impl App {
                     app.draw_settings();
                     calloop::timer::TimeoutAction::Drop
                 });
-                return;
-            }
-            // (HDMI scaling: once the clicks stop, since every change turns the screen off and on)
-            prefs::Do::Write(key, value) if key.starts_with("underscan:") => {
-                let name = key[10..].to_string();
-                let pct = value.as_f64().unwrap_or(0.0);
-                if let Ok(mut u) = prefs::underscan().lock() { u["outputs"][name.as_str()]["pct"] = pct.into(); }
-                self.underscan_gen += 1;
-                let n_gen = self.underscan_gen;
-                let _ = self.handle.insert_source(calloop::timer::Timer::from_duration(Duration::from_millis(900)), move |_, _, app: &mut App| {
-                    if app.underscan_gen == n_gen {
-                        if let Some(d) = makepal::shell_dir() { crate::reap::bg(std::process::Command::new("python3").arg(d.join("scripts/underscan.py")).args(["set", &name, &format!("{pct:.1}")]).spawn()); }
-                    }
-                    calloop::timer::TimeoutAction::Drop
-                });
-                self.draw_settings();
                 return;
             }
             prefs::Do::Write(key, value) if key.starts_with("animations.workspaceSwitch.") => {
@@ -11696,15 +11309,15 @@ impl App {
             // (one of niri's animations changed from its card: shown at once, written a moment after the last change)
             prefs::Do::Write(key, value) if key.starts_with("anim:") && key != "anim:preset" => {
                 let Some(w) = &mut self.settings_win else { return };
-                if let Some((name, val)) = pages::anim_change(key, &value, &w.st.niri) {
-                    match &val { Some(v) => { w.st.niri.insert(format!("animations|{name}"), serde_json::Value::String(v.clone())); } None => { w.st.niri.remove(&format!("animations|{name}")); } }
+                if let Some((name, val)) = pages::anim_change(key, &value, &w.st.wm) {
+                    match &val { Some(v) => { w.st.wm.insert(format!("animations|{name}"), serde_json::Value::String(v.clone())); } None => { w.st.wm.remove(&format!("animations|{name}")); } }
                     if let Ok(mut l) = pages::ANIM_PENDING.lock() { l.retain(|x| x.0 != name); l.push((name, val)); }
                     let generation = pages::ANIM_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed) + 1;
                     let _ = self.handle.insert_source(Timer::from_duration(Duration::from_millis(350)), move |_, _, _app: &mut App| {
                         if pages::ANIM_GEN.load(std::sync::atomic::Ordering::Relaxed) == generation { std::thread::spawn(pages::anim_flush); }
                         TimeoutAction::Drop
                     });
-                    w.st.rows = prefs::rows_of(&w.st.v, &w.st.niri, w.st.file());
+                    w.st.rows = prefs::rows_of(&w.st.v, &w.st.wm, w.st.file());
                 }
                 self.draw_settings();
                 return;
@@ -11716,7 +11329,6 @@ impl App {
                     pages::ANIM_GEN.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
                     if let Ok(mut l) = pages::ANIM_PENDING.lock() { l.clear(); }
                 }
-                winlook::set_anims(value.as_str().unwrap_or(""));
                 if let Some(w) = &mut self.settings_win { w.st.refresh(); }
                 self.draw_settings();
                 return;
@@ -11797,58 +11409,10 @@ impl App {
                 });
                 return;
             }
-            // (HDR on a sway screen: kept in sway's settings file and sent; read back after)
-            prefs::Do::Write(key, value) if key.starts_with("swayhdr:") => {
-                prefs::sway_hdr(&key[8..], value.as_bool() == Some(true));
-                let _ = self.handle.insert_source(Timer::from_duration(Duration::from_millis(1500)), |_, _, app: &mut App| { if let Some(w) = &mut app.settings_win { w.st.refresh(); } app.draw_settings(); TimeoutAction::Drop });
-                self.draw_settings();
-                return;
-            }
-            // (Bedrock's main screen: kept, the mouse put there)
-            prefs::Do::Write(key, value) if key.starts_with("mainscreen:") => {
-                prefs::set_main_screen(&key[11..], value.as_bool() == Some(true));
-                if let Some(w) = &mut self.settings_win { w.st.refresh(); }
-                self.draw_settings();
-                return;
-            }
-            // (HDR on a screen: its rule written, read back once the screen has changed over)
-            prefs::Do::Write(key, value) if key.starts_with("hyprhdr:") => {
-                let on = value.as_bool() == Some(true);
-                prefs::hdr_said(&key[8..], Some(on), None);
-                if let Some(d) = makepal::shell_dir() { let _ = std::process::Command::new("python3").arg(d.join("scripts/hypr_monitors.py")).args(["set", &key[8..], "hdr", if on { "1" } else { "0" }]).status(); }
-                let _ = self.handle.insert_source(Timer::from_duration(Duration::from_millis(1500)), |_, _, app: &mut App| { if let Some(w) = &mut app.settings_win { w.st.refresh(); } app.draw_settings(); TimeoutAction::Drop });
-                self.draw_settings();
-                return;
-            }
             // (how bright one screen is: its backlight, or the monitor itself over its cable)
             prefs::Do::Write(key, value) if key.starts_with("bright:") => {
                 let _ = self.bright.send(bright::Ask::One(key[7..].to_string(), value.as_f64().unwrap_or(50.0).round().clamp(0.0, 100.0) as u32));
                 prefs::bright_said(&key[7..], value.as_f64().unwrap_or(50.0));
-                self.draw_settings();
-                return;
-            }
-            // (how bright the rest is in HDR: once the clicks stop, each change is a reload)
-            prefs::Do::Write(key, value) if key.starts_with("hyprsdr:") => {
-                let name = key[8..].to_string();
-                let b = value.as_f64().unwrap_or(1.0);
-                prefs::hdr_said(&name, None, Some(b));
-                self.underscan_gen += 1;
-                let n_gen = self.underscan_gen;
-                let _ = self.handle.insert_source(calloop::timer::Timer::from_duration(Duration::from_millis(500)), move |_, _, app: &mut App| {
-                    if app.underscan_gen == n_gen {
-                        if let Some(d) = makepal::shell_dir() { crate::reap::bg(std::process::Command::new("python3").arg(d.join("scripts/hypr_monitors.py")).args(["set", &name, "sdrbrightness", &format!("{b:.2}")]).spawn()); }
-                    }
-                    calloop::timer::TimeoutAction::Drop
-                });
-                self.draw_settings();
-                return;
-            }
-            prefs::Do::Write(key, value) if key.starts_with("hyprmirror:") => {
-                // (Bedrock: asked over its IPC, and kept in its outputs.toml; what it says when it can't, shown)
-                if umbriel::bedrock() {
-                    if let Err(e) = umbriel::set_mirror(&key[11..], value.as_str().unwrap_or("")) { self.warn_say(i18n::tr("Couldn't mirror the screen"), &e); }
-                } else if let Some(d) = makepal::shell_dir() { let _ = std::process::Command::new("python3").arg(d.join("scripts/hypr_monitors.py")).args(["set", &key[11..], "mirror", value.as_str().unwrap_or("")]).status(); }
-                if let Some(w) = &mut self.settings_win { w.st.refresh(); }
                 self.draw_settings();
                 return;
             }
@@ -11894,11 +11458,6 @@ impl App {
                     l.truncate(4);
                     prefs::niri_write("niri-str:input/keyboard/xkb|layout", &serde_json::Value::String(l.join(",")));
                     // (and on now: the switch goes to the first again)
-                    if hypr::here() { crate::reap::bg(std::process::Command::new("hyprctl").args(["switchxkblayout", "all", "0"]).stdout(std::process::Stdio::null()).spawn()); }
-                    else if drift::here() { drift::action("switch-layout 0"); }
-                    else if umbriel::here() {}
-                    else if sway::here() { sway::first_layout(); }
-                    else if !mango::here() { crate::reap::bg(std::process::Command::new("niri").args(["msg", "action", "switch-layout", "0"]).spawn()); }
                 }
                 if let Some(w) = &mut self.settings_win { w.st.refresh(); }
                 self.draw_settings();
@@ -12007,16 +11566,7 @@ impl App {
                     _ => { angle = value.as_f64().unwrap_or(angle); }
                 }
                 // (one colour a side: only a colour picked is news to them)
-                if what == "a" || hypr::here() || niri_here() { winlook::set_border(side, &a, &b, angle); }
-                if let Some(w) = &mut self.settings_win { w.st.refresh(); }
-                self.draw_settings();
-                return;
-            }
-            // (a screen's workspaces: every screen's written at once, in order, scripts/workspaces.py)
-            prefs::Do::Write("wscount:*", value) => {
-                let n = value.as_f64().unwrap_or(0.0).round() as i64;
-                let n = if n <= 0 { None } else { Some(n.min(31).to_string()) };
-                std::thread::spawn(move || { prefs::mango_tags(n.as_deref()); });
+                if what == "a" { winlook::set_border(side, &a, &b, angle); }
                 if let Some(w) = &mut self.settings_win { w.st.refresh(); }
                 self.draw_settings();
                 return;
@@ -12024,36 +11574,13 @@ impl App {
             prefs::Do::Write(key, value) if key.starts_with("wscount:") => {
                 let name = &key[8..];
                 // (Umbriel: that screen's count in its config, which it reads again by itself)
-                if umbriel::real() {
+                if umbriel::here() {
                     prefs::umbriel_screens(&[(name.to_string(), "workspaces".to_string(), value.clone())]);
                     prefs::workspaces_load();
                     if let Some(w) = &mut self.settings_win { w.st.refresh(); }
                     self.draw_settings();
                     return;
                 }
-                // (the number shown at once, the config written off the drawing thread: waited
-                // for, each step of a drag held the page, and the count read back was the old one,
-                // so the slider didn't move on Hyprland or niri (#36). The newest one wins)
-                let (screens, counts) = {
-                    let mut w = prefs::workspaces().lock().unwrap_or_else(|e| e.into_inner());
-                    if !w.1.is_object() { w.1 = serde_json::json!({}); }
-                    w.1[name] = serde_json::json!(value.as_f64().unwrap_or(0.0).round() as i64);
-                    w.clone()
-                };
-                let list: Vec<serde_json::Value> = screens.iter().map(|n| serde_json::json!([n, counts[n.as_str()].as_f64().unwrap_or(0.0).round() as i64])).collect();
-                if let Some(d) = makepal::shell_dir() {
-                    static TURN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-                    let me = TURN.fetch_add(1, std::sync::atomic::Ordering::SeqCst) + 1;
-                    let arg = serde_json::json!({ "screens": list }).to_string();
-                    std::thread::spawn(move || {
-                        // (a drag's in-between steps skipped: only the last one, once it's still for a moment)
-                        std::thread::sleep(std::time::Duration::from_millis(250));
-                        if TURN.load(std::sync::atomic::Ordering::SeqCst) != me { return; }
-                        let _ = std::process::Command::new("python3").arg(d.join("scripts/workspaces.py")).arg("apply").arg(arg).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).status();
-                    });
-                }
-                if let Some(w) = &mut self.settings_win { w.st.refresh(); }
-                self.draw_settings();
                 return;
             }
             // (the bar's modules arranged: its zones, and where the free ones sit along it)
@@ -12253,7 +11780,6 @@ impl App {
                     }
                 }
                 settings::unset(key);
-                if key == "input.hidePointer" || key == "input.hidePointerAfter" { self.pointer_hide_sync(key, None); }
                 if key.starts_with("theme.") { self.makepal.request(); }
                 if let Some(w) = &mut self.settings_win { w.st.refresh(); }
             }
@@ -12401,7 +11927,6 @@ impl App {
                         let msg = if r["ok"].as_bool() != Some(true) { r["error"].as_str().map(|e| crate::i18n::tr(e).to_string()).unwrap_or_else(|| crate::i18n::tr("That didn't work").to_string()) }
                             else if v == "undo" { crate::i18n::tr("Your shortcuts are back as they were before").to_string() }
                             else { crate::i18n::tr("Parallax's shortcuts are back").to_string() };
-                        if r["ok"].as_bool() == Some(true) && umbriel::bedrock() { profiles::bedrock_rekey(); }
                         *prefs::reset_keys_msg().lock().unwrap_or_else(|e| e.into_inner()) = msg;
                         prefs::old_keys_msg().lock().unwrap_or_else(|e| e.into_inner()).clear();
                     }
@@ -12417,7 +11942,6 @@ impl App {
                     let msg = if v["ok"].as_bool() != Some(true) { v["error"].as_str().map(|e| crate::i18n::tr(e).to_string()).unwrap_or_else(|| crate::i18n::tr("That didn't work").to_string()) }
                         else if undo { crate::i18n::tr("Your shortcuts are back as they were before").to_string() }
                         else { crate::i18n::trf("{} added, {} replaced, {} left as they are", &[&n("added"), &n("replaced"), &n("skipped")]) };
-                    if v["ok"].as_bool() == Some(true) && umbriel::bedrock() { profiles::bedrock_rekey(); }
                     *prefs::old_keys_msg().lock().unwrap_or_else(|e| e.into_inner()) = msg;
                     if let Some(w) = &mut self.settings_win { w.st.refresh(); }
                     self.draw_settings();
@@ -12532,9 +12056,8 @@ impl App {
                     if on <= 1 { crate::reap::bg(std::process::Command::new("notify-send").args(["-a", "Parallax", "Displays", "That's the only screen that's on: it stays on"]).spawn()); return; }
                 }
                 // (a slider dragged on Hyprland: set live, shown at once, written when it's let go)
-                if prefs::is_niri_key(key) && (hypr::here() || mango::here() || drift::here() || sway::here() || umbriel::here()) && self.settings_win.as_ref().is_some_and(|w| w.st.slide.is_some()) {
+                if prefs::is_niri_key(key) && (umbriel::here()) && self.settings_win.as_ref().is_some_and(|w| w.st.slide.is_some()) {
                     // (DriftWM: nothing live; its file is written once, when the slider's let go)
-                    if mango::here() { prefs::mango_live(key, &value); } else if hypr::here() { prefs::hypr_live(key, &value); }
                     if let Some(w) = &mut self.settings_win { w.st.niri_shown(key, &value); }
                     self.slide_pending = Some((key, value));
                     self.draw_settings();
@@ -12554,15 +12077,9 @@ impl App {
                 settings::write(key, value.clone());
                 // (Blur strength on Hyprland: Hyprland's own blur, as niri's is on niri. Live at
                 // once; its file written when a slider is let go, or now when it was a click)
-                if key == "theme.blurStrength" && hypr::here() {
-                    let n = value.as_f64().unwrap_or(3.0);
-                    prefs::hypr_blur_live(n);
-                    if self.settings_win.as_ref().is_some_and(|w| w.st.slide.is_some()) { self.slide_pending = Some((key, value.clone())); } else { prefs::hypr_blur_write(n); }
-                }
                 for (k, v) in more { match v { Some(v) => { settings::write(k, v); } None => { settings::unset(k); } } }
                 // (the pointer hiding by itself: the compositor's to do, told a moment after the
                 // last change, so a slider being dragged writes its config once)
-                if key == "input.hidePointer" || key == "input.hidePointerAfter" { self.pointer_hide_sync(key, Some(&value)); }
                 if key == "theme.appsFollow" && value.as_bool() == Some(true) { self.makepal.reapply_apps(); }
                 // (switched off: your own dark or light setting back, in GTK and every desktop's GTK apps)
                 if key == "theme.appsFollow" && value.as_bool() == Some(false) {
@@ -12626,23 +12143,14 @@ impl App {
                     "look.addfonts" => pages::themes_add("fonts"),
                     "look.addicons" => pages::themes_add("icons"),
                     "look.addcursors" => pages::themes_add("cursors"),
-                    // (sway / DriftWM: their keys' file, or its folder, opened)
+                    // (Umbriel's keys: its config made again, or its keys' file, or its folder, opened)
                     "wmkeys:reload" => {
-                        if sway::here() { sway::run("reload".into()); }
-                        // (Bedrock: its settings file read again)
-                        else if umbriel::bedrock() { crate::reap::bg(std::process::Command::new("bedrock").args(["msg", "reload-config"]).spawn()); }
-                        // (DriftWM: its config.toml made again from my-config.toml and Parallax's part;
-                        // DriftWM reads it again by itself. One it refuses: said, nothing changed)
-                        // (Umbriel: the same, with its own script)
-                        else if let Some(d) = crate::makepal::shell_dir() {
-                            let umb = umbriel::here();
-                            let script = d.join(if umb { "scripts/umbriel_conf.py" } else { "scripts/drift_conf.py" });
+                        if let Some(d) = crate::makepal::shell_dir() {
+                            let script = d.join("scripts/umbriel_conf.py");
                             std::thread::spawn(move || {
                                 let out = std::process::Command::new("python3").arg(&script).arg("build").output();
                                 let said = out.map(|o| format!("{}{}", String::from_utf8_lossy(&o.stdout), String::from_utf8_lossy(&o.stderr))).unwrap_or_default();
-                                let (title, body) = if umb {
-                                    if said.contains("\"ok\": true") { (crate::i18n::tr("Umbriel's keys").to_string(), crate::i18n::tr("Applied: Umbriel uses them now").to_string()) } else { (crate::i18n::tr("Umbriel's config").to_string(), said.trim().to_string()) }
-                                } else if said.contains("\"ok\": true") { (crate::i18n::tr("DriftWM's keys").to_string(), crate::i18n::tr("Applied: DriftWM uses them now").to_string()) } else { (crate::i18n::tr("DriftWM's config").to_string(), said.trim().to_string()) };
+                                let (title, body) = if said.contains("\"ok\": true") { (crate::i18n::tr("Umbriel's keys").to_string(), crate::i18n::tr("Applied: Umbriel uses them now").to_string()) } else { (crate::i18n::tr("Umbriel's config").to_string(), said.trim().to_string()) };
                                 let _ = std::process::Command::new("notify-send").args(["-a", "Parallax", &title, &body]).status();
                             });
                         }
@@ -12650,10 +12158,7 @@ impl App {
                     a if a.starts_with("wmkeys:") => {
                         let home = std::env::var("HOME").unwrap_or_default();
                         let conf = std::env::var("XDG_CONFIG_HOME").ok().filter(|x| !x.is_empty()).unwrap_or_else(|| format!("{home}/.config"));
-                        let file = if drift::here() { format!("{conf}/driftwm/parallax/my-config.toml") } else if umbriel::bedrock() { format!("{conf}/bedrock/config.toml") } else if umbriel::here() { format!("{conf}/umbriel/parallax/my-config.toml") } else {
-                            // (sway: the config it was started with: yours, ~/.config/sway/config)
-                            [format!("{conf}/sway/config"), format!("{home}/.sway/config")].into_iter().find(|f| std::path::Path::new(f).is_file()).unwrap_or_else(|| format!("{conf}/sway/config"))
-                        };
+                        let file = format!("{conf}/umbriel/parallax/my-config.toml");
                         let target = if a == "wmkeys:file" && std::path::Path::new(&file).is_file() { file } else { std::path::Path::new(&file).parent().map(|d| d.display().to_string()).unwrap_or(file) };
                         crate::reap::bg(std::process::Command::new("xdg-open").arg(&target).spawn());
                     }
@@ -12807,15 +12312,6 @@ impl App {
                         settings::write("bar.minis", serde_json::Value::Array(l));
                         if let Some(w) = &mut self.settings_win { w.st.refresh(); }
                     }
-                    "desk.buildbars" => {
-                        // (in a terminal, so you see it happen)
-                        if let Some(d) = makepal::shell_dir() {
-                            let script = d.join("scripts/hyprbars.sh").to_string_lossy().to_string();
-                            let mut argv = launcher::terminal_argv();
-                            argv.extend(["sh".into(), "-c".into(), "sh \"$1\"; echo; echo 'You can close this window.'; read -r _".into(), "_".into(), script]);
-                            if let Some((cmd, rest)) = argv.split_first() { crate::reap::bg(std::process::Command::new(cmd).args(rest).spawn()); }
-                        }
-                    }
                     "dock.edit" => { self.close_settings(); self.task_edit = true; self.redraw_bars(); return; }
                     "widgets.desktop" => { self.close_settings(); self.start_widedit(false); return; }
                     "widgets.lock" => { self.close_settings(); self.start_widedit(true); return; }
@@ -12930,7 +12426,6 @@ impl App {
                         settings::unset("desktop.sizes");
                         // (Bedrock keeps its own: forgotten there too, it went on opening apps at
                         // the old sizes (#16))
-                        if crate::umbriel::bedrock() { crate::reap::bg(std::process::Command::new("bedrock").args(["msg", "forget-sizes"]).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::null()).spawn()); }
                         self.makepal.request();
                     }
                     "sysmon.warn.test" => self.warn_test(),
@@ -13351,15 +12846,6 @@ impl App {
         moving || turning
     }
 
-    /// a window lies wholly over this widget: nothing of it shows (niri, and Hyprland's tiled
-    /// windows; mango: not known, no)
-    fn widget_covered(&self, i: usize) -> bool {
-        if mango::here() || drift::here() || sway::here() || umbriel::here() { return false; }
-        let Some(w) = self.widgets.get(i) else { return false };
-        let (Some(&(x, y)), Some(b)) = (self.glass_at.get(&w.layer.wl_surface().id()), self.bars.iter().find(|b| b.output == w.output)) else { return false };
-        self.niri.hides(&b.name, x as f64, y as f64, w.spec.w as f64, w.spec.h as f64, hypr::here())
-    }
-
     fn draw_widget(&mut self, i: usize) {
         if winframes::Theme::now().is_some() || !self.panel_frames.is_empty() { self.panel_frames_sync(); }
         // (behind the lock screen: not drawn; as it is by then when the lock screen leaves)
@@ -13379,21 +12865,20 @@ impl App {
         let batt_face = self.widgets.get(i).is_some_and(|w| w.spec.kind == "battery" && !matches!(w.spec.face.as_str(), "dot" | "cyber"));
         // (a usage card (CPU, memory, temperature, disk) is liquid: by frames while it moves)
         let metric_kind = self.widgets.get(i).filter(|w| matches!(w.spec.kind.as_str(), "cpu" | "ram" | "temp" | "disk") && !matches!(w.spec.face.as_str(), "circle" | "dot" | "cyber")).map(|w| w.spec.kind.clone());
-        let covered = (controls || batt_face || metric_kind.is_some() || self.widgets.get(i).is_some_and(|w| (w.spec.kind == "media" && w.spec.face == "round") || (w.spec.kind == "clock" && w.spec.face == "lumen"))) && self.widget_covered(i);
         // (a battery widget whose charge glides, or that's charging: drawn by frames, 60 a second as
         // the rest; at 30 its liquid stuttered)
-        let batt = batt_face && !covered && wfaces::BATT_MOVING.load(std::sync::atomic::Ordering::Relaxed);
-        let waves = controls && !covered && self.media.playing && !self.media.title.is_empty() && draw::animations_on();
-        let live = !covered && self.widgets.get(i).is_some_and(|w| w.spec.kind == "media" && w.spec.face == "round") && self.advance_levels();
+        let batt = batt_face && wfaces::BATT_MOVING.load(std::sync::atomic::Ordering::Relaxed);
+        let waves = controls && self.media.playing && !self.media.title.is_empty() && draw::animations_on();
+        let live = self.widgets.get(i).is_some_and(|w| w.spec.kind == "media" && w.spec.face == "round") && self.advance_levels();
         // (the lumen clock: its second hand sweeps, so it's drawn every frame too, 60 a second at most)
         // (not with its Seconds hand off: nothing sweeps then (#478))
         // (No animations: it goes once a second, as a clock's hand does)
-        let sweeps = !covered && !draw::still() && self.widgets.get(i).is_some_and(|w| w.spec.kind == "clock" && w.spec.face == "lumen" && w.spec.opts["showSeconds"].as_bool() != Some(false));
-        let flows = !covered && metric_kind.as_deref().is_some_and(wfaces::metric_moving);
+        let sweeps = !draw::still() && self.widgets.get(i).is_some_and(|w| w.spec.kind == "clock" && w.spec.face == "lumen" && w.spec.opts["showSeconds"].as_bool() != Some(false));
+        let flows = metric_kind.as_deref().is_some_and(wfaces::metric_moving);
         let live = live || sweeps || waves || batt || flows;
-        let flip = !covered && self.widgets.get(i).is_some_and(|w| w.spec.kind == "clock" && w.spec.face == "flip");
+        let flip = self.widgets.get(i).is_some_and(|w| w.spec.kind == "clock" && w.spec.face == "flip");
         // (a clock whose digits are changing: drawn every frame while they fade)
-        let a_clock = !covered && self.widgets.get(i).is_some_and(|w| w.spec.kind == "clock");
+        let a_clock = self.widgets.get(i).is_some_and(|w| w.spec.kind == "clock");
         faces::SWEEP.store(sweeps, std::sync::atomic::Ordering::Relaxed);
         let date = stats::date();
         // (a lyrics widget's line by its own Timing, and how many words are in: word by word)
@@ -13589,8 +13074,8 @@ impl App {
         if lyrics { w.lyric_moving = faces::LYRIC_MOVING.load(std::sync::atomic::Ordering::Relaxed); }
         let live = live || (lyrics && w.lyric_moving);
         // (a flip clock turning a card: known once it's drawn)
-        let live = live || (flip && wclocks::MOVING.load(std::sync::atomic::Ordering::Relaxed)) || (batt_face && !covered && wfaces::BATT_MOVING.load(std::sync::atomic::Ordering::Relaxed)) || (a_clock && digitfade::moving())
-            || (!covered && metric_kind.as_deref().is_some_and(wfaces::metric_moving));
+        let live = live || (flip && wclocks::MOVING.load(std::sync::atomic::Ordering::Relaxed)) || (batt_face && wfaces::BATT_MOVING.load(std::sync::atomic::Ordering::Relaxed)) || (a_clock && digitfade::moving())
+            || (metric_kind.as_deref().is_some_and(wfaces::metric_moving));
         // (one drawn over and over, the lumen clock's hand, the turning record, a line gliding:
         // only the strips that differ from its last picture are damaged. The whole picture was,
         // each frame, and the compositor took all of it in again and put it together anew, for a
@@ -14299,7 +13784,7 @@ impl App {
             if !self.ambient[i].configured || logical.0 == 0 { continue; }
             // (a window over all of it: not drawn, not sent)
             // (No animations: drawn under it, once, and nothing's looked at again)
-            if !draw::still() && (self.quick_fullscreen(&name) || self.niri.covers_most(&name, logical.0 as f64, logical.1 as f64)) { continue; }
+            if !draw::still() && (self.quick_fullscreen(&name) || self.wm.covers_most(&name, logical.0 as f64, logical.1 as f64)) { continue; }
             let a = &mut self.ambient[i];
             if a.scene.settled(want) { continue; }
             // the light: its own tiny picture, only when it looks different (or once, cleared, when it went off)
@@ -14651,7 +14136,7 @@ impl App {
         let file = launcher::desktop_file(&app.id);
         let name = self.app_name(&app.id);
         let acts = file.as_ref().map(|f| launcher::actions(&f.1)).unwrap_or_default();
-        let wins = self.niri.windows_of(&app.id);
+        let wins = self.wm.windows_of(&app.id);
         let e = |id: i32, label: &str| tray::Entry { id, label: label.into(), enabled: true, separator: false, toggle: None, depth: 0 };
         let sep = || tray::Entry { id: 0, label: String::new(), enabled: false, separator: true, toggle: None, depth: 0 };
         let mut entries = vec![tray::Entry { id: menu::W_HEAD, label: format!("app:{}\t{}\u{1f}{name}", app.icon, app.id), enabled: false, separator: false, toggle: None, depth: 0 }];
@@ -14730,7 +14215,7 @@ impl App {
         let fav = settings::get("search.favorites").as_array().is_some_and(|l| l.iter().any(|f| f.as_str().is_some_and(|f| f.trim_end_matches(".desktop") == app.id)));
         let file = launcher::desktop_file(&app.id);
         let acts = file.as_ref().map(|f| launcher::actions(&f.1)).unwrap_or_default();
-        let wins = self.niri.windows_of(&app.id);
+        let wins = self.wm.windows_of(&app.id);
         let e = |id: i32, label: &str| tray::Entry { id, label: label.into(), enabled: true, separator: false, toggle: None, depth: 0 };
         let sep = || tray::Entry { id: 0, label: String::new(), enabled: false, separator: true, toggle: None, depth: 0 };
         let mut entries = vec![tray::Entry { id: menu::W_HEAD, label: format!("app:{}\t{}\u{1f}{}", app.icon, app.id, app.name), enabled: false, separator: false, toggle: None, depth: 0 }];
@@ -14923,12 +14408,7 @@ impl App {
             }
             menu::A_CLOSE => {
                 for w in &a.wins {
-                    if hypr::here() { hypr::close_window(*w); }
-                    else if mango::here() { mango::close_window(*w); }
-                    else if drift::here() { drift::close_window(*w); }
-                    else if umbriel::here() { umbriel::close_window(*w); }
-                    else if sway::here() { sway::close_window(*w); }
-                    else { crate::reap::bg(std::process::Command::new("niri").args(["msg", "action", "close-window", "--id", &w.to_string()]).spawn()); }
+                    if umbriel::here() { umbriel::close_window(*w); }
                 }
             }
             // (not asked to close: its programs ended, as a task manager's End task)
@@ -15260,7 +14740,7 @@ impl App {
         };
         let icons = icons::Icons::new(&self.painter.colors.text_hex);
         let base = apps.len();
-        self.launcher = Some(LauncherWin { p, kind, icons, apps, results, query: String::new(), sel: 0, top: 0, glide: draw::Glide::default(), fav_glide: draw::Glide::default(), ptr: None, hover: None, rows: Vec::new(), start, lay, base, emojis: None, keyed: false, then: None });
+        self.launcher = Some(LauncherWin { p, kind, icons, apps, results, query: String::new(), sel: 0, top: 0, glide: draw::Glide::default(), fav_glide: draw::Glide::default(), ptr: None, hover: None, rows: Vec::new(), start, lay, base, emojis: None, keyed: false });
         // (the apps' icons loaded a few at a time while it's open, 2 ms each 8 ms: scrolled to rows
         // not shown yet, their icons were read and drawn then, a 7-20 ms frame)
         if kind == launcher::Kind::Apps {
@@ -15299,13 +14779,9 @@ impl App {
         l.p.first_draw();
         let progress = l.p.progress(150.0, 110.0);
         if l.p.closing.is_some() && progress <= 0.0 {
-            let then = l.then.take();
             l.p.gone();
             self.launcher = None;
             self.painter.emoji_font(false);
-            // (the window picked in it, on Hyprland: now that the list has let the keyboard go)
-            // (a moment after: the list's end has to reach Hyprland before the command does)
-            if let Some(e) = then { std::thread::spawn(move || { std::thread::sleep(Duration::from_millis(40)); launcher::launch(&e); }); }
             #[cfg(target_env = "gnu")]
             unsafe { libc::malloc_trim(0); }
             return;
@@ -15473,7 +14949,7 @@ impl App {
                 // (the power list's sleep, log out, restart and off: the goodbye first, as the
                 // control center's buttons have it; picked here they happened at once)
                 if let Some(act) = picked.as_ref().and_then(|e| bye_action(l.kind, e)) { self.close_launcher(); self.goodbye_start(act); return; }
-                let lock = picked.is_some_and(|e| { if l.lay.is_some() || l.start.is_some() { launcher::count_launch(&e); } launch_or_after(l, e) });
+                let lock = picked.is_some_and(|e| { if l.lay.is_some() || l.start.is_some() { launcher::count_launch(&e); } launcher::launch(&e) });
                 self.close_launcher();
                 if lock { self.lock_now(); }
                 return;
@@ -15659,7 +15135,7 @@ impl App {
         // (Desktop mode: like the menus on the sides, only if asked for)
         if self.desk() && !sp.in_desk { return false; }
         if !sp.over_fullscreen && self.quick_fullscreen(name) { return false; }
-        if sp.empty_only && self.niri.workspaces.iter().any(|w| w.output.as_deref() == Some(name) && w.active && w.has_windows) { return false; }
+        if sp.empty_only && self.wm.workspaces.iter().any(|w| w.output.as_deref() == Some(name) && w.active && w.has_windows) { return false; }
         true
     }
 
@@ -15667,18 +15143,14 @@ impl App {
     /// what the shell knows of the windows, not a program run as each one arrives (on niri that
     /// asked `niri msg` for a field it doesn't have, so it was never fullscreen)
     fn fullscreen_now(&self) -> bool {
-        if hypr::here() { return fullscreen_now(); }
-        if mango::here() { return mango::fullscreen_now(); }
-        if drift::here() { return drift::fullscreen_now(); }
         if umbriel::here() { return umbriel::fullscreen_now(); }
-        if sway::here() { return sway::fullscreen_now(); }
         self.bars.iter().any(|b| self.quick_fullscreen(&b.name))
     }
 
     /// a window covers this whole screen (fullscreen) on its workspace now
     fn quick_fullscreen(&self, name: &str) -> bool {
         let Some(size) = self.bars.iter().find(|b| b.name == name).map(|b| b.wall.size) else { return false };
-        self.niri.covers(name, size.0 as f64, size.1 as f64) || umbriel::fullscreen_on(name)
+        self.wm.covers(name, size.0 as f64, size.1 as f64) || umbriel::fullscreen_on(name)
     }
 
     /// each screen's strips as the settings say (made, or let go of)
@@ -16279,14 +15751,6 @@ impl App {
             if vertical { b.layer.set_size(n, 0); } else { b.layer.set_size(0, n); }
             let bytes = (n as f32 * long_s * 4.0) as usize * (b.scale * b.scale) as usize * 2;
             if b.pool.len() < bytes { let _ = b.pool.resize(bytes); }
-            // (Hyprland: the new size goes with the picture drawn for it, in one commit. Sent on
-            // its own, the picture it had was shown stretched to the new size until the next came:
-            // the bar pulled out sideways each time it opened a tool or folded back)
-            if size_with_picture() {
-                b.size = if vertical { (n, b.size.1) } else { (b.size.0, n) };
-                self.draw_quick(qi);
-                return;
-            }
             b.layer.commit();
             b.configured = false;
             return;
@@ -16853,7 +16317,7 @@ impl App {
             // a new size: drawn once the compositor says it's taken
             p.height = height;
             p.layer.set_size(notify::width(), height);
-            if !(p.configured && size_with_picture()) { p.configured = false; p.layer.commit(); return; }
+            p.configured = false; p.layer.commit(); return;
         }
         if !p.configured { return; }
         let sc = p.scale;
@@ -17288,12 +16752,9 @@ impl OutputHandler for App {
     fn output_state(&mut self) -> &mut OutputState { &mut self.outputs }
     fn new_output(&mut self, _: &Connection, qh: &QueueHandle<Self>, output: wl_output::WlOutput) {
         self.add_bar(qh, output.clone());
-        prefs::mango_settle_soon();
         // (a monitor plugged in or switched on: its brightness as you'd set it, once it answers.
         // Not for the first ones, at the start: the worker does those itself)
         if self.ticks > 0 { let _ = self.bright.send(bright::Ask::Restore); }
-        // (a screen plugged in after the start: a layout saved for it on another desktop (#669))
-        if self.ticks > 12 { std::thread::spawn(|| { std::thread::sleep(std::time::Duration::from_secs(3)); carry::screens_added(); }); }
         if let Some(l) = &mut self.lock {
             if let Some(session) = &l.session {
                 let scale = self.outputs.info(&output).map(|i| i.scale_factor).unwrap_or(1).max(1);
@@ -17397,12 +16858,6 @@ fn blur_shape_of((join, size, zoom): (Option<joined::Join>, (u32, u32), f32), (x
 /// draw::anim_box), and the whole menu's once it's open
 /// the control center to `ww` × `want`: its height gliding there (the surface as tall as the
 /// taller meanwhile, the panel in its middle), or at once (another width, or nothing shown yet)
-/// Whether a surface's new size goes with its next picture, in one commit. On Hyprland a surface
-/// told to be another size shows the picture it has stretched to that size until the next one
-/// comes: a frame of the menu pulled out of shape each time it changed size (the control center
-/// going to another tab, the dock getting an app). There the size is only said, and the picture
-/// drawn right after carries it; elsewhere it's sent and drawn once the compositor answers.
-fn size_with_picture() -> bool { hypr::here() }
 
 /// how long until just after the wall clock's next second (8 ms past it)
 fn until_next_second() -> Duration {
@@ -17410,8 +16865,6 @@ fn until_next_second() -> Duration {
     Duration::from_millis(1000 - ms + 8)
 }
 
-/// a menu's surface made another size: true when it's to be drawn now (see size_with_picture),
-/// else it's drawn once it's configured
 /// a menu placed at `top` on the screen, `h` tall: in the top half it hangs from its top edge
 /// (grows and shrinks downward), else it rests on its bottom edge (the bar under it)
 fn notes_hang_top(screen: (u32, u32), top: i32, h: u32) -> bool { top + h as i32 / 2 < screen.1 as i32 / 2 }
@@ -17454,7 +16907,6 @@ fn side_sheet_follow(sheet: &mut Option<SideSheetWin>, compositor: &CompositorSt
 fn panel_size(p: &mut Panel, size: (u32, u32)) -> bool {
     p.size = size;
     p.layer.set_size(size.0, size.1);
-    if p.configured && size_with_picture() { return true; }
     p.configured = false;
     p.layer.commit();
     false
@@ -17827,10 +17279,6 @@ impl LayerShellHandler for App {
             if &w.p.cover == layer { fill_cover(&mut w.p, &c); return; }
             if &w.p.layer == layer { w.p.configured = true; set_blur(&mut w.p, &self.compositor, 22); self.draw_appimages(); return; }
         }
-        if let Some(p) = &mut self.preview_win {
-            if &p.cover == layer { fill_cover(p, &c); return; }
-            if &p.layer == layer { p.configured = true; self.draw_preview(); return; }
-        }
         if let Some(w) = &mut self.polkit_win {
             if &w.p.cover == layer { fill_cover(&mut w.p, &c); return; }
             if &w.p.layer == layer { w.p.configured = true; set_blur(&mut w.p, &self.compositor, 18); self.draw_polkit(); return; }
@@ -17842,10 +17290,6 @@ impl LayerShellHandler for App {
         if let Some(n) = &mut self.peek {
             if &n.p.cover == layer { fill_cover(&mut n.p, &c); return; }
             if &n.p.layer == layer { n.p.configured = true; set_blur(&mut n.p, &self.compositor, 18); self.draw_peek(); return; }
-        }
-        if let Some(n) = &mut self.winmenu {
-            if &n.p.cover == layer { fill_cover(&mut n.p, &c); return; }
-            if &n.p.layer == layer { n.p.configured = true; set_blur(&mut n.p, &self.compositor, 16); self.draw_winmenu(); return; }
         }
         if let Some(n) = &mut self.sysdrop {
             if &n.p.cover == layer { fill_cover(&mut n.p, &c); return; }
@@ -17909,11 +17353,9 @@ impl SeatHandler for App {
 }
 
 impl KeyboardHandler for App {
-    fn enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, s: &wl_surface::WlSurface, _: u32, _: &[u32], _: &[Keysym]) { self.kb_on = Some(s.clone()); if self.icon_has_keys(s) { self.icon_keys_here(); } }
+    fn enter(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, s: &wl_surface::WlSurface, _: u32, _: &[u32], _: &[Keysym]) { self.kb_on = Some(s.clone()); }
     fn leave(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_keyboard::WlKeyboard, s: &wl_surface::WlSurface, _: u32) {
         if self.kb_on.as_ref() == Some(s) { self.kb_on = None; }
-        // (the keyboard gone from the icon that had it, to a window or a menu: it doesn't keep asking)
-        if self.icon_has_keys(s) { self.icon_keys_off(); }
         // (Settings recording a shortcut's keys, the keyboard gone (a shortcut the desktop kept ran,
         // its menu took the keys): it stops, so what's typed next isn't taken for the keys)
         if self.settings_win.as_mut().is_some_and(|w| w.p.layer.wl_surface() == s && w.st.rec_focus_lost()) { self.draw_settings(); }
@@ -17931,7 +17373,6 @@ impl KeyboardHandler for App {
         self.ctrl = m.ctrl; self.mods4 = [m.logo, m.ctrl, m.alt, m.shift];
         // (DriftWM keeps a key it has a shortcut on even while Settings records: only the modifiers
         // come through, said on the row)
-        if crate::drift::here() && self.settings_win.as_mut().is_some_and(|w| w.st.rec_mods(self.mods4)) { self.draw_settings(); }
         // (Alt+Tab's card has the keyboard and Alt is let go: the window picked. Said right after
         // the keyboard comes to it too, so Alt let go before the card was there isn't missed)
         if !m.alt && self.alt_has_keys() { self.alt_done(); }
@@ -18042,8 +17483,6 @@ impl smithay_client_toolkit::seat::relative_pointer::RelativePointerHandler for 
 
 impl App {
     fn pointer_frame_all(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &wl_pointer::WlPointer, events: &[PointerEvent]) {
-        // (Hyprland: a menu opened or closed by this, its window bindings off or back at once)
-        let _menus_before = self.menus_open();
         // (a left click on something that can be clicked: "click", if what it did had no sound of
         // its own; most menus had none at all)
         let (sounds_before, mut clicked) = (sounds::asked(), false);
@@ -18052,31 +17491,14 @@ impl App {
         let mut jig_kick: Option<wl_surface::WlSurface> = None;
         // (on a menu shown smaller than it's drawn: where the pointer is on it as drawn)
         let scaled: Vec<PointerEvent>;
-        // (Hyprland, a window under the pointer gone (minimised from the taskbar): the pointer
-        // "enters" the surface it never left at -1,-1, and a click without moving came there too,
-        // on nothing. Where it last really was on that surface instead)
-        // (Only that: exactly -1,-1, on Hyprland, and not while the pointer moves. It was any place
-        // up and left of the surface, and a held button keeps the pointer with its surface past
-        // the edges: an icon, a slider or a widget dragged up and to the left stopped following
-        // at its surface's corner, and jumped once the pointer came back down or right)
-        let off = |e: &PointerEvent| crate::hypr::here() && !matches!(e.kind, PointerEventKind::Motion { .. }) && (e.position.0 + 1.0).abs() < 0.01 && (e.position.1 + 1.0).abs() < 0.01;
-        // (kept through a leave: Hyprland leaves and enters again at -1,-1 as the focus changes)
-        let fix = events.iter().any(|e| off(e) && self.ptr_last.contains_key(&e.surface.id()));
-        let events = if self.zooms.is_empty() && !fix { events } else {
+        let events = if self.zooms.is_empty() { events } else {
             scaled = events.iter().map(|e| {
                 let mut e = e.clone();
-                if off(&e) { if let Some(p) = self.ptr_last.get(&e.surface.id()) { e.position = *p; } }
                 if let Some(z) = self.zooms.iter().find(|z| z.0 == e.surface) { e.position = (e.position.0 / z.1, e.position.1 / z.1); }
                 e
             }).collect();
             &scaled[..]
         };
-        for e in events {
-            if e.position.0 >= 0.0 && e.position.1 >= 0.0 && !matches!(e.kind, PointerEventKind::Leave { .. }) {
-                if self.ptr_last.len() > 64 { self.ptr_last.clear(); }
-                self.ptr_last.insert(e.surface.id(), e.position);
-            }
-        }
         for e in events {
             match e.kind {
                 PointerEventKind::Enter { serial } => { self.cursor_serial = serial; self.cursor_now = None; self.cursor_for(&e.surface.id(), e.position.0, e.position.1); }
@@ -18319,29 +17741,6 @@ impl App {
             // (Super + drag: a menu moved, and kept there; Super + double-click: back in the middle)
             if self.menu_move(e) { continue; }
             // (the capture menu: it has every screen and every click while it's up)
-            // (a window's menu: a click outside closes it)
-            if self.winmenu.as_ref().is_some_and(|w| w.p.cover.wl_surface().id() == id) {
-                if let PointerEventKind::Press { .. } = e.kind { if let Some(mut w) = self.winmenu.take() { w.p.gone(); } }
-                continue;
-            }
-            if self.winmenu.as_ref().is_some_and(|w| w.p.layer.wl_surface().id() == id) {
-                let (x, y) = (e.position.0 as f32, e.position.1 as f32);
-                let hit = self.winmenu.as_ref().and_then(|w| w.hits.iter().position(|h| x >= h.0 && x <= h.0 + h.2 && y >= h.1 && y <= h.1 + h.3));
-                match e.kind {
-                    PointerEventKind::Press { button: 0x110, .. } => {
-                        if let Some(i) = hit {
-                            if let Some(mut w) = self.winmenu.take() { let (_, _, _, _, act, arg) = w.hits[i]; let addr = w.m.addr.clone(); w.p.gone(); hyprdesk::act(act, &addr, arg); }
-                        }
-                    }
-                    PointerEventKind::Motion { .. } => {
-                        // (the workspace numbers' hover is their own: 100 + n)
-                        let hv = hit.map(|i| { let h = &self.winmenu.as_ref().unwrap().hits[i]; if h.4 == "ws" { 100 + h.5 as usize } else { i } });
-                        if let Some(w) = &mut self.winmenu { if w.hover != hv { w.hover = hv; self.draw_winmenu(); } }
-                    }
-                    _ => {}
-                }
-                continue;
-            }
             if self.alt_win.as_ref().is_some_and(|a| a.layer.wl_surface().id() == id) {
                 if let PointerEventKind::Press { button: 0x110, .. } = e.kind {
                     let (x, y) = (e.position.0 as f32, e.position.1 as f32);
@@ -18739,7 +18138,7 @@ impl App {
                                 if self.pin_pick { self.close_launcher(); if let Some(e) = picked { self.pin_entry(&e); } continue; }
                                 if let Some(act) = picked.as_ref().and_then(|e| self.launcher.as_ref().and_then(|l| bye_action(l.kind, e))) { self.close_launcher(); self.goodbye_start(act); continue; }
                                 let shell_page = self.launcher.as_ref().is_some_and(|l| l.lay.is_some());
-                                let lock = picked.is_some_and(|e| { if shell_page { launcher::count_launch(&e); } match self.launcher.as_mut() { Some(l) => launch_or_after(l, e), None => launcher::launch(&e) } });
+                                let lock = picked.is_some_and(|e| { if shell_page { launcher::count_launch(&e); } launcher::launch(&e) });
                                 self.close_launcher();
                                 if lock { self.lock_now(); }
                             }
@@ -18854,7 +18253,7 @@ impl App {
                             if let Some(i) = self.bars.iter().position(|b| b.dock.as_ref().is_some_and(|d| d.layer.wl_surface().id() == id)) { self.open_playpop_dock(i); continue; }
                         }
                         match found {
-                            Some((desk::Hit::Workspace(wid), _)) => { island::ws_tap(wid); if hypr::here() { hypr::focus_workspace(wid) } else if mango::here() { mango::focus_workspace(wid) } else if drift::here() { drift::focus_workspace(wid) } else if umbriel::here() { umbriel::focus_workspace(wid) } else if sway::here() { sway::focus_workspace(wid) } else { niri::focus_workspace(wid) } }
+                            Some((desk::Hit::Workspace(wid), _)) => { island::ws_tap(wid); if umbriel::here() { umbriel::focus_workspace(wid) } }
                             Some((desk::Hit::Clock, out)) => self.bar_page(&out, 4),
                             Some((desk::Hit::Net, out)) => { self.bar_page(&out, 5); if let Some(h) = &mut self.hub { if h.net.tab == 2 { h.net.to_tab(0); } } self.draw_hub(); }
                             Some((desk::Hit::Bt, out)) => { self.bar_page(&out, 5); if let Some(h) = &mut self.hub { h.net.to_tab(2); } self.draw_hub(); }
@@ -18901,12 +18300,7 @@ impl App {
                             Some((desk::Hit::Shuffle, _)) => { let sc: Vec<String> = self.bars.iter().map(|b| b.name.clone()).collect(); self.playlist.next_now(&sc); }
                             Some((desk::Hit::Title, out)) => self.toggle_launcher(&out, launcher::Kind::Windows),
                             Some((desk::Hit::Keyboard, _)) => {
-                                if mango::here() { mango::next_layout(); }
-                                else if drift::here() { drift::next_layout(); }
-                                else if umbriel::here() { umbriel::next_layout(); }
-                                else if sway::here() { sway::next_layout(); }
-                                else if hypr::here() { crate::reap::bg(std::process::Command::new("hyprctl").args(["switchxkblayout", "all", "next"]).stdout(std::process::Stdio::null()).spawn()); }
-                                else { crate::reap::bg(std::process::Command::new("niri").args(["msg", "action", "switch-layout", "next"]).spawn()); }
+                                if umbriel::here() { umbriel::next_layout(); }
                             }
                             Some((desk::Hit::Gaming, out)) => self.bar_page(&out, 3),
                             // (a click beside the apps while arranging: done)
@@ -19163,10 +18557,10 @@ impl App {
                     let sp = island::Spec::load();
                     match found {
                         Some((desk::Hit::Workspace(_), screen)) if sp.on("ws.scroll", true) => {
-                            let l: Vec<&niri::Workspace> = self.niri.workspaces.iter().filter(|w| w.output.as_deref() == Some(screen.as_str())).collect();
+                            let l: Vec<&wm::Workspace> = self.wm.workspaces.iter().filter(|w| w.output.as_deref() == Some(screen.as_str())).collect();
                             if let Some(i) = l.iter().position(|w| w.active) {
                                 let to = i as i64 + if up { -1 } else { 1 };
-                                if to >= 0 && (to as usize) < l.len() { let wid = l[to as usize].id; if hypr::here() { hypr::focus_workspace(wid) } else if mango::here() { mango::focus_workspace(wid) } else if drift::here() { drift::focus_workspace(wid) } else if umbriel::here() { umbriel::focus_workspace(wid) } else if sway::here() { sway::focus_workspace(wid) } else { niri::focus_workspace(wid) } }
+                                if to >= 0 && (to as usize) < l.len() { let wid = l[to as usize].id; if umbriel::here() { umbriel::focus_workspace(wid) } }
                             }
                         }
                         Some((desk::Hit::Sound, _)) if sp.on("sound.scroll", true) => {
@@ -19337,7 +18731,6 @@ impl App {
             }
         }
         if clicked { sounds::click_if_quiet(sounds_before); }
-        if hypr::here() && self.menus_open() != _menus_before { let want = self.menus_open(); self.hypr_mouse.tick(want); }
     }
 }
 
@@ -19757,87 +19150,24 @@ fn battery_now() -> Option<(f32, bool)> {
 
 /// a window brought to the front, whatever the desktop (Alt+Tab's pick)
 fn focus_any(id: u64) {
-    if hypr::here() { hypr::focus_window(id); }
-    else if mango::here() { mango::focus_window(id); }
-    else if drift::here() { drift::focus_window(id); }
-    else if umbriel::here() { umbriel::focus_window(id); }
-    else if sway::here() { sway::focus_window(id); }
-    else { crate::reap::bg(std::process::Command::new("niri").args(["msg", "action", "focus-window", "--id", &id.to_string()]).spawn()); }
+    if umbriel::here() { umbriel::focus_window(id); }
 }
 
-/// A thing picked in the launcher: done now. But a window picked on Hyprland (Super+Tab's list) is
-/// gone to once the list has closed. Asked while the list still holds the keyboard, Hyprland
-/// shows the window's workspace and can't give it the keyboard; then the list closes, Hyprland
-/// hands the keyboard back to the window you were in, and you're on the workspace you came from:
-/// picking a window on another workspace did nothing (#33)
 /// a pick in the power list that says goodbye first: its action's word (Lock: none, it locks)
 fn bye_action(kind: launcher::Kind, e: &launcher::Entry) -> Option<&'static str> {
     if kind != launcher::Kind::Power { return None; }
     match e.name.as_str() { "Suspend" => Some("suspend"), "Log out" => Some("logout"), "Restart" => Some("reboot"), "Shut down" => Some("poweroff"), _ => None }
 }
 
-fn launch_or_after(l: &mut LauncherWin, e: launcher::Entry) -> bool {
-    if hypr::here() && l.kind == launcher::Kind::Windows && matches!(e.act, launcher::Do::Cmd(_)) { l.then = Some(e); return false; }
-    launcher::launch(&e)
-}
-
 /// a key typed in one of Parallax's fields: its sound (printable keys, and Backspace/Delete)
-/// niri: neither Hyprland nor mango (niri's own commands, its Desktop mode windows, its outputs)
-/// the compositor animates a workspace switch itself (Hyprland, mango): the shell only draws light
-/// over it. On niri the switch can be at once, with the wallpaper over it taken away by the effect
-fn ws_own() -> bool { hypr::here() || mango::here() || drift::here() || sway::here() || umbriel::here() }
 thread_local! {
     /// screenshots sent to the editor while it had work in it: opened one by one as it closes
     static EDIT_WAITING: std::cell::RefCell<std::collections::VecDeque<(String, String)>> = const { std::cell::RefCell::new(std::collections::VecDeque::new()) };
 }
 
-pub(crate) fn niri_here() -> bool { !hypr::here() && !mango::here() && !drift::here() && !sway::here() && !umbriel::here() }
-
 fn key_sound(e: &KeyEvent, mods: bool) {
     if matches!(e.keysym, Keysym::BackSpace | Keysym::Delete) { sounds::key(true); }
     else if !mods && e.utf8.as_deref().is_some_and(|t| t.chars().next().is_some_and(|c| !c.is_control())) { sounds::key(false); }
-}
-
-/// Hyprland: whether the focused window is fullscreen (hyprctl says it outright)
-fn fullscreen_now() -> bool {
-    std::process::Command::new("hyprctl").args(["activewindow", "-j"]).output().ok().and_then(|o| serde_json::from_slice::<serde_json::Value>(&o.stdout).ok())
-        .is_some_and(|w| w["fullscreen"].as_i64().unwrap_or(0) > 0 || w["fullscreen"].as_bool() == Some(true))
-}
-
-// ── Hyprland's toplevels: each window's identifier, by its address (Alt+Tab's pictures) ──
-struct TlList;
-struct TlHandle;
-struct TlMapMgr;
-struct TlMapping(String);
-use wayland_protocols::ext::foreign_toplevel_list::v1::client::{ext_foreign_toplevel_handle_v1 as tl_handle, ext_foreign_toplevel_list_v1 as tl_list};
-use hyprmap::client::{hyprland_toplevel_mapping_manager_v1 as tl_mapmgr, hyprland_toplevel_window_mapping_handle_v1 as tl_mapping};
-impl smithay_client_toolkit::dispatch2::Dispatch2<tl_list::ExtForeignToplevelListV1, App> for TlList {
-    fn event(&self, _: &mut App, _: &tl_list::ExtForeignToplevelListV1, _: tl_list::Event, _: &Connection, _: &QueueHandle<App>) {}
-    fn event_created_child(_: u16, qh: &QueueHandle<App>) -> std::sync::Arc<dyn wayland_client::backend::ObjectData> { qh.make_data::<tl_handle::ExtForeignToplevelHandleV1, TlHandle>(TlHandle) }
-}
-impl smithay_client_toolkit::dispatch2::Dispatch2<tl_handle::ExtForeignToplevelHandleV1, App> for TlHandle {
-    fn event(&self, app: &mut App, h: &tl_handle::ExtForeignToplevelHandleV1, e: tl_handle::Event, _: &Connection, qh: &QueueHandle<App>) {
-        match e {
-            tl_handle::Event::Identifier { identifier } => {
-                app.tl_ids.insert(h.id().protocol_id(), identifier.clone());
-                if let Some(m) = &app.tl_map { m.get_window_for_toplevel(h, qh, TlMapping(identifier)); }
-            }
-            tl_handle::Event::Closed => {
-                if let Some(ident) = app.tl_ids.remove(&h.id().protocol_id()) { app.tl_addr.retain(|_, v| *v != ident); }
-                h.destroy();
-            }
-            _ => {}
-        }
-    }
-}
-impl smithay_client_toolkit::dispatch2::Dispatch2<tl_mapmgr::HyprlandToplevelMappingManagerV1, App> for TlMapMgr {
-    fn event(&self, _: &mut App, _: &tl_mapmgr::HyprlandToplevelMappingManagerV1, _: tl_mapmgr::Event, _: &Connection, _: &QueueHandle<App>) {}
-}
-impl smithay_client_toolkit::dispatch2::Dispatch2<tl_mapping::HyprlandToplevelWindowMappingHandleV1, App> for TlMapping {
-    fn event(&self, app: &mut App, m: &tl_mapping::HyprlandToplevelWindowMappingHandleV1, e: tl_mapping::Event, _: &Connection, _: &QueueHandle<App>) {
-        if let tl_mapping::Event::WindowAddress { address_hi, address } = e { app.tl_addr.insert(((address_hi as u64) << 32) | address as u64, self.0.clone()); }
-        m.destroy();
-    }
 }
 
 /// a frame on screen, for pacing (App::hold)

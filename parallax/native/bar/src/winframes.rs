@@ -4,7 +4,7 @@
 //! middle of each side. Royal: gold rails with beads between them, scrolls at the corners and a
 //! shell at each side's middle. Neon: glowing lines in your accent colour, brackets at the corners.
 //!
-//! The windows are the compositor's (niri::State, which Hyprland's and mango's state are read into);
+//! The windows are the compositor's (wm::State, which Hyprland's and mango's state are read into);
 //! a window's frame is drawn once for its size and kept (four strips, its middle is under the
 //! window anyway), only put where the window is when it moves. What sticks out between windows is
 //! under the next window: the frames are under every window.
@@ -25,8 +25,6 @@ impl Theme {
     }
 }
 
-/// the gaps a theme wants, between windows and round them (logical px): its rails clear of the next window
-pub fn room(t: Theme) -> (i64, i64) { match t { Theme::Gothic => (26, 44), Theme::Royal => (24, 40), Theme::Neon => (18, 30) } }
 
 /// the shell's own things framed too, besides its Settings and AppImages windows (set apart)
 pub fn shell_on(what: &str) -> bool { crate::settings::get(&format!("windows.frame{what}")).as_bool() == Some(true) }

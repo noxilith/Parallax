@@ -69,11 +69,7 @@ fn read() -> Data {
         d.mic_muted = v.contains("MUTED");
     }
     d.profile = profile_get();
-    d.layout = if crate::hypr::here() {
-        run("hyprctl", &["devices", "-j"]).and_then(|s| serde_json::from_str::<serde_json::Value>(&s).ok())
-            .and_then(|v| v["keyboards"].as_array()?.iter().find(|k| k["main"].as_bool() == Some(true)).or(v["keyboards"].as_array()?.first()).and_then(|k| k["active_keymap"].as_str().map(String::from)))
-            .unwrap_or_default()
-    } else {
+    d.layout = {
         // (niri's: from its event stream, in the app)
         String::new()
     };

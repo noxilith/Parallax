@@ -11,18 +11,17 @@ pub type Screen = (String, u32, u32);
 /// see settings::rehearsing): set once, before a theme goes on
 pub static PRETEND: std::sync::OnceLock<Vec<Screen>> = std::sync::OnceLock::new();
 
-/// this PC's screens, the main one first, then left to right
+/// this PC's screens, left to right
 pub fn screens_here() -> Vec<Screen> {
     if let Some(l) = PRETEND.get() { return l.clone(); }
     let v = crate::prefs::outputs();
-    let main = crate::prefs::main_screen();
-    let mut l: Vec<(bool, i64, Screen)> = v.as_object().into_iter().flatten().filter(|(_, o)| !o["logical"].is_null()).filter_map(|(n, o)| {
+    let mut l: Vec<(i64, Screen)> = v.as_object().into_iter().flatten().filter(|(_, o)| !o["logical"].is_null()).filter_map(|(n, o)| {
         let g = &o["logical"];
         let size = |k: &str| g[k].as_f64().filter(|x| *x > 0.0).map(|x| x.round() as u32);
-        Some((main.as_deref() != Some(n.as_str()), g["x"].as_f64().unwrap_or(0.0) as i64, (n.clone(), size("width")?, size("height")?)))
+        Some((g["x"].as_f64().unwrap_or(0.0) as i64, (n.clone(), size("width")?, size("height")?)))
     }).collect();
     l.sort();
-    l.into_iter().map(|x| x.2).collect()
+    l.into_iter().map(|x| x.1).collect()
 }
 
 /// the screens a profile was made on: as it says, else those its widgets name (the one with the

@@ -2248,7 +2248,7 @@ fn gaming(p: &mut Painter, pm: &mut PixmapMut, y0: f32, s: f32, v: &View, mo: &m
         p.text_k(pm, &t, lx * s, ty * s, 13.0 * s, text, 0);
         // ("(Hyprland's too)" only on Hyprland: cut off the translated words' last bracket elsewhere)
         let dt = crate::i18n::tr(d);
-        let dt = if d.ends_with("(Hyprland's too)") && !crate::hypr::here() { dt.rfind(" (").filter(|_| dt.ends_with(')')).map_or(dt, |i| &dt[..i]) } else { dt };
+        let dt = if d.ends_with("(Hyprland's too)") { dt.rfind(" (").filter(|_| dt.ends_with(')')).map_or(dt, |i| &dt[..i]) } else { dt };
         let dt = p.fit(dt, 10.5 * s, 0, (rx - lx - 60.0) * s);
         p.text_k(pm, &dt, lx * s, (ty + 18.0) * s, 10.5 * s, sub, 0);
         let on = [g.overlay, g.lean, g.hide_island][i];

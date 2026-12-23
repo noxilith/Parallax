@@ -105,7 +105,7 @@ pub fn desc(page: &str, title: &str, v: &Value) -> Option<String> {
         ("About", "Experimental features") => if on(v, "experimental.enabled", false) { "On: Desktop mode is in Settings → Desktop. Turning this off turns Desktop mode off too".into() } else { "Things still being made, like Desktop mode (a taskbar, a start menu and floating windows)".into() },
         ("Appearance", "Font") => crate::i18n::trf("Used everywhere in the shell{}. + adds fonts from files", &[&(if word(v, "theme.font", "").is_empty() { format!(" ({})", crate::i18n::trf("the style's own, {}", &[&crate::draw::style_value("font").as_str().unwrap_or("JetBrains Mono")])) } else { String::new() })]),
         ("Appearance", "Icons") => { let now = themes_now().icon_theme; crate::i18n::trf("The icon pack apps and the shell use{}. The shell restarts for a moment to load a new one. + adds one from a folder", &[&(if now.is_empty() { String::new() } else { format!(" ({})", crate::i18n::trf("now {}", &[&now])) })]) }
-        ("Appearance", "Cursor") => { let now = themes_now().cursor_theme; crate::i18n::trf("Theme and size, for {} and apps{}. + adds one from a folder", &[&(if crate::hypr::here() { "Hyprland" } else if crate::mango::here() { "mango" } else { "niri" }), &(if now.is_empty() { String::new() } else { format!(" ({})", crate::i18n::trf("now {}", &[&now])) })]) }
+        ("Appearance", "Cursor") => { let now = themes_now().cursor_theme; crate::i18n::trf("Theme and size, for {} and apps{}. + adds one from a folder", &[&"Umbriel", &(if now.is_empty() { String::new() } else { format!(" ({})", crate::i18n::trf("now {}", &[&now])) })]) }
         ("Animations", "Speed") => { let x = num(v, "theme.animSpeed", 1.0); if (x - 1.0).abs() < 1e-9 { "1 × is normal. Higher is faster, lower is slower".into() } else { crate::i18n::trf("Animations take {} × as long as normal ({})", &[&(times(x)), &(if x > 1.0 { "faster" } else { "slower" })]) } }
         ("Wallpaper", "Pick a wallpaper") => crate::i18n::trf("{} pictures and videos, for every screen", &[&crate::wallpick::list().len()]),
         ("Styles", "Edit colours") => {
@@ -595,10 +595,10 @@ vk=$($T vulkaninfo --summary 2>/dev/null | sed -n 's/^[[:space:]]*deviceName *= 
 [ -n "$vk" ] && gpu=$vk
 echo "cpu=$cpu"; echo "threads=$n"; echo "mem=$mem"; echo "gpu=$gpu"; echo "host=$host"; echo "board=$board"; echo "boot=$boot"
 for b in $DESK_BIN; do command -v "$b" >/dev/null 2>&1 || continue
-  case $b in hyprctl) v=$(hyprctl version 2>/dev/null | head -1);; mango) v=$(mango -v 2>&1 | head -1);; *) v=$($b --version 2>/dev/null | head -1);; esac
+  v=$($b --version 2>/dev/null | head -1)
   echo "desk=$v"; break; done"#;
         let desk = wm_key();
-        let bins = match desk { "hyprland" => "hyprctl Hyprland", "mango" => "mango", "driftwm" => "driftwm", "umbriel" => "umbriel", "bedrock" => "bedrock", "sway" => "sway", _ => "niri" };
+        let bins = "umbriel";
         let out = std::process::Command::new("sh").args(["-c", cmd]).env("DESK_BIN", bins).output().map(|o| String::from_utf8_lossy(&o.stdout).to_string()).unwrap_or_default();
         let mut info: std::collections::HashMap<String, String> = out.lines().filter_map(|l| l.split_once('=')).map(|(k, v)| (k.to_string(), v.trim().to_string())).collect();
         tidy_specs(&mut info, desk);
@@ -706,24 +706,14 @@ fn wordmark(pm: &mut PixmapMut, x: f32, y: f32, cw: f32, top: tiny_skia::Color, 
 /// one block's height in the About card's band (side by side: the band's; stacked: each's)
 fn band_one(side: bool, band: f32) -> f32 { if side { band } else { 44.0 } }
 
-/// the window manager running: its key (Bedrock answers as Umbriel: it's told apart first)
-pub(crate) fn wm_key() -> &'static str {
-    if crate::umbriel::bedrock() { "bedrock" } else { crate::winalpha::desktop() }
-}
-pub(crate) fn wm_name(key: &str) -> &'static str {
-    match key { "hyprland" => "Hyprland", "mango" => "mango", "driftwm" => "DriftWM", "umbriel" => "Umbriel", "bedrock" => "Bedrock", "sway" => "Sway", _ => "niri" }
-}
-/// Parallax's logo and each window manager's, as the website shows them
+/// the window manager running: its key
+pub(crate) fn wm_key() -> &'static str { "umbriel" }
+pub(crate) fn wm_name(_key: &str) -> &'static str { "Umbriel" }
+/// Parallax's logo and the window manager's
 fn logo_svg(key: &str) -> Option<&'static [u8]> {
     Some(match key {
         "parallax" => include_bytes!("../logos/parallax.svg"),
-        "niri" => include_bytes!("../logos/niri.svg"),
-        "hyprland" => include_bytes!("../logos/hyprland.svg"),
-        "sway" => include_bytes!("../logos/sway.svg"),
-        "mango" => include_bytes!("../logos/mango.svg"),
-        "driftwm" => include_bytes!("../logos/driftwm.svg"),
         "umbriel" => include_bytes!("../logos/umbriel.svg"),
-        "bedrock" => include_bytes!("../logos/bedrock.svg"),
         _ => return None,
     })
 }
@@ -2013,9 +2003,7 @@ pub fn themes_load(kind: &'static str) {
         if kind != "icons" {
             let l = list("cursors");
             // (the theme in use: Hyprland's, or niri's config)
-            let now = if crate::hypr::here() {
-                std::process::Command::new("sh").arg(dir.join("scripts/hypr_cursor.sh")).arg("read").output().map(|o| String::from_utf8_lossy(&o.stdout).split_whitespace().next().unwrap_or("").to_string()).unwrap_or_default()
-            } else {
+            let now = {
                 // (niri's config, or mango's: niri_read gives mango's cursor_theme in niri's shape)
                 crate::prefs::niri_read(&["cursor|xcursor-theme".to_string()]).get("cursor|xcursor-theme").and_then(|v| v.as_str().map(|t| t.trim_matches('"').to_string())).unwrap_or_default()
             };
@@ -2135,28 +2123,9 @@ pub struct Anim { pub mode: &'static str, pub damping: f64, pub stiffness: f64, 
 
 fn after<'a>(t: &'a str, key: &str) -> Option<&'a str> { t.find(key).map(|i| t[i + key.len()..].trim_start()) }
 fn lead_num(t: &str) -> Option<f64> { let e = t.find(|c: char| !(c.is_ascii_digit() || c == '.')).unwrap_or(t.len()); t[..e].parse().ok() }
-/// Bedrock's own for an animation not set in Settings: from config.toml's [look] animation_ms
-/// (400 ms when it has none), closing 6/10 of it on its curve; the cards showed niri's 150 ms (#299)
-fn bedrock_default(name: &str) -> Option<String> {
-    let mut sec = String::new();
-    let mut base = 400.0f64;
-    for l in std::fs::read_to_string(crate::prefs::main_screen_file().with_file_name("config.toml")).unwrap_or_default().lines() {
-        let l = l.split(" #").next().unwrap_or("").trim();
-        if let Some(n) = l.strip_prefix('[').and_then(|x| x.strip_suffix(']')) { sec = n.trim().to_string(); continue; }
-        if sec != "look" { continue; }
-        if let Some((k, x)) = l.split_once('=') { if k.trim() == "animation_ms" { if let Ok(n) = x.trim().parse::<f64>() { base = n.clamp(0.0, 2000.0); } } }
-    }
-    let spring = |ms: f64| if ms <= 0.0 { "{ off; }".to_string() } else { format!("{{ spring damping-ratio=1.0 stiffness={} epsilon=0.0001; }}", (10000.0 / ms).powi(2).round() as i64) };
-    match name {
-        "window-open" | "window-movement" | "window-resize" => Some(spring(base)),
-        "window-close" => Some(if base <= 0.0 { "{ off; }".into() } else { format!("{{ duration-ms {}; curve \"ease-out-cubic\"; }}", (base * 0.6).round() as i64) }),
-        _ => None,
-    }
-}
 
 /// an animation's own, not set in Settings: Bedrock's there, else niri's
 fn anim_default(name: &str) -> String {
-    if crate::umbriel::bedrock() { if let Some(d) = bedrock_default(name) { return d; } }
     ANIMS.iter().find(|a| a.0 == name).map_or("", |a| a.3).to_string()
 }
 
@@ -2207,19 +2176,9 @@ pub fn anim_change(key: &str, value: &Value, niri: &serde_json::Map<String, Valu
 /// changes waiting to go into niri's config (written a moment after the last one, as the page did)
 pub static ANIM_PENDING: std::sync::Mutex<Vec<(String, Option<String>)>> = std::sync::Mutex::new(Vec::new());
 pub static ANIM_GEN: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
-/// the window animations mango has (opening, closing, moving and resizing as one)
-pub const MANGO_ANIMS: &[&str] = &["window-open", "window-close", "window-movement"];
 
 pub fn anim_flush() {
     let list = ANIM_PENDING.lock().map(|mut l| std::mem::take(&mut *l)).unwrap_or_default();
-    if crate::mango::here() {
-        for (name, val) in list { crate::prefs::mango_anim(&name, val.as_deref()); }
-        return;
-    }
-    if crate::umbriel::bedrock() {
-        for (name, val) in list { crate::prefs::bedrock_anim(&name, val.as_deref()); }
-        return;
-    }
     let Some(d) = crate::helper::shell_dir() else { return };
     let nd = format!("{}/niri", std::env::var("XDG_CONFIG_HOME").unwrap_or_else(|_| format!("{}/.config", std::env::var("HOME").unwrap_or_default())));
     for (name, val) in list {
@@ -2233,7 +2192,7 @@ pub fn anim_flush() {
 /// the cards' rows: each animation's kind, then its numbers (the ones that apply are kept: `keep`)
 pub fn anim_rows() -> Vec<&'static crate::prefs::Row> {
     use crate::prefs::{intern, intern_row, Ctl, Lit, Row, Show};
-    const ON: Show = Show::All(&[Show::Niri, Show::NiriLacks("animations|off")]);
+    const ON: Show = Show::All(&[Show::Always, Show::NiriLacks("animations|off")]);
     let mut out = Vec::new();
     for (name, title, what, _) in ANIMS {
         let k = |part: &str| intern(&format!("anim:{name}:{part}"));
@@ -2944,7 +2903,7 @@ pub fn part(p: &mut Painter, pm: Option<&mut PixmapMut>, kind: &str, x: f32, y: 
         }
         "ws:intro" if crate::settings::is_still(&st.v) => return part(p, pm, &format!("text:{}", crate::i18n::tr("No animations is on (Speeds & windows), so nothing here moves. Your choices are kept for when it's off")), x, y, w, s, st, hits),
         "ws:intro" => {
-            let t = crate::i18n::trf("How workspaces move when you switch between them. Point at the preview to play it.{} The effects (Ripples, Frost, Pencil, Phosphor line, Fold, Dust, Shutter, Sheen, Glitch) slide the workspaces up and down with light over them going the same way; any of them goes with any style.", &[&(if crate::hypr::here() || std::env::var_os("NIRI_SOCKET").is_none() { "" } else { " niri itself only slides workspaces up and down, so the others are drawn by Parallax over your wallpaper: Fade (the new workspace fades in), Slide and fade (it fades in as niri slides it) and Slide sideways (it's uncovered from one side to the other; the old workspace can't be shown leaving). niri's other animations are in Speeds & windows." })]);
+            let t = crate::i18n::trf("How workspaces move when you switch between them. Point at the preview to play it.{} The effects (Ripples, Frost, Pencil, Phosphor line, Fold, Dust, Shutter, Sheen, Glitch) slide the workspaces up and down with light over them going the same way; any of them goes with any style.", &[&({ "" })]);
             return part(p, pm, &format!("text:{t}"), x, y, w, s, st, hits);
         }
         // (Default apps: the lists read again, for an app installed or removed since they were)
@@ -2966,12 +2925,11 @@ pub fn part(p: &mut Painter, pm: Option<&mut PixmapMut>, kind: &str, x: f32, y: 
         "keys:old" => {
             let o = crate::prefs::old_keys().lock().map(|o| o.clone()).unwrap_or_default();
             let msg = crate::prefs::old_keys_msg().lock().map(|m| m.clone()).unwrap_or_default();
-            let (n, from, hypr) = (o["count"].as_u64().unwrap_or(0), o["from"].as_str().unwrap_or("").to_string(), o["hyprland"].as_bool() == Some(true));
+            let (n, from) = (o["count"].as_u64().unwrap_or(0), o["from"].as_str().unwrap_or("").to_string());
             let (text, accent) = (tones(p).3, tones(p).5);
             let mut pm = pm;
             if let Some(pm) = pm.as_deref_mut() { p.text_k(pm, &crate::i18n::tr("Your shortcuts from before Parallax"), (x + 6.0) * s, (y + 10.0) * s, 14.0 * s, text, 0); }
-            let t = if hypr { crate::i18n::trf("Your old shortcuts are niri's ({}), so they can't be used on Hyprland.", &[&from]) }
-                else if n > 0 { crate::i18n::trf("{} shortcuts from the niri config you had before ({}). Where Parallax uses the same keys, your old shortcut gets them (Parallax's keeps its place with no keys), except the launcher, Settings and lock keys.", &[&n.to_string(), &from]) }
+            let t = if n > 0 { crate::i18n::trf("{} shortcuts from the niri config you had before ({}). Where Parallax uses the same keys, your old shortcut gets them (Parallax's keeps its place with no keys), except the launcher, Settings and lock keys.", &[&n.to_string(), &from]) }
                 else { String::new() };
             let mut th = 26.0;
             if !t.is_empty() { th += part(p, pm.as_deref_mut(), &format!("text:{t}"), x + 6.0, y + th, w - 12.0, s, st, hits).unwrap_or(0.0); }
@@ -2980,7 +2938,7 @@ pub fn part(p: &mut Painter, pm: Option<&mut PixmapMut>, kind: &str, x: f32, y: 
                 if let Some(pm) = pm.as_deref_mut() { for (i, l) in lines.iter().enumerate() { p.text_k(pm, l, (x + 6.0) * s, (y + th + 9.0 + i as f32 * 18.0) * s, 13.0 * s, accent, 0); } }
                 th += lines.len() as f32 * 18.0;
             }
-            let (use_it, undo) = (n > 0 && !hypr, o["undo"].as_bool() == Some(true));
+            let (use_it, undo) = (n > 0, o["undo"].as_bool() == Some(true));
             if !use_it && !undo { return Some(th + 8.0); }
             let mid = y + th + 30.0;
             let mut bx = x + 6.0;
@@ -3884,18 +3842,18 @@ mod specs_test {
         assert_eq!(gpu_name("Intel Corporation Raptor Lake-S GT1 [UHD Graphics 770]"), "Intel UHD Graphics 770");
         assert_eq!(gpu_name("Intel Corporation HD Graphics 620"), "Intel HD Graphics 620");
         assert_eq!(gpu_name("AMD Radeon RX 9070 XT"), "AMD Radeon RX 9070 XT");
-        let mut i: std::collections::HashMap<String, String> = [("cpu", " AMD Ryzen 7 7800X3D 8-Core Processor"), ("mem", "16381542400"), ("host", "ASUS System Product Name"), ("board", "ASUSTeK COMPUTER INC. ROG STRIX X670E-A GAMING WIFI"), ("desk", "mango 0.19.13(release)"), ("gpu", "a [Radeon X]|")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-        tidy_specs(&mut i, "mango");
+        let mut i: std::collections::HashMap<String, String> = [("cpu", " AMD Ryzen 7 7800X3D 8-Core Processor"), ("mem", "16381542400"), ("host", "ASUS System Product Name"), ("board", "ASUSTeK COMPUTER INC. ROG STRIX X670E-A GAMING WIFI"), ("desk", "umbriel 0.19.13(release)"), ("gpu", "a [Radeon X]|")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
+        tidy_specs(&mut i, "umbriel");
         assert_eq!(i["cpu"], "AMD Ryzen 7 7800X3D");
         assert_eq!(i["mem"], "15.3 GiB");
         assert_eq!(i["host"], "ASUS ROG STRIX X670E-A GAMING WIFI");
-        assert_eq!(i["desk"], "mango 0.19.13");
+        assert_eq!(i["desk"], "Umbriel 0.19.13");
         assert_eq!(i["gpu"], "Radeon X");
         let mut i: std::collections::HashMap<String, String> = [("cpu", "Intel(R) Core(TM) i5-8250U CPU @ 1.60GHz"), ("host", " "), ("board", " "), ("desk", "")].iter().map(|(k, v)| (k.to_string(), v.to_string())).collect();
-        tidy_specs(&mut i, "driftwm");
+        tidy_specs(&mut i, "umbriel");
         assert_eq!(i["cpu"], "Intel Core i5-8250U");
         assert!(!i.contains_key("host"));
-        assert_eq!(i["desk"], "DriftWM");
+        assert_eq!(i["desk"], "Umbriel");
     }
 }
 

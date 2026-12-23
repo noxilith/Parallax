@@ -40,36 +40,26 @@ pub enum Light { Caps(bool), Num(bool), Air(bool) }
 pub fn watch_lights(tx: Sender<Light>) {
     std::thread::spawn(move || {
         // (every keyboard's light: one keyboard can be several devices, a mouse with keys
-        // another, and the first one found was often not the one typed on. Lit on any: on.
-        // Hyprland says what its main keyboard has, which is what's typed on)
+        // another, and the first one found was often not the one typed on. Lit on any: on)
         let led = |end: &str| -> Vec<std::path::PathBuf> { std::fs::read_dir("/sys/class/leds").ok().into_iter().flatten().flatten().map(|e| e.path()).filter(|p| p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.ends_with(end))).collect() };
-        let hypr = crate::hypr::here();
         let (caps_p, num_p) = (led("::capslock"), led("::numlock"));
         let leds = |ps: &Vec<std::path::PathBuf>| -> Option<bool> {
             let v: Vec<bool> = ps.iter().filter_map(|p| std::fs::read_to_string(p.join("brightness")).ok()).filter_map(|t| t.trim().parse::<u32>().ok()).map(|v| v > 0).collect();
             (!v.is_empty()).then(|| v.iter().any(|x| *x))
         };
-        let on = |ps: &Vec<std::path::PathBuf>| -> Option<bool> {
-            if hypr {
-                // (asked only while a pop-up for them is wanted)
-                if !wanted("caps") && !wanted("num") { return None; }
-                if let Some((_, _, c, n)) = crate::hypr::keyboard() { return Some(if std::ptr::eq(ps, &caps_p) { c } else { n }); }
-            }
-            leds(ps)
-        };
         let air = || {
             let soft: Vec<String> = std::fs::read_dir("/sys/class/rfkill").ok().into_iter().flatten().flatten().filter_map(|e| std::fs::read_to_string(e.path().join("soft")).ok()).collect();
             (!soft.is_empty()).then(|| soft.iter().all(|t| t.trim() != "0"))
         };
-        let (mut c, mut n, mut a) = (on(&caps_p), on(&num_p), air());
+        let (mut c, mut n, mut a) = (leds(&caps_p), leds(&num_p), air());
         let mut tick = 0u32;
         loop {
             std::thread::sleep(Duration::from_millis(250));
             tick += 1;
-            let c2 = on(&caps_p);
+            let c2 = leds(&caps_p);
             if let (Some(was), Some(now)) = (c, c2) { if was != now && tx.send(Light::Caps(now)).is_err() { return; } }
             c = c2.or(c);
-            let n2 = on(&num_p);
+            let n2 = leds(&num_p);
             if let (Some(was), Some(now)) = (n, n2) { if was != now && tx.send(Light::Num(now)).is_err() { return; } }
             n = n2.or(n);
             if tick % 8 == 0 {

@@ -35,17 +35,12 @@ fn yours() -> impl Iterator<Item = &'static str> { KEEP.iter().chain(PERSONAL).c
 fn home() -> String { std::env::var("HOME").unwrap_or_default() }
 fn conf() -> String { std::env::var("XDG_CONFIG_HOME").ok().filter(|c| !c.is_empty()).unwrap_or_else(|| format!("{}/.config", home())) }
 
-/// A full profile (Include shortcuts and desktop settings): the window managers' own files with it,
-/// your shortcuts and Bedrock's settings, as they were when it was saved. Only in profiles you save
+/// A full profile (Include shortcuts and desktop settings): your shortcuts, as they were when it was saved. Only in profiles you save
 /// yourself: shortcuts run commands, so a shared profile or a backup never carries them (and one
 /// that comes in has them taken out)
 const FILES: &[(&str, &str)] = &[
     ("keys-niri", "niri/config/keybinds.kdl"),
-    ("keys-hyprland", "parallax/keys-hyprland.json"),
     ("keys-umbriel", "umbriel/parallax/keymap.kdl"),
-    ("bedrock", "bedrock/config.toml"),
-    ("bedrock-anims", "bedrock/animations.toml"),
-    ("bedrock-look", "bedrock/look.toml"),
 ];
 /// the files a full profile takes, as they are now (home written as ~)
 fn files_now() -> Value {
@@ -58,38 +53,7 @@ fn files_now() -> Value {
     }
     Value::Object(out)
 }
-/// Bedrock's copy of Parallax's keys (parallax.toml) made again from the keymap, and Bedrock told
-/// to read its settings again: what `parallax start --login` does, for a change made now
-pub fn bedrock_rekey() {
-    let h = home();
-    // (where `parallax start --login` finds it: beside the shell, or the repo's install/)
-    let k = crate::makepal::shell_dir().into_iter().flat_map(|d| [d.join("../install/modules/bedrock_keys.py"), d.join("../../install/modules/bedrock_keys.py")])
-        .find(|p| p.exists()).unwrap_or_else(|| std::path::PathBuf::from(format!("{h}/.local/share/parallax/install/modules/bedrock_keys.py")));
-    std::thread::spawn(move || {
-        if std::process::Command::new("python3").arg(&k).output().is_ok_and(|o| o.status.success()) {
-            let _ = std::process::Command::new("bedrock").args(["msg", "reload-config"]).output();
-        }
-    });
-}
 
-/// a TOML file's top part and its [sections], in order: (header, text with the header)
-fn toml_parts(t: &str) -> Vec<(String, String)> {
-    let mut out: Vec<(String, String)> = vec![(String::new(), String::new())];
-    for l in t.lines() {
-        let s = l.trim();
-        if s.starts_with('[') && !s.starts_with("[[") && s.ends_with(']') { out.push((s.trim_matches(|c| c == '[' || c == ']').trim().to_string(), String::new())); }
-        if let Some(last) = out.last_mut() { last.1.push_str(l); last.1.push('\n'); }
-    }
-    out
-}
-/// Bedrock's settings from a profile, but the screens as they are now: where they are and their
-/// modes belong to this PC, not to the look
-fn bedrock_merged(from_profile: &str, now: &str) -> String {
-    let screens = |n: &str| n == "output" || n.starts_with("output.");
-    let mut out: String = toml_parts(from_profile).into_iter().filter(|p| !screens(&p.0)).map(|p| p.1).collect();
-    for p in toml_parts(now).into_iter().filter(|p| screens(&p.0)) { if !out.ends_with("\n\n") { out.push('\n'); } out.push_str(&p.1); }
-    out
-}
 /// a full profile's files written back (each kept as <file>.before-profile first); what changed
 fn files_back(files: &Value) -> Vec<&'static str> {
     let (c, h) = (conf(), home());
@@ -100,7 +64,6 @@ fn files_back(files: &Value) -> Vec<&'static str> {
         let t = if h.is_empty() { t.to_string() } else { t.replace("~/", &format!("{h}/")) };
         let f = format!("{c}/{rel}");
         let now = std::fs::read_to_string(&f).unwrap_or_default();
-        let t = if *k == "bedrock" { bedrock_merged(&t, &now) } else { t };
         if t == now { continue; }
         if let Some(d) = std::path::Path::new(&f).parent() { let _ = std::fs::create_dir_all(d); }
         if !now.is_empty() { let _ = std::fs::write(format!("{f}.before-profile"), &now); }
@@ -355,8 +318,7 @@ fn apply_data(j: &Value, label: Option<&str>, keep: bool) -> Result<String, Stri
     if !back.is_empty() {
         // (Bedrock: Parallax's keys made again from the keymap, and its settings read again; niri
         // reads its file by itself; the others at the next login)
-        if crate::umbriel::bedrock() { bedrock_rekey(); }
-        said.push(if crate::umbriel::bedrock() || crate::niri_here() { "shortcuts and desktop settings back too".into() } else { "shortcuts and desktop settings back at the next login".into() });
+        said.push({ "shortcuts and desktop settings back at the next login".into() });
     }
     let mut fonts = Vec::new();
     fonts_in(&next, &mut fonts);
@@ -554,19 +516,6 @@ mod nix_tests {
 mod full_tests {
     use super::*;
 
-    /// Bedrock's settings come back from a full profile, but the screens stay as they are now
-    #[test]
-    fn bedrock_keeps_this_pcs_screens() {
-        let from = "# mine\n[general]\nmode = \"tiling\"\n\n[output.DP-1]\nposition = [0, 0]\n\n[keybinds]\n\"Super+Q\" = \"close\"\n";
-        let now = "[general]\nmode = \"scrolling\"\n\n[output.DP-1]\nposition = [0, 1080]\n\n[output.HDMI-A-1]\nenabled = false\n";
-        let out = bedrock_merged(from, now);
-        assert!(out.contains("mode = \"tiling\""));
-        assert!(out.contains("\"Super+Q\" = \"close\""));
-        assert!(out.contains("position = [0, 1080]"));
-        assert!(!out.contains("position = [0, 0]"));
-        assert!(out.contains("[output.HDMI-A-1]"));
-        assert!(out.starts_with("# mine\n"));
-    }
 
     /// every font a profile names, once each
     #[test]

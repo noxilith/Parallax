@@ -62,8 +62,6 @@ pub struct DeskIcons {
     rename: Option<Rename>,
     /// where the menu was opened on the icons' screen (a new folder goes there)
     menu_at: Option<(f64, f64)>,
-    /// the icon whose surface may have the keyboard (the one last clicked, while something's selected)
-    kb: Option<String>,
     /// the folder changed while an icon was dragged: looked at again once it's let go (#292)
     missed: bool,
 }
@@ -103,16 +101,13 @@ impl App {
         l.set_exclusive_zone(-1);
         l.set_margin(at.1, 0, 0, at.0);
         l.set_size(size.0, size.1);
-        // (Hyprland: not the keyboard's as it comes. Hyprland gives it to a surface that may have it
-        // as soon as it's there, and a window opened after that came up without it: the one clicked
-        // asks then (icon_keys_on). Elsewhere (niri, mango) an icon gets it when clicked)
-        l.set_keyboard_interactivity(if inert || crate::hypr::here() { KeyboardInteractivity::None } else { KeyboardInteractivity::OnDemand });
+        // (an icon gets the keyboard when it's clicked)
+        l.set_keyboard_interactivity(if inert { KeyboardInteractivity::None } else { KeyboardInteractivity::OnDemand });
         l.commit();
         l
     }
 
     fn icons_gone(&mut self) {
-        self.icons.kb = None;
         if let Some(mut r) = self.icons.rename.take() { r.p.gone(); }
         self.icons.surfs.clear();
         self.icons.items.clear();
@@ -439,8 +434,6 @@ impl App {
     /// A left click on the wallpaper lets go of what was selected, and is left to the wallpaper
     pub(crate) fn icon_pointer(&mut self, e: &PointerEvent) -> bool {
         let id = e.surface.id();
-        // (a press while a drag still waits for its end (Hyprland's word never came): it ends there)
-        if matches!(e.kind, PointerEventKind::Press { .. }) && (self.icons.press.as_ref().is_some_and(|p| p.moved) || self.icons.band.is_some()) { self.icon_up(); }
         if let Some(r) = &self.icons.rename {
             // (a click outside the box: the name as typed is taken)
             if r.p.cover.wl_surface().id() == id { if let PointerEventKind::Press { .. } = e.kind { self.icon_rename_end(true); } return true; }
@@ -455,20 +448,13 @@ impl App {
             match e.kind {
                 PointerEventKind::Press { button: 0x110, .. } => {
                     if !self.icons.sel.is_empty() { self.icons.sel.clear(); self.icons_draw_all(); }
-                    self.icon_keys_off();
                     self.icons.band = Some(Band { from: e.position, at: e.position, surf: None, size, req: (0, 0, 0, 0), conf: (0, 0), due: false, last: Instant::now() });
-                    // (Hyprland: over an icon the pointer is the icon's, and the box would end. Where
-                    // the pointer is comes from Hyprland, and the box ends when the button really comes up)
-                    if crate::hypr::here() { self.icon_hold_watch(); }
                 }
                 PointerEventKind::Motion { .. } if self.icons.band.is_some() => {
-                    if !crate::hypr::here() { self.icon_band_to(e.position.0, e.position.1); }
+                    self.icon_band_to(e.position.0, e.position.1);
                     return self.icons.band.as_ref().is_some_and(|b| b.surf.is_some());
                 }
                 PointerEventKind::Release { button: 0x110, .. } | PointerEventKind::Leave { .. } if self.icons.band.is_some() => {
-                    // (Hyprland: the pointer going over an icon, the button still held, comes as a
-                    // Leave and a release that didn't happen. The box ends at the real one: icon_up)
-                    if crate::hypr::here() { return false; }
                     self.icons.band = None;
                 }
                 _ => {}
@@ -484,8 +470,7 @@ impl App {
             PointerEventKind::Enter { .. } | PointerEventKind::Motion { .. } => {
                 // (held: past a few pixels it's a drag, and its copy follows from then on)
                 if self.icons.press.as_ref().is_some_and(|p| p.key == key) {
-                    // (Hyprland: where it is comes from Hyprland itself, icon_poll)
-                    if !crate::hypr::here() { self.icon_drag_to(k, x, y); }
+                    self.icon_drag_to(k, x, y);
                     return true;
                 }
                 if self.icons.press.is_none() && self.icons.hover.as_deref() != Some(key.as_str()) {
@@ -508,19 +493,11 @@ impl App {
                 } else {
                     self.icons.clicked = Some((key.clone(), Instant::now()));
                     self.icons.press = Some(Press { key, from: (x, y), at: (x, y), moved: false, ghost: None });
-                    if crate::hypr::here() { self.icon_hold_watch(); }
                 }
                 self.icons_draw_all();
             }
             PointerEventKind::Release { button: 0x110, .. } => {
-                // (Hyprland: the pointer gone off the icon dragged, Hyprland says the button came up
-                // though it's still held. The drag goes on, and ends when it really does (icon_up))
-                if crate::hypr::here() && self.icons.press.as_ref().is_some_and(|p| p.moved) { return true; }
-                if crate::hypr::here() { crate::hypr::eval("if ParallaxDesk then ParallaxDesk.iconHeld = nil end"); }
                 if let Some(p) = self.icons.press.take() {
-                    // (the keyboard asked for once the button's up: asked as it went down, Hyprland
-                    // let go of the press at once, and an icon could be dragged only on a second try)
-                    if !self.icons.sel.is_empty() { self.icon_keys_on(&p.key); }
                     if p.moved { self.icon_drop(&p, k); }
                     // (one of several selected, clicked and not moved: it alone is selected now)
                     else if !ctrl && self.icons.sel.len() > 1 { self.icons.sel = HashSet::from([key]); }
@@ -588,47 +565,6 @@ impl App {
         let link = l.link.borrow();
         let o = crate::shadow::origin(&link.place, (b.wall.size.0 as i32, b.wall.size.1 as i32), kept);
         Some((o.0, o.1, link.place.size.0 as i32, link.place.size.1 as i32))
-    }
-
-    /// Hyprland, an icon held: where the pointer is, asked of Hyprland (it tells the held icon only
-    /// while the pointer is over it, so a drag stopped at its edge). Whether it's still held
-    pub(crate) fn icon_poll(&mut self) -> bool {
-        let Some(out) = self.icons.out.clone() else { return false };
-        if self.icons.band.is_some() {
-            let Some((ox, oy)) = self.outputs.info(&out).and_then(|i| i.logical_position) else { return true };
-            let Some((cx, cy)) = crate::hypr::cursor_pos() else { return true };
-            self.icon_band_to(cx - ox as f64, cy - oy as f64);
-            return true;
-        }
-        let Some(key) = self.icons.press.as_ref().map(|p| p.key.clone()) else { return false };
-        let Some(k) = self.icons.surfs.iter().position(|s| s.key == key) else { return false };
-        let Some((ox, oy)) = self.outputs.info(&out).and_then(|i| i.logical_position) else { return true };
-        let Some((cx, cy)) = crate::hypr::cursor_pos() else { return true };
-        let at = self.icons.surfs[k].at;
-        self.icon_drag_to(k, cx - ox as f64 - at.0 as f64, cy - oy as f64 - at.1 as f64);
-        true
-    }
-
-    /// Hyprland: the button really came up (Desktop mode's script, `parallax msg desk iconUp`):
-    /// a drag dropped where the pointer is
-    pub(crate) fn icon_up(&mut self) {
-        if self.icons.band.is_some() { self.icon_poll(); self.icons.band = None; return; }
-        if !self.icons.press.as_ref().is_some_and(|p| p.moved) { return; }
-        self.icon_poll();
-        let Some(p) = self.icons.press.take() else { return };
-        if let Some(k) = self.icons.surfs.iter().position(|s| s.key == p.key) { self.icon_drop(&p, k); }
-        if !self.icons.sel.is_empty() { self.icon_keys_on(&p.key); }
-        self.icons_draw_all();
-    }
-
-    /// Hyprland, the button held on an icon or the wallpaper: Desktop mode's script asked to say
-    /// when it comes up, and where the pointer is asked for each frame meanwhile
-    fn icon_hold_watch(&mut self) {
-        crate::hypr::eval("if ParallaxDesk then ParallaxDesk.iconHeld = true end");
-        // (as often as a 240 Hz screen shows a picture: every 16 ms looked like 30 frames a second there)
-        let _ = self.handle.insert_source(calloop::timer::Timer::from_duration(FRAME), |_, _, app: &mut App| {
-            if app.icon_poll() { calloop::timer::TimeoutAction::ToDuration(FRAME) } else { calloop::timer::TimeoutAction::Drop }
-        });
     }
 
     /// The held icons let go. Over a folder or the Trash (one that isn't being moved itself):
@@ -704,35 +640,7 @@ impl App {
     pub(crate) fn icons_deselect(&mut self) {
         if self.icons.sel.is_empty() || self.icons.press.is_some() || self.icons.rename.is_some() { return; }
         self.icons.sel.clear();
-        self.icon_keys_off();
         self.icons_draw_all();
-    }
-
-    /// The icon clicked may have the keyboard (Delete, Enter, Escape, F2 on the selection). Only
-    /// that one and only while something's selected: an icon that always could, Hyprland gave the
-    /// keyboard to as it came, and windows opened after that came up without it
-    fn icon_keys_on(&mut self, key: &str) {
-        if self.icons.kb.as_deref() == Some(key) { return; }
-        if !crate::hypr::here() { self.icons.kb = Some(key.to_string()); return; }
-        self.icon_keys_off();
-        // (Hyprland gives an on-demand surface the keyboard only when clicked, and this one is
-        // asked as the click is: so the keyboard's taken at once, and on-demand once it's here
-        // (icon_keys_here): a click on a window takes it from there)
-        if let Some(sf) = self.icons.surfs.iter().find(|s| s.key == key) {
-            sf.layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive);
-            sf.layer.commit();
-            self.icons.kb = Some(key.to_string());
-        }
-    }
-
-    /// the keyboard given back (the selection gone, a window in front)
-    pub(crate) fn icon_keys_off(&mut self) {
-        let Some(k) = self.icons.kb.take() else { return };
-        if !crate::hypr::here() { return; }
-        if let Some(sf) = self.icons.surfs.iter().find(|s| s.key == k) {
-            sf.layer.set_keyboard_interactivity(KeyboardInteractivity::None);
-            sf.layer.commit();
-        }
     }
 
     /// Files dragged from an app (a file manager) over an icon: where they'd go. The Trash, Home or
@@ -756,20 +664,9 @@ impl App {
         }
     }
 
-    /// the keyboard come to the icon that asked: on-demand from now on
-    pub(crate) fn icon_keys_here(&mut self) {
-        if !crate::hypr::here() { return; }
-        let Some(k) = self.icons.kb.clone() else { return };
-        if let Some(sf) = self.icons.surfs.iter().find(|s| s.key == k) {
-            sf.layer.set_keyboard_interactivity(KeyboardInteractivity::OnDemand);
-            sf.layer.commit();
-        }
-    }
-
-    /// whether a surface is the icon that has the keyboard
+    /// whether a surface is an icon (they take the keyboard when clicked)
     pub(crate) fn icon_has_keys(&self, s: &smithay_client_toolkit::reexports::client::protocol::wl_surface::WlSurface) -> bool {
-        if !crate::hypr::here() { return self.icons.surfs.iter().any(|sf| sf.layer.wl_surface() == s); }
-        self.icons.kb.as_ref().is_some_and(|k| self.icons.surfs.iter().any(|sf| &sf.key == k && sf.layer.wl_surface() == s))
+        self.icons.surfs.iter().any(|sf| sf.layer.wl_surface() == s)
     }
 
     /// a key on the selected icons: Delete to the Trash, Enter opens, Escape lets go, F2 renames
@@ -779,12 +676,11 @@ impl App {
                 let files: Vec<std::path::PathBuf> = self.icons.chosen().iter().filter(|i| own(i)).map(|i| i.path.clone()).collect();
                 if files.is_empty() { return; }
                 self.icons.sel.clear();
-                self.icon_keys_off();
-                self.icons_draw_all();
+                        self.icons_draw_all();
                 deskicons::trash_files(files);
             }
             Keysym::Return | Keysym::KP_Enter => self.icon_open_chosen(),
-            Keysym::Escape => { self.icons.sel.clear(); self.icon_keys_off(); self.icons_draw_all(); }
+            Keysym::Escape => { self.icons.sel.clear(); self.icons_draw_all(); }
             Keysym::F2 => {
                 let chosen = self.icons.chosen();
                 if chosen.len() == 1 { let k = chosen[0].key.clone(); self.icon_rename_start(&k); }

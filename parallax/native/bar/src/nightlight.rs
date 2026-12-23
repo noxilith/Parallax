@@ -1,12 +1,11 @@
 //! Night light, run as the shell runs it (core/NightLight.qml): wlsunset with the warmth and the
-//! schedule from the settings (nightlight.*: always, the sun's times, or your own); on Hyprland with
-//! hyprsunset, hyprsunset, on while the schedule says it's evening. Started again when a setting
-//! changes; a wlsunset or hyprsunset started some other way is stopped first.
+//! schedule from the settings (nightlight.*: always, the sun's times, or your own). Started again
+//! when a setting changes; a wlsunset started some other way is stopped first.
 
 use std::process::{Child, Command, Stdio};
 
 #[derive(Default)]
-pub struct NightLight { child: Option<Child>, key: String, hypr_warm: bool, started: bool, tries: u32, tried_at: Option<std::time::Instant>, failed: bool, told: bool }
+pub struct NightLight { child: Option<Child>, key: String, started: bool, tries: u32, tried_at: Option<std::time::Instant>, failed: bool, told: bool }
 
 impl Drop for NightLight {
     fn drop(&mut self) { if let Some(mut c) = self.child.take() { let _ = c.kill(); let _ = c.wait(); } }
@@ -52,22 +51,6 @@ pub fn sun_today(v: &serde_json::Value) -> Option<Result<(i64, i64), bool>> {
     Some(sun(la, lo, noon, tm.tm_gmtoff as i64))
 }
 
-/// evening by the sun now (no place known: 20:00 to 07:00)
-fn dark(now: i64, loc: Option<(f64, f64)>) -> bool {
-    let Some((la, lo)) = loc else { return between(now, 20 * 60, 7 * 60) };
-    let mut tm = crate::wellpage::local_day(0);
-    let noon = unsafe { libc::mktime(&mut tm) } as i64;
-    match sun(la, lo, noon, tm.tm_gmtoff as i64) { Ok((rise, set)) => between(now, set, rise), Err(up) => !up }
-}
-
-/// hyprsunset told a new warmth; whether it took it
-fn tell_hypr(temp: u64) -> bool {
-    Command::new("hyprctl").args(["hyprsunset", "temperature", &temp.to_string()]).output().is_ok_and(|o| {
-        let said = String::from_utf8_lossy(&o.stdout).to_lowercase();
-        o.status.success() && !["couldn't", "error", "invalid", "failed"].iter().any(|w| said.contains(w))
-    })
-}
-
 /// a helper that has run this long since it was last started again is well: what goes wrong
 /// later counts from nothing
 const WELL: std::time::Duration = std::time::Duration::from_secs(300);
@@ -91,7 +74,6 @@ impl NightLight {
         if !self.started && on {
             self.started = true;
             let _ = Command::new("pkill").args(["-x", "wlsunset"]).status();
-            let _ = Command::new("pkill").args(["-x", "hyprsunset"]).status();
         }
         // (the helper ended (it couldn't start, or it stopped): started again, after a pause that
         // grows, five times at most till a setting changes. It stayed off with the switch on (#43))
@@ -114,33 +96,11 @@ impl NightLight {
         let schedule = n["schedule"].as_str().unwrap_or("always").to_string();
         let (from, to) = (n["from"].as_str().unwrap_or("21:00").to_string(), n["to"].as_str().unwrap_or("07:00").to_string());
         let loc = place(&v);
-        let hypr = crate::hypr::here() && Command::new("sh").args(["-c", "command -v hyprsunset"]).stdout(Stdio::null()).status().is_ok_and(|s| s.success());
-        if hypr {
-            // (hyprsunset: on while it's evening by the schedule; the warmth told to it as it changes)
-            let now = { let (h, m, _) = crate::stats::clock_parts().0; (h * 60 + m) as i64 };
-            let warm = on && match schedule.as_str() {
-                "custom" => between(now, mins(&from), mins(&to)),
-                // (the sun's own times there today; it was 20:00 to 07:00 all year (#908))
-                "sun" => dark(now, loc["latitude"].as_f64().zip(loc["longitude"].as_f64())),
-                _ => true,
-            };
-            let key = format!("h{warm}{temp}");
-            if key == self.key { return; }
-            if !self.key.is_empty() { self.tries = 0; self.tried_at = None; self.told = false; }
-            self.failed = false;
-            // (it didn't take the new warmth: started again with it. Taken as done, the old one
-            // stayed (#909))
-            if warm && self.hypr_warm && self.child.is_some() && tell_hypr(temp) {}
-            else { self.stop(); if warm { self.child = Command::new("hyprsunset").args(["-t", &temp.to_string()]).stdout(Stdio::null()).stderr(Stdio::null()).spawn().ok(); self.failed = self.child.is_none(); } }
-            self.hypr_warm = warm;
-            self.key = key;
-            return;
-        }
         let mut args = vec!["-t".to_string(), temp.to_string(), "-T".into(), temp.max(6499).saturating_add(1).max(6500).to_string()];
         match (schedule.as_str(), loc["latitude"].as_f64(), loc["longitude"].as_f64()) {
             ("sun", Some(la), Some(lo)) => { args.extend(["-l".into(), la.to_string(), "-L".into(), lo.to_string()]); }
             _ => {
-                // (Sunset to sunrise with no place known: evening to morning, as on Hyprland. It
+                // (Sunset to sunrise with no place known: evening to morning. It
                 // was on all day, the same as Always (#44))
                 let (set, rise) = if schedule == "custom" { (from.clone(), to.clone()) } else if schedule == "sun" { ("20:00".into(), "07:00".into()) } else { ("00:00".into(), "23:59".into()) };
                 args.extend(["-s".into(), set, "-S".into(), rise, "-d".into(), "60".into()]);

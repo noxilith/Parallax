@@ -304,7 +304,7 @@ fn desktop(
         volume: Some((0.5, false)),
         battery: Some((0.82, false)),
         ws: (1..=4)
-            .map(|idx| crate::niri::Workspace {
+            .map(|idx| crate::wm::Workspace {
                 id: idx,
                 idx,
                 active: idx == 1,

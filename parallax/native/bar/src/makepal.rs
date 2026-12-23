@@ -129,7 +129,7 @@ pub fn styles(dir: &Path) -> Vec<Value> {
 }
 
 /// what the shell's palette is made from, and what came of it
-pub struct Made { pub palette: Value, pub apps_mode: String, pub login: Vec<String>, pub accent: String, pub danger: String, pub corner: i64 }
+pub struct Made { pub palette: Value, pub apps_mode: String, pub login: Vec<String>, pub accent: String, pub corner: i64 }
 
 /// the theme picked by name ("Matugen", as the old shell kept the wallpaper's colours, is the wallpaper's)
 fn picked_of(theme: &Value) -> &str { match theme["palette"].as_str().unwrap_or("") { "Matugen" => "wallpaper", p => p } }
@@ -350,7 +350,7 @@ pub fn compute(v: &Value, dir: &Path) -> Made {
     let square = style["square"].as_bool() == Some(true) || radius_setting <= 0.0;
     let radius = if square { 0.0 } else { (radius_setting * style["radiusScale"].as_f64().unwrap_or(1.0)).max(0.0) };
     let corner = if square { 0 } else { (radius + 6.0).min(200.0).max(0.0).round() as i64 };
-    Made { accent: accent.hex(), danger: danger.hex(), corner, palette, apps_mode, login: { let mut l = login; l.insert(0, if dark { "dark".into() } else { "light".into() }); l } }
+    Made { accent: accent.hex(), corner, palette, apps_mode, login: { let mut l = login; l.insert(0, if dark { "dark".into() } else { "light".into() }); l } }
 }
 
 /// a colour theme picked (a file's or the style's own): its name and whether it's dark or light of
@@ -700,7 +700,6 @@ fn run(last: &Mutex<Last>, wake: Option<&calloop::ping::Ping>) {
         // (waited for on a thread: started and never asked after, it stayed as a dead process's entry)
         if let Ok(mut c) = Command::new("python3").arg(scripts.join("fastfetch.py")).arg("render").stdout(Stdio::null()).stderr(Stdio::null()).spawn() { std::thread::spawn(move || { let _ = c.wait(); }); }
     }
-    crate::niriconf::sync(&v, &made.accent, &made.danger, made.corner, &scripts);
     // other apps dark or light with the shell (Appearance → Apps follow dark or light)
     let mode_key = format!("{}{}", made.apps_mode, if v["apps"]["greySelection"].as_bool() == Some(true) { " grey" } else { "" });
     if l.apps_mode != mode_key {

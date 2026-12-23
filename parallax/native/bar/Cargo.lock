@@ -693,38 +693,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "parallax-bar"
-version = "0.1.0"
-dependencies = [
- "async-channel",
- "base64",
- "calloop",
- "calloop-wayland-source",
- "fontdue",
- "image-webp",
- "jpeg-decoder",
- "libc",
- "md5",
- "png",
- "resvg",
- "rten",
- "rten-tensor",
- "serde",
- "serde_json",
- "smithay-client-toolkit",
- "tiny-skia",
- "ttf-parser",
- "wayland-backend",
- "wayland-client",
- "wayland-protocols",
- "wayland-protocols-wlr",
- "wayland-scanner",
- "zbus",
- "zune-core",
- "zune-jpeg",
-]
-
-[[package]]
 name = "num-traits"
 version = "0.2.19"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -757,6 +725,38 @@ checksum = "9aa2b01e1d916879f73a53d01d1d6cee68adbb31d6d9177a8cfce093cced1d50"
 dependencies = [
  "futures-core",
  "pin-project-lite",
+]
+
+[[package]]
+name = "parallax-bar"
+version = "0.1.0"
+dependencies = [
+ "async-channel",
+ "base64",
+ "calloop",
+ "calloop-wayland-source",
+ "fontdue",
+ "image-webp",
+ "jpeg-decoder",
+ "libc",
+ "md5",
+ "png",
+ "resvg",
+ "rten",
+ "rten-tensor",
+ "serde",
+ "serde_json",
+ "smithay-client-toolkit",
+ "tiny-skia",
+ "ttf-parser",
+ "wayland-backend",
+ "wayland-client",
+ "wayland-protocols",
+ "wayland-protocols-wlr",
+ "wayland-scanner",
+ "zbus",
+ "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]

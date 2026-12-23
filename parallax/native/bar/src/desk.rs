@@ -149,13 +149,13 @@ fn file_icon(id: &str) -> Option<String> {
 pub fn ws_width(n: usize) -> u32 { (24.0 + n.max(1) as f32 * 4.0 + (n.max(1) - 1) as f32 * 9.0).max(40.0) as u32 }
 
 /// a workspace's mark at rest: its height and how lit it is
-pub fn ws_look(w: &crate::niri::Workspace) -> (f32, f32) {
+pub fn ws_look(w: &crate::wm::Workspace) -> (f32, f32) {
     if w.active { (22.0, 1.0) } else if w.has_windows { (12.0, 0.5) } else { (8.0, 0.0) }
 }
 
 /// the workspaces' marks; `looks`: each one's height now and how lit it is (0 empty, 0.5 with
 /// windows, 1 the one you're on), which glide to where they belong when you switch
-pub fn paint_workspaces(p: &mut Painter, canvas: &mut [u8], w: u32, h: u32, s: f32, ws: &[crate::niri::Workspace], looks: &[(f32, f32)]) -> Vec<(f32, f32, Hit)> {
+pub fn paint_workspaces(p: &mut Painter, canvas: &mut [u8], w: u32, h: u32, s: f32, ws: &[crate::wm::Workspace], looks: &[(f32, f32)]) -> Vec<(f32, f32, Hit)> {
     canvas.fill(0);
     let Some(mut pm) = PixmapMut::from_bytes(canvas, w, h) else { return Vec::new() };
     pill(p, &mut pm, 0.0, 0.0, w as f32, h as f32, s);

@@ -123,9 +123,7 @@ pub fn shot(ident: &str, w: u32, h: u32, radius: f32) -> Option<tiny_skia::Pixma
     use std::io::Read;
     // (Bedrock draws the window itself, already about the size asked: its IPC window-shot. It has
     // no per-window capture for grim, so the card showed only icons there)
-    let buf = if crate::umbriel::bedrock() {
-        crate::umbriel::window_shot(ident, w, h)?
-    } else {
+    let buf = {
         let mut c = std::process::Command::new("grim").args(["-t", "ppm", "-T", ident, "-"]).stdout(std::process::Stdio::piped()).stderr(std::process::Stdio::null()).spawn().ok()?;
         let mut buf = Vec::new();
         c.stdout.take()?.read_to_end(&mut buf).ok()?;

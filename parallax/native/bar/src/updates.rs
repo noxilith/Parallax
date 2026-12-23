@@ -66,16 +66,6 @@ impl Updates {
     pub fn check_now(&mut self) { self.look(true); }
 
     pub fn new() -> Updates {
-        // (Bedrock updated under a session that's still on the old one: said once a login)
-        std::thread::spawn(|| {
-            std::thread::sleep(Duration::from_secs(12));
-            if !crate::umbriel::bedrock_outdated() { return; }
-            let mark = crate::secure::runtime_dir().join("parallax-bedrock-outdated");
-            if mark.exists() || !crate::secure::write_private(&mark, b"said") { return; }
-            crate::reap::bg(Command::new("notify-send").args(["-a", "Parallax", "-i", "system-software-update",
-                crate::i18n::tr("Log out and back in to finish the update"),
-                crate::i18n::tr("Bedrock was updated, but the one that's running is still the old one: its new keys and fixes come with your next login.")]).spawn());
-        });
         Updates { next: Instant::now() + Duration::from_secs(60), last: Instant::now(), every: interval(), looked: false }
     }
 

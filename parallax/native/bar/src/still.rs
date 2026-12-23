@@ -3,10 +3,8 @@
 //!
 //! The shell itself: settings::current() has theme.animations off while it's on, which is what every
 //! easing asks (draw::anim_speed, animations_on, Tween…), and draw::still() is for what goes on by
-//! itself (a style's bubbles, a turning record). Strata and Vessel read the same setting. Windows and
-//! workspaces: here, in Parallax's own part of each compositor's config, over what you set for them,
-//! which is kept (niri: niriconf::text, mango: niriconf::mango_sync, Hyprland: hypr_still.py, DriftWM
-//! and Umbriel: their made config; Bedrock reads the setting itself; sway has none).
+//! itself (a style's bubbles, a turning record). Windows and workspaces: here, in Parallax's own part
+//! of Umbriel's made config (umbriel_conf.py), over what you set for them, which is kept.
 use serde_json::Value;
 use std::sync::Mutex;
 
@@ -24,7 +22,7 @@ pub fn says(page: &str, key: &str, title: &str, v: &Value) -> Option<String> {
         .then(|| crate::i18n::tr(if matches!(page, "Animations" | "MenuOpening" | "WorkspaceSwitch") { "Kept, but waiting: No animations is on" } else { "Kept, but waiting: No animations is on (Settings → Animations)" }).to_string())
 }
 
-/// the line DriftWM's and Umbriel's made configs have while it's on (drift_conf.py, umbriel_conf.py)
+/// the line Umbriel's made config has while it's on (umbriel_conf.py)
 const MARK: &str = "\n# No animations (Settings -> Animations) is on\n";
 
 static LAST: Mutex<Option<bool>> = Mutex::new(None);
@@ -39,31 +37,20 @@ pub fn sync(v: &Value) -> bool {
         if *last == Some(on) { return false; }
         last.replace(on).is_none()
     };
-    let v = v.clone();
     // (one after another: switched on and off fast, the last one counts)
     static ONE: Mutex<()> = Mutex::new(());
     std::thread::spawn(move || {
         let _one = ONE.lock().unwrap_or_else(|e| e.into_inner());
         if *LAST.lock().unwrap_or_else(|e| e.into_inner()) != Some(on) { return; }
-        tell(on, first, &v);
+        tell(on);
     });
     !first
 }
 
-fn tell(on: bool, first: bool, v: &Value) {
+fn tell(on: bool) {
     let conf = std::env::var("XDG_CONFIG_HOME").ok().filter(|x| !x.is_empty()).unwrap_or_else(|| format!("{}/.config", std::env::var("HOME").unwrap_or_default()));
-    if crate::hypr::here() {
-        let there = ["lua", "conf"].iter().any(|e| std::path::Path::new(&format!("{conf}/hypr/parallax/still.{e}")).exists());
-        if there != on { script("hypr_still.py", if on { "on" } else { "off" }); }
-    } else if crate::drift::here() {
-        if marked(&format!("{conf}/driftwm/config.toml")).is_some_and(|m| m != on) { script("drift_conf.py", "build"); }
-    } else if crate::umbriel::bedrock() {
-        // (it read the setting itself when it started)
-        if !first { crate::umbriel::act("reload-config", serde_json::json!({})); }
-    } else if crate::umbriel::here() {
+    if crate::umbriel::here() {
         if marked(&format!("{conf}/umbriel/config.toml")).is_some_and(|m| m != on) { script("umbriel_conf.py", "build"); }
-    } else if std::env::var_os("NIRI_SOCKET").is_some() && !crate::mango::here() && !crate::sway::here() {
-        crate::niriconf::write_shell(v);
     }
 }
 
@@ -97,13 +84,6 @@ mod tests {
         assert!(says("Idle", "", "Try the lock animation", &on).is_some());
         let page = crate::prefs_order::ORDER.iter().find(|p| p.0 == "Animations").unwrap().1;
         assert_eq!(page.iter().find(|t| !t.starts_with(['#', '~', '@', '-'])), Some(&"No animations"));
-    }
-
-    /// niri: its animations off in Parallax's own file, and nothing about them there otherwise
-    #[test]
-    fn niri_is_told_in_parallaxs_own_file() {
-        assert!(crate::niriconf::text(&json!({ "theme": { "still": true } })).contains("\nanimations {\n    off\n}\n"));
-        assert!(!crate::niriconf::text(&json!({ "theme": { "animations": false } })).contains("animations {"));
     }
 
     /// the goodbye with no animation: whole from its first picture, black at once at the end
