@@ -62,7 +62,7 @@ here=$(cd "$(dirname "$(readlink -f "$0")")/.." && pwd)
 shots="$HOME/Pictures/Screenshots"
 
 # what Parallax builds into ~/.local/bin (wooz on Gentoo) found when the session's PATH lacks it
-# (niri started without systemd, from a bash whose .bashrc stops at its first line when not interactive)
+# (a session started without systemd, from a bash whose .bashrc stops at its first line when not interactive)
 case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) PATH="$HOME/.local/bin:$PATH"; export PATH ;; esac
 
 
@@ -203,8 +203,7 @@ $(tail -n 15 "$log")"
             *) set -- "$t" -e ;;
         esac
         # (started by the compositor, so it's a window there whatever started this)
-        if on_hyprland || on_mango || on_drift || on_sway || on_umbriel; then setsid -f "$@" sh -c 'printf "%s\n\n" "$1"; exec "${SHELL:-/bin/sh}" -i' _ "$msg" >/dev/null 2>&1 < /dev/null
-        else niri msg action spawn -- "$@" sh -c 'printf "%s\n\n" "$1"; exec "${SHELL:-/bin/sh}" -i' _ "$msg" 2>/dev/null; fi
+        setsid -f "$@" sh -c 'printf "%s\n\n" "$1"; exec "${SHELL:-/bin/sh}" -i' _ "$msg" >/dev/null 2>&1 < /dev/null
         return
     done
     echo "$msg" >&2
@@ -251,7 +250,7 @@ native_run() {
     done
 }
 compositor_alive() {
-    if on_hyprland; then hyprctl version >/dev/null 2>&1; elif on_mango; then mmsg get version >/dev/null 2>&1; elif on_drift; then driftwm msg state >/dev/null 2>&1; elif on_bedrock; then bedrock ipc version >/dev/null 2>&1; elif on_umbriel; then umbriel workspaces >/dev/null 2>&1; elif on_sway; then swaymsg -t get_version >/dev/null 2>&1; else niri msg version >/dev/null 2>&1; fi
+    umb=$(umbriel_exe) && "$umb" workspaces >/dev/null 2>&1
 }
 # a menu by its keybind name, in the native shell: what it has, and a word about the rest
 native_msg() {
@@ -282,67 +281,8 @@ native_msg() {
     esac
 }
 running() { [ -n "$(shell_pids)" ]; }
-# started by the compositor (so it gets the session's environment): niri, or Hyprland
-on_hyprland() { [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; }
-# mango (mangowm): its IPC socket's path, set for everything it starts
-on_mango() { [ -n "$MANGO_INSTANCE_SIGNATURE" ]; }
-# DriftWM: it names itself in XDG_CURRENT_DESKTOP for everything it starts
-on_drift() { case ":${XDG_CURRENT_DESKTOP:-}:" in *:driftwm:* | *:DriftWM:*) return 0 ;; esac; [ -n "${DRIFTWM_SOCKET:-}" ]; }
 # Umbriel: its IPC socket's path, set for everything it starts; it names itself in XDG_CURRENT_DESKTOP too
-on_umbriel() { [ -n "${UMBRIEL_SOCKET:-}" ] && return 0; case ":${XDG_CURRENT_DESKTOP:-}:" in *:Umbriel:* | *:umbriel:*) return 0 ;; esac; on_bedrock; }
-# Bedrock, Parallax's own compositor: it answers Umbriel's requests (on its own socket), so it goes
-# where Umbriel does; not its config.toml nor its `umbriel` command (real_umbriel)
-on_bedrock() {
-    # (Bedrock's names left behind under niri, Hyprland or mango: theirs win unless this display's
-    # Bedrock socket is there; the shell's umbriel::bedrock() does the same)
-    if [ -n "${NIRI_SOCKET:-}${HYPRLAND_INSTANCE_SIGNATURE:-}${MANGO_INSTANCE_SIGNATURE:-}${SWAYSOCK:-}${DRIFTWM_SOCKET:-}" ]; then
-        _own="${XDG_RUNTIME_DIR:-}/bedrock-${WAYLAND_DISPLAY##*/}.sock"
-        [ -S "$_own" ] && [ "${BEDROCK_SOCKET:-$_own}" = "$_own" ] || return 1
-    fi
-    [ -n "${BEDROCK_SOCKET:-}" ] && return 0; case ":${XDG_CURRENT_DESKTOP:-}:" in *:Bedrock:* | *:bedrock:*) return 0 ;; esac; return 1; }
-real_umbriel() { on_umbriel && ! on_bedrock; }
-# sway: its IPC socket's path, set for everything it starts (the others first: they can run in it)
-on_sway() { [ -n "${SWAYSOCK:-}" ] && [ -S "$SWAYSOCK" ] && ! on_hyprland && ! on_mango && ! on_drift && ! on_umbriel && [ -z "${NIRI_SOCKET:-}" ]; }
-# A session D-Bus for mango where the login has none. mango's own login entry starts it bare
-# (Exec=mango; niri's and Hyprland's go through dbus-run-session), so without systemd's user bus
-# there was none at all: no notifications, no tray, no media keys, no portals (file pickers,
-# screen sharing), and GTK apps didn't take a new cursor or theme (gsettings goes over it). One is
-# started at the usual place, $XDG_RUNTIME_DIR/bus (where apps look when nothing tells them), told
-# to mango so everything it starts from now on has it, and ended with mango. A bus that's there
-# already (systemd's, or a login through dbus-run-session) is left as it is.
-session_bus() {
-    on_mango || on_drift || return 0
-    local rt="${XDG_RUNTIME_DIR:-/run/user/$(id -u)}" bus d
-    bus="$rt/bus"
-    if [ -z "$DBUS_SESSION_BUS_ADDRESS" ]; then
-        command -v dbus-daemon >/dev/null 2>&1 || return 0
-        # (a socket left by a bus that's gone: taken away, or the new one can't listen there)
-        if [ -S "$bus" ] && ! DBUS_SESSION_BUS_ADDRESS="unix:path=$bus" timeout 3 dbus-send --session --dest=org.freedesktop.DBus --type=method_call --print-reply \
-                /org/freedesktop/DBus org.freedesktop.DBus.GetId >/dev/null 2>&1; then rm -f "$bus"; fi
-        if [ ! -S "$bus" ]; then
-            setsid -f sh -c 'dbus-daemon --session --nofork --nopidfile --address="unix:path=$1" & d=$!
-                # (until the compositor goes: mango closes its watch; DriftWM'"'"'s socket goes. Then the
-                # bus, and what it started, end)
-                while [ -S "$2" ]; do if [ "$3" = mango ]; then mmsg watch keyboardlayout >/dev/null 2>&1 || sleep 5; else sleep 5; fi; [ -S "$2" ] && sleep 2; done
-                kill "$d" 2>/dev/null' _ "$bus" "$(if on_mango; then echo "$MANGO_INSTANCE_SIGNATURE"; else echo "${DRIFTWM_SOCKET:-$rt/driftwm/ipc-${WAYLAND_DISPLAY##*/}.sock}"; fi)" "$(on_mango && echo mango || echo driftwm)" >/dev/null 2>&1 < /dev/null
-            for _ in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20; do [ -S "$bus" ] && break; sleep 0.1; done
-        fi
-        [ -S "$bus" ] || return 0
-        export DBUS_SESSION_BUS_ADDRESS="unix:path=$bus"
-        # (mango's own environment: what its keybinds start has the bus too. DriftWM has no way to be
-        # told: what its keys start finds the bus at its usual place)
-        on_mango && mmsg dispatch "setoption,env,DBUS_SESSION_BUS_ADDRESS,unix:path=$bus" >/dev/null 2>&1
-    fi
-    # (what the bus starts by itself, the portals above all, needs to know the session it's in)
-    if command -v dbus-update-activation-environment >/dev/null 2>&1; then
-        set --
-        for d in WAYLAND_DISPLAY DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE MANGO_INSTANCE_SIGNATURE XCURSOR_THEME XCURSOR_SIZE; do
-            eval "[ -n \"\${$d}\" ]" && set -- "$@" "$d"
-        done
-        [ $# -gt 0 ] && dbus-update-activation-environment "$@" >/dev/null 2>&1
-    fi
-    return 0
-}
+on_umbriel() { [ -n "${UMBRIEL_SOCKET:-}" ] && return 0; case ":${XDG_CURRENT_DESKTOP:-}:" in *:Umbriel:* | *:umbriel:*) return 0 ;; esac; return 1; }
 start() {
     running && return
     # (Qt apps the shell starts take qt6ct's look, Parallax's colours: in Parallax's sessions only,
@@ -354,8 +294,7 @@ start() {
         return 1
     fi
     self=$(readlink -f "$0")
-    if on_hyprland || on_mango || on_drift || on_sway || on_umbriel; then setsid -f sh "$self" native-run >/dev/null 2>&1 < /dev/null
-    else niri msg action spawn -- env "QT_QPA_PLATFORMTHEME=$QT_QPA_PLATFORMTHEME" sh "$self" native-run; fi
+    setsid -f sh "$self" native-run >/dev/null 2>&1 < /dev/null
 }
 
 # page names the keybinds use → hub pages
@@ -545,64 +484,14 @@ start_sound() {
 case "$1" in
     start)
         t0=$(date +%s)
-        session_bus
         [ "$2" = "--login" ] && start_sound
         start
         keep_clipboard
         clipboard_history
         [ "$2" = "--login" ] && (reclaim_notifications "$t0") >/dev/null 2>&1 &
         [ "$2" = "--login" ] && (sleep 2; python3 "$here/shell/scripts/startup.py" run) &
-        # (mango: an option a newer mango took out is turned off in your config, or its error bar
-        # sits across the top of the screen at every login; said once as a notification)
-        if [ "$2" = "--login" ] && on_mango; then
-            (said=$("$0" mango tidy 2>/dev/null); [ -n "$said" ] && { sleep 4; notify-send -a Parallax "mango's config" "$said" 2>/dev/null; }) >/dev/null 2>&1 &
-        fi
-        # (DriftWM: its config made again from yours (my-config.toml) and Parallax's, in case either
-        # changed; DriftWM reads it again by itself. A config it refuses is said once)
-        if [ "$2" = "--login" ] && on_drift && [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/driftwm/parallax/keys" ]; then
-            (said=$(python3 "$here/shell/scripts/drift_conf.py" build 2>&1); case "$said" in *'"ok": true'*) ;; *) sleep 4; notify-send -a Parallax "DriftWM's config" "$said" 2>/dev/null ;; esac) >/dev/null 2>&1 &
-        fi
-        # (Bedrock: screen sharing through xdg-desktop-portal-wlr (Bedrock has its screencopy),
-        # what to share picked in Parallax's picker (`parallax share-pick`). Only made when not
-        # there: yours are kept)
-        if [ "$2" = "--login" ] && on_bedrock; then
-            c="${XDG_CONFIG_HOME:-$HOME/.config}"
-            if [ ! -f "$c/xdg-desktop-portal/bedrock-portals.conf" ]; then
-                mkdir -p "$c/xdg-desktop-portal"
-                printf '%s\n' "# Made by Parallax: screen sharing on Bedrock (xdg-desktop-portal-wlr, Parallax's picker)." \
-                    "[preferred]" "default=gtk" "org.freedesktop.impl.portal.ScreenCast=wlr" "org.freedesktop.impl.portal.Screenshot=wlr" \
-                    "org.freedesktop.impl.portal.Secret=gnome-keyring" "org.freedesktop.impl.portal.Inhibit=none" > "$c/xdg-desktop-portal/bedrock-portals.conf"
-            fi
-            # (apps' global shortcuts (#66): Bedrock answers for them itself. The portal finds it by
-            # this file, and by a line in the one above: added to one Parallax made before, not to yours)
-            p="${XDG_DATA_HOME:-$HOME/.local/share}/xdg-desktop-portal/portals"
-            [ -f "$p/bedrock.portal" ] || { mkdir -p "$p" && printf '%s\n' "# Made by Parallax: apps' global shortcuts on Bedrock." \
-                "[portal]" "DBusName=org.freedesktop.impl.portal.desktop.bedrock" \
-                "Interfaces=org.freedesktop.impl.portal.GlobalShortcuts;" "UseIn=Bedrock" > "$p/bedrock.portal"; }
-            grep -qs "^# Made by Parallax" "$c/xdg-desktop-portal/bedrock-portals.conf" && ! grep -q "GlobalShortcuts" "$c/xdg-desktop-portal/bedrock-portals.conf" &&
-                printf '%s\n' "org.freedesktop.impl.portal.GlobalShortcuts=bedrock" >> "$c/xdg-desktop-portal/bedrock-portals.conf"
-            if [ ! -f "$c/xdg-desktop-portal-wlr/Bedrock" ]; then
-                mkdir -p "$c/xdg-desktop-portal-wlr"
-                printf '%s\n' "# Made by Parallax: on Bedrock, what to share is picked in Parallax's picker." \
-                    "[screencast]" "chooser_type=dmenu" "chooser_cmd=$here/bin/parallax share-pick" "max_fps=60" > "$c/xdg-desktop-portal-wlr/Bedrock"
-            fi
-            # (portals still running from before this login (an earlier session's, or started before
-            # Bedrock told the bus and systemd about this one) know another display or none: screen
-            # sharing showed no screens. They're started again, fresh, as they're next asked for.
-            # Bedrock does it itself on systemd before it starts anything (BEDROCK_PORTALS_FRESH):
-            # done here, a second into the session, it stopped a share already going (one frame))
-            [ "${BEDROCK_PORTALS_FRESH:-}" = 1 ] || (sleep 1
-             if [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
-                 systemctl --user import-environment WAYLAND_DISPLAY XDG_CURRENT_DESKTOP XDG_SESSION_TYPE XDG_SESSION_DESKTOP DISPLAY >/dev/null 2>&1
-                 systemctl --user try-restart 'xdg-desktop-portal*.service' >/dev/null 2>&1
-             else
-                 # (by the whole command: their names are longer than pkill -x sees; the GTK and
-                 # document portals left alone)
-                 pkill -u "$(id -u)" -f '^(/[^ ]*/)?xdg-desktop-portal(-wlr)?( |$)' >/dev/null 2>&1
-             fi) >/dev/null 2>&1 &
-        fi
         # (Umbriel: the same, its config made again from yours and Parallax's; it reads it again itself)
-        if [ "$2" = "--login" ] && real_umbriel && [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/parallax/keys" ]; then
+        if [ "$2" = "--login" ] && on_umbriel && [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/umbriel/parallax/keys" ]; then
             (said=$(python3 "$here/shell/scripts/umbriel_conf.py" build 2>&1); case "$said" in *'"ok": true'*) ;; *) sleep 4; notify-send -a Parallax "Umbriel's config" "$said" 2>/dev/null ;; esac) >/dev/null 2>&1 &
         fi
         ;;
@@ -621,21 +510,8 @@ case "$1" in
             sleep 0.15
         done
         for p in $(shell_pids); do kill -9 "$p" 2>/dev/null; done
-        session_bus
         start
         (reclaim_notifications "$t0") >/dev/null 2>&1 &
-        ;;
-    # (parallax new wm: your desktop settings saved by the shell, for these desktops to start from)
-    carry-save)
-        shift
-        native_up || exit 1
-        exec "$(native_bin)" msg "carry-save $(printf '%s\n' "$@" | grep -xE 'niri|hyprland|sway|mango|driftwm|umbriel|bedrock' | paste -sd ' ' -)"
-        ;;
-    # (and forgotten again: a desktop that couldn't be set up after all, or you said No)
-    carry-drop)
-        shift
-        native_up || exit 1
-        exec "$(native_bin)" msg "carry-drop $(printf '%s\n' "$@" | grep -xE 'niri|hyprland|sway|mango|driftwm|umbriel|bedrock' | paste -sd ' ' -)"
         ;;
     msg)
         # (Alt+Tab where the desktop has no switcher of its own: `parallax msg alttab`, `… back`.
@@ -650,12 +526,8 @@ case "$1" in
         ;;
     # (hub search <text>: the text typed in, as parallax search <text>; it was dropped)
     hub) if [ "$(page_for "${2:-search}")" = search ] && [ -n "${3:-}" ]; then ipc hub search "$3"; else ipc hub toggle "$(page_for "${2:-search}")"; fi ;;
-    # Meta+T on niri: maximise or back (the shell: in Desktop mode a floating window keeps its
-    # border and gaps and floats again after); without the shell, niri's own way
     # (parallax desk show: Desktop mode's show desktop, every window out of the way and back)
-    desk) if [ "${2:-maximize}" != maximize ]; then ipc desk "$2"; exit $?; fi
-          ipc desk maximize 2>/dev/null \
-            || { niri msg -j focused-window | jq -e .is_floating >/dev/null && niri msg action toggle-window-floating; niri msg action maximize-column; } ;;
+    desk) ipc desk "${2:-show}" ;;
     search) ipc hub search "$2" ;;
     # Screen sharing's picker (the portal's chooser, xdg-desktop-portal-wlr's chooser_cmd): what to
     # share comes in one per line ("Monitor: DP-1 …", "Window: title (app)"), the line picked goes
@@ -763,18 +635,12 @@ case "$1" in
         # --full alone with the shell running: saved by it at once, in the folder and format set in
         # Settings → Screenshots, copied only when that says so (it skipped those settings, #31)
         if native_up && [ $full = 1 ]; then exec "$(native_bin)" msg capture photo screen save; fi
-        # --full alone (or the shell not running): the compositor's own, saved and copied
-        if ! on_hyprland && ! on_mango && ! on_drift && ! on_sway && ! on_umbriel; then [ $full = 1 ] && exec niri msg action screenshot-screen; exec niri msg action screenshot; fi
+        # --full alone (or the shell not running): grim, saved and copied
         mkdir -p "$shots"; f="$shots/Screenshot from $(date '+%Y-%m-%d %H-%M-%S').png"
         # (a name not taken: two in the same second had the same one, #32)
         if [ -e "$f" ]; then i=2; while [ -e "${f%.png} ($i).png" ]; do i=$((i+1)); done; f="${f%.png} ($i).png"; fi
         if [ $full = 1 ]; then
-            if on_mango; then mon=$(mmsg get all-monitors | python3 -c 'import json,sys; print(next(m["name"] for m in json.load(sys.stdin)["monitors"] if m.get("active")))')
-            elif on_sway; then mon=$(swaymsg -t get_outputs | python3 -c 'import json,sys; print(next(o["name"] for o in json.load(sys.stdin) if o.get("focused")))')
-            elif on_bedrock; then mon=$(bedrock ipc outputs | python3 -c 'import json,sys; print(next(o["name"] for o in json.load(sys.stdin) if o.get("focused")))')
-            elif on_umbriel; then mon=$(umbriel outputs --json | python3 -c 'import json,sys; v=json.load(sys.stdin); v=v.get("ok", v) if isinstance(v, dict) else v; print(next(o["name"] for o in v if o.get("focused")))')
-            elif on_drift; then mon=$(driftwm msg --json state | python3 -c 'import json,sys; print(next(o["name"] for o in json.load(sys.stdin)["Ok"]["State"]["outputs"] if o.get("active")))')
-            else mon=$(hyprctl monitors -j | python3 -c 'import json,sys; print(next(m["name"] for m in json.load(sys.stdin) if m.get("focused")))'); fi
+            mon=$(umbriel outputs --json | python3 -c 'import json,sys; v=json.load(sys.stdin); v=v.get("ok", v) if isinstance(v, dict) else v; print(next(o["name"] for o in v if o.get("focused")))')
             grim -o "$mon" "$f" || exit 1
         else area=$(slurp) || exit 0; grim -g "$area" "$f" || exit 1; fi
         wl-copy < "$f" && notify-send -a Parallax -i "$f" "Screenshot saved" "$(basename "$f")"
@@ -790,25 +656,7 @@ case "$1" in
         esac
         ;;
     zoom)
-        # Hyprland zooms the live screen itself (cursor.zoom_factor, around the mouse): each step
-        # 1.1x more or less, up to 10x (its most); off at 1x. Toggle: 2x or off.
-        if [ -n "$HYPRLAND_INSTANCE_SIGNATURE" ]; then
-            case "$2" in
-                in) f='math.min(z * 1.1, 10)' ;;
-                out) f='(z / 1.1 < 1.02) and 1 or z / 1.1' ;;
-                off) f='1' ;;
-                *) f='(z > 1) and 1 or 2' ;;
-            esac
-            if [ -f "${XDG_CONFIG_HOME:-$HOME/.config}/hypr/hyprland.lua" ]; then
-                exec hyprctl eval "local z = hl.get_config('cursor.zoom_factor') or 1; hl.config({ cursor = { zoom_factor = $f } })" >/dev/null
-            fi
-            # (a classic hyprland.conf: the same with keyword)
-            z=$(hyprctl getoption cursor:zoom_factor -j 2>/dev/null | sed -n 's/.*"float": *\([0-9.]*\).*/\1/p')
-            z=$(awk -v z="${z:-1}" -v a="$2" 'BEGIN { if (a == "in") z = z * 1.1; else if (a == "out") z = z / 1.1; else if (a == "off") z = 1; else z = (z > 1) ? 1 : 2;
-                if (z < 1.02) z = 1; if (z > 10) z = 10; print z }')
-            exec hyprctl keyword cursor:zoom_factor "$z" >/dev/null
-        fi
-        # niri: wooz: a zoomable picture of the screen around the mouse. Each step opens it again at the
+        # wooz: a zoomable picture of the screen around the mouse. Each step opens it again at the
         # next zoom (keys can't reach it while it's open: the compositor takes Mod+Ctrl+scroll,
         # and a pretend key press closes it); the last step out closes it. Inside it, plain scroll
         # zooms too, Esc or a right click closes it.

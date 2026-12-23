@@ -752,8 +752,6 @@ dependencies = [
  "wayland-backend",
  "wayland-client",
  "wayland-protocols",
- "wayland-protocols-wlr",
- "wayland-scanner",
  "zbus",
  "zune-core",
  "zune-jpeg",
