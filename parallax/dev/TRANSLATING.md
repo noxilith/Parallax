@@ -41,7 +41,7 @@ A problem is any of these:
 
 ## After changing the code
 
-New words in the code show up with `python3 tools/i18n_check.py --extract`.
+New words in the code show up with `python3 tools/i18n_check.py --extract` (it reads `src/*.rs` and the Store's `src/store/*.rs`; the words its parsers compare files against are listed in `PARSER_WORDS` in the tool).
 `python3 tools/i18n_check.py --sync` writes them into `en.json` and gives every other catalogue
 the new entries, empty. Then translate the empty ones.
 

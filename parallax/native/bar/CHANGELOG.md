@@ -5,7 +5,7 @@ Updates & about. Parallax is a modified version of Monolith by apolloKapa
 (https://github.com/apolloKapa/monolith), forked from Monolith 8.1.0: the entries from 8.1.0 down
 are Monolith's own, kept unchanged as the history of the code Parallax started from.
 
-## Unreleased
+## 0.2.0
 ### The Parallax Store
 - New: the Parallax Store, the shell's own app installer (launcher, dock, `parallax store`, Settings → Software). Debian packages are installed with forge through a small polkit-authorised helper; Flatpaks come from Flathub, installed for you alone, no password.
 - Home with featured apps, collections and categories, search, an app page (description, screenshots, sizes, version, what a Flatpak may do), Installed with Remove, Updates with Update all, and its own settings.
@@ -105,11 +105,3 @@ are Monolith's own, kept unchanged as the history of the code Parallax started f
 - Bedrock: changing a shortcut in Settings to keys Bedrock already had a shortcut on didn't work: Bedrock ran that shortcut instead. It now lets Monolith's menus hold the keys while Settings records them.
 - Bedrock: minimising a window animates: it shrinks and fades into the bar (towards its spot on the taskbar), and brought back (taskbar, Alt+Tab, Show Desktop) it grows out of the same spot to its place. Fullscreen and maximised windows too; follows Settings → Animations (closing's time and curve to put away, opening's to bring back; animations off: at once as before).
 - Notifications: one that went by itself (or was closed) just as the others' surface was changing size vanished at once, the cards under it jumping up, instead of sliding off.
-
-## 8.0.10 (19 December 2026)
-- Settings → Keyboard shortcuts: "Use my old shortcuts" puts back your keys from before Monolith (the niri config the installer kept in ~/.config/niri_backup or ~/.config/niri.before-monolith-keys). Where Monolith uses the same keys, your old shortcut gets them (Monolith's keeps its place with no keys), except the launcher, Settings and lock keys; Undo puts the keymap back as it was. Not on Hyprland.
-- Settings → Keyboard shortcuts → Add: "Or a window action" lists the desktop's own actions (close the window, fullscreen, maximise, float or tile, overview, focus and move left/right/up/down, workspaces, screens, log out…); picking one records its keys at once. On Hyprland only close, fullscreen, maximise and float.
-- Settings → Keyboard shortcuts: "Reset to Monolith's shortcuts" (asks first) puts Monolith's own keymap back in place of yours, with Monolith's keys pointing at its full path (a copy of the shipped file left Super+Z and every other Monolith key dead where niri has no ~/.local/bin on its PATH); your own whole niri config keeps everything but its binds; Undo brings yours back. Not on Hyprland.
-- Settings → Keyboard shortcuts: Replace no longer deletes the shortcut that had the keys: it stays in the list with "No keys" (dimmed), to be given other keys later.
-- Installer, niri: your old keys are kept even when they weren't in ~/.config/niri (NIRI_CONFIG, the system's /etc/niri/config.kdl, or niri's own default keys): copied to ~/.config/niri_backup before Monolith's config goes in. Nothing was saved there before.
-- Desktop widgets with Widget shadows on (lyrics, clocks, any without a card) no longer lag while they move: their soft shadow is worked out at a quarter of the size and stretched, cut by the words at full sharpness (it looks the same). A big Simple lyrics widget went from 13 ms a frame to under 2; three of them playing took a quarter of a CPU core since 8.0.6, now about 6 %.

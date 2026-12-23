@@ -506,24 +506,37 @@ packaging of the new files.
 
 ## 14. What needs facts only the user's machine can give
 
-1. **forge's real output** with real lists on SingularitySYS: the fixtures came from reading forge's source. Check
-   `forge list --all` (is `[installed]` appended as the source says?), `forge list --upgradable` as a normal
-   user, `forge --dry-run --yes remove -- <name>` as root, `forge show` for sizes, and the exit code when
-   another dpkg holds the lock. Compare with `store/testdata`.
-2. **Debian's AppStream on the distro's mirror**: does SingularitySYS's repository carry `dep11/Components-amd64.yml.gz`
-   (a derivative may drop it), under which suite and base URL? If not, the Debian side of the catalogue is empty
-   and the Store says "no app metadata for this repository" (it degrades to a forge name search).
-3. **The user's Flatpak setup**: a user `flathub` remote, its appstream path (`~/.local/share/flatpak/appstream/flathub/x86_64/active/`),
-   `flatpak remote-ls` column names on the installed Flatpak version, the progress text of `flatpak install` when not on a terminal.
+Already checked on the development computer (2026-12-23, read-only): the **Flathub catalogue**. flatpak's own
+`~/.local/share/flatpak/appstream/flathub/x86_64/active/appstream.xml.gz` (11.2 MB) was read by the Store's parser:
+**3,419 apps in 0.4 s** (release build), an index of 1.8 MB and a details file of 5.5 MB, a search in under a
+millisecond, 34 apps without an icon, 50 command-line apps; `flatpak list --columns=...` prints tab-separated
+without a header there, as the parser expects (flatpak 1.16.6). Everything below could not be checked here.
+
+1. **forge's real output**. The `forge` installed on the development computer is the older one (its `list` has no
+   `--installed`, `--all` or `--upgradable`, and it has no global `--dry-run`), not forge 0.1.0 of SingularitySYS V2
+   that this design was written for (`/home/noxilith/Projects/forge`), and it has no package lists. The forge fixtures
+   (`testdata/store/forge-*.txt`) were written from the new forge's source, not captured. On a V2 system check
+   `forge list --all` (is `[installed]` appended?), `forge list --upgradable` as a normal user, `forge --dry-run --yes
+   remove -- <name>` as root, `forge show`'s sizes, `forge update --check` as root, and the messages when another dpkg
+   holds the lock. Compare with `parallax/native/bar/testdata/store/`.
+2. **Debian's AppStream on the distribution's mirror**: does SingularitySYS's repository carry
+   `dists/<suite>/main/dep11/Components-amd64.yml.gz` and a signed `InRelease` that lists it (a derivative may drop it)?
+   Is `/usr/share/keyrings/debian-archive-keyring.gpg` there, or what keyring signs its Release file? The real trixie
+   file's format was read (a trimmed piece is the test fixture) but the full 8 MB file was not parsed here: the
+   estimate is a few seconds in a debug build and about a second in a release build. If the Debian side is not there
+   the Store shows Flatpaks only and says so.
+3. **The user's Flatpak setup**: a user `flathub` remote (present on the development computer), the progress text of
+   `flatpak install` when it is not on a terminal (the parser takes the last `NN%` and an `n/m`), `flatpak remote-info
+   --show-metadata` for permissions, `flatpak remote-ls` column names on the installed version.
 4. **pkexec in the Umbriel session**: that the shell's polkit agent answers pkexec, that the action file is found by
-   `exec.path`, how the prompt reads, whether `auth_admin_keep` really spares the second prompt, and
-   whether a user in group `sudo` or `wheel` is the administrator polkit asks for.
-5. **Timing and memory** of building the two indexes (Flathub's 50 MB of XML, Debian's DEP-11) on the target hardware
-   and the resident size of the window; the numbers in this document are estimates.
-6. **How it looks** and feels: the layout, text fitting in all 17 languages, the animations, the focus ring, with a
-   real compositor.
-7. **The release key**: `packaging/keyrings/parallax-release.gpg` is in the tree; signing `store/curated.json` needs the private half
-   (offline, the owner's). The first list has to be signed by the owner before the Store shows it.
+   `exec.path`, how the prompt reads, whether `auth_admin_keep` really spares the second prompt, and which users polkit
+   asks for (the `sudo` group, `wheel`, or root's password).
+5. **Timing and memory** of the Debian index build and the resident size of the window on the target hardware.
+6. **How it looks and feels**: the layout and its fit in all 17 languages (the English screens were drawn into
+   pictures and looked at; no compositor was started), the animations, the focus ring, scrolling, with a real compositor.
+7. **The release key**: `packaging/keyrings/parallax-release.gpg` is in the tree; signing `store/curated.json` needs the
+   private half (offline, the owner's: `scripts/sign-store-curated.sh --sign KEYID`). Until the owner has signed a list the Store
+   shows no featured list (Popular picks instead).
 8. **The value of `store_url`**, and the rolling release `store-data` it points to, which only the owner can create.
 
 ## 15. What part 1 does and does not do

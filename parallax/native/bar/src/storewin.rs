@@ -166,7 +166,7 @@ impl App {
                     std::thread::spawn(move || {
                         let cfg = glue::cfg();
                         let sys = crate::store::system::Sys { r: &glue::ShellRunner };
-                        let env = Env { helper: glue::helper_installed(), flatpak: cfg.prefs.flatpak_on && sys.flatpak_present() || sys.flatpak_present(), forge: sys.forge_present(), flathub: sys.has_flathub() };
+                        let env = Env { helper: glue::helper_installed(), flatpak: sys.flatpak_present(), forge: sys.forge_present(), flathub: sys.has_flathub() };
                         let (inst, problems) = sys.installed_state(cfg.prefs.deb_on && env.forge, cfg.prefs.flatpak_on && env.flatpak, glue::online());
                         let _ = tx.send(Msg::Installed(inst, problems, env));
                     });

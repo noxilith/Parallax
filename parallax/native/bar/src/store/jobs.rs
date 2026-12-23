@@ -56,6 +56,9 @@ pub enum Event {
     Finished(JobId, Result<(), JobError>),
 }
 
+/// pkexec by its absolute path (not looked up on a PATH)
+pub const PKEXEC: &str = "/usr/bin/pkexec";
+
 /// the helper's own path (the polkit action names it; docs/STORE.md section 8.1)
 pub const HELPER: &str = "/usr/libexec/parallax/parallax-store-helper";
 
@@ -70,7 +73,7 @@ pub fn argv(job: &Job, helper: &Path) -> Result<(String, Vec<String>), String> {
                 Kind::UpdateAll | Kind::Check => { if !ids.is_empty() { return Err("this job takes no names".into()); } }
                 _ => { names::deb_names(ids).map_err(|e| e.to_string())?; a.extend(ids.iter().cloned()); }
             }
-            Ok(("pkexec".to_string(), a))
+            Ok((PKEXEC.to_string(), a))
         }
         Source::Flatpak => {
             let one = |what: &str| -> Result<String, String> {
@@ -387,7 +390,7 @@ mod tests {
 
     #[test]
     fn the_debian_command_lines() {
-        assert_eq!(argv(&job(Kind::Install, Source::Deb, &["gimp"]), h()).unwrap(), ("pkexec".to_string(), s(&[HELPER, "install", "gimp"])));
+        assert_eq!(argv(&job(Kind::Install, Source::Deb, &["gimp"]), h()).unwrap(), (PKEXEC.to_string(), s(&[HELPER, "install", "gimp"])));
         assert_eq!(argv(&job(Kind::Remove, Source::Deb, &["gimp", "vlc"]), h()).unwrap().1, s(&[HELPER, "remove", "gimp", "vlc"]));
         assert_eq!(argv(&job(Kind::Update, Source::Deb, &["gimp"]), h()).unwrap().1, s(&[HELPER, "upgrade", "gimp"]));
         assert_eq!(argv(&job(Kind::UpdateAll, Source::Deb, &[]), h()).unwrap().1, s(&[HELPER, "upgrade"]));
