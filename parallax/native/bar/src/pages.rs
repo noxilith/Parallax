@@ -3798,6 +3798,64 @@ pub fn part(p: &mut Painter, pm: Option<&mut PixmapMut>, kind: &str, x: f32, y: 
             press(p, pm.as_deref_mut(), x + 16.0 + bw + 8.0, mid, "Cancel", "", false, Hit::Set("about:do", "exp-cancel"), st, hits, s);
             return Some(total);
         }
+        // Umbriel's own updates (umbriel_update.rs): what is installed, running and out, and the
+        // updater's three commands, run in your terminal
+        "about:umbriel" => {
+            let u = crate::umbriel_update::status();
+            let (text, sub, accent) = (tones(p).3, tones(p).4, tones(p).5);
+            let mut pm = pm;
+            if let Some(pm) = pm.as_deref_mut() { p.text_k(pm, &crate::i18n::tr("Umbriel"), (x + 6.0) * s, (y + 10.0) * s, 14.0 * s, text, 0); }
+            let mut th = 26.0;
+            let headline = crate::umbriel_update::state_text(&u);
+            if !headline.is_empty() {
+                let lit = matches!(u.state.as_str(), "update-available" | "restart-needed" | "ready");
+                for l in wrap(p, &headline, 13.0 * s, (w - 12.0) * s) {
+                    if let Some(pm) = pm.as_deref_mut() { p.text_k(pm, &l, (x + 6.0) * s, (y + th + 9.0) * s, 13.0 * s, if lit { accent } else { text }, 0); }
+                    th += 18.0;
+                }
+            }
+            for (k, v) in crate::umbriel_update::card_lines(&u) {
+                if let Some(pm) = pm.as_deref_mut() {
+                    p.text_k(pm, &k, (x + 6.0) * s, (y + th + 9.0) * s, 12.0 * s, sub, 0);
+                    p.text_k(pm, &v, (x + 120.0) * s, (y + th + 9.0) * s, 12.0 * s, text, 0);
+                }
+                th += 18.0;
+            }
+            if !u.notes.is_empty() && u.available.is_some() {
+                for l in wrap(p, &u.notes, 12.0 * s, (w - 12.0) * s) {
+                    if let Some(pm) = pm.as_deref_mut() { p.text_k(pm, &l, (x + 6.0) * s, (y + th + 9.0) * s, 12.0 * s, sub, 0); }
+                    th += 17.0;
+                }
+            }
+            if let Some(why) = u.problem.as_deref().filter(|_| matches!(u.state.as_str(), "verify-failed" | "auto-rolled-back" | "offline")) {
+                for l in wrap(p, why, 12.0 * s, (w - 12.0) * s) {
+                    if let Some(pm) = pm.as_deref_mut() { p.text_k(pm, &l, (x + 6.0) * s, (y + th + 9.0) * s, 12.0 * s, sub, 0); }
+                    th += 17.0;
+                }
+            }
+            if u.needs_restart || u.state == "restart-needed" {
+                for l in wrap(p, &crate::i18n::tr("Log out and in to use it. Parallax never restarts your session by itself."), 12.0 * s, (w - 12.0) * s) {
+                    if let Some(pm) = pm.as_deref_mut() { p.text_k(pm, &l, (x + 6.0) * s, (y + th + 9.0) * s, 12.0 * s, accent, 0); }
+                    th += 17.0;
+                }
+            }
+            // (Internet lookups off: nothing here asks the release site; said, and only what's local stays)
+            let off = crate::net::off();
+            if off {
+                for l in wrap(p, &crate::i18n::tr(crate::net::WHERE), 12.0 * s, (w - 12.0) * s) {
+                    if let Some(pm) = pm.as_deref_mut() { p.text_k(pm, &l, (x + 6.0) * s, (y + th + 9.0) * s, 12.0 * s, sub, 0); }
+                    th += 17.0;
+                }
+            }
+            let mid = y + th + 30.0;
+            let mut bx = x + 6.0;
+            if !off {
+                bx += press(p, pm.as_deref_mut(), bx, mid, "Check", "refresh", false, Hit::Set("act", "umbriel:check"), st, hits, s) + 8.0;
+                bx += press(p, pm.as_deref_mut(), bx, mid, "Update", "system_update_alt", u.state == "update-available", Hit::Set("act", "umbriel:update"), st, hits, s) + 8.0;
+            }
+            if u.previous.is_some() { press(p, pm.as_deref_mut(), bx, mid, "Roll back", "undo", false, Hit::Set("act", "umbriel:rollback"), st, hits, s); }
+            return Some(th + 56.0);
+        }
         // what could be cleaned up, looked at again
         "about:recheck" => {
             press(p, pm, x, y + 20.0, "Check again", "refresh", false, Hit::Set("about:do", "clean-check"), st, hits, s);

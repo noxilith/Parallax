@@ -1091,7 +1091,7 @@ def cmd_status(ctx, as_json=False, verify=False):
     if as_json:
         ctx.say(json.dumps(s, indent=2))
         return EX_OK
-    ctx.say("installed: %s%s" % (s["installed"] or "none", "  (%s root)" % s["root"] if s["root"] != "user" else ""))
+    ctx.say("installed: %s%s" % (s["installed"] or "none", "  (%s root)" % s["root"] if s["root"] not in ("user", "none") else ""))
     ctx.say("previous:  %s" % (s["previous"] or "none"))
     ctx.say("running:   %s" % (s["running"] or "unknown"))
     ctx.say("channel:   %s" % s["channel"])

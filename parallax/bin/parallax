@@ -26,7 +26,7 @@
 #   parallax pokes [tool | get]                   the Pokes Fastfetch preset's picture (a Pokémon); its sprite tool
 #   parallax session                              Umbriel, from the text console
 #   parallax umbriel on|off|keys parallax|own    Parallax as the shell on Umbriel (its config made from yours)
-#   parallax umbriel check|update|rollback|status  Umbriel itself, installed and kept up to date by Parallax (not written yet: docs/UMBRIEL_UPDATER.md)
+#   parallax umbriel check|update|rollback|status  Umbriel itself, installed and kept up to date by Parallax (docs/UMBRIEL_UPDATER.md)
 #   parallax native [on | check]                  the shell's program (on: this checkout's build, installed)
 #   parallax version                              the version installed
 # Runs on Umbriel (the other compositors' code in the shell is dead weight kept for now; see PARALLAX_PLAN.md).
@@ -97,10 +97,12 @@ native_bin() {
     return 1
 }
 native_on() { native_bin >/dev/null; }
-# Umbriel's program: Parallax's own copy (the updater's `current` link) first, then the PATH
-# (the updater is not written yet: docs/UMBRIEL_UPDATER.md)
+# Umbriel's program: Parallax's own copy (the updater's `current` link) first, then the optional
+# baseline of the distro image, then the PATH (docs/UMBRIEL_UPDATER.md)
 umbriel_exe() {
     b="${PARALLAX_UMBRIEL_HOME:-${XDG_DATA_HOME:-$HOME/.local/share}/parallax/umbriel}/current/bin/umbriel"
+    if [ -x "$b" ]; then echo "$b"; return 0; fi
+    b="${PARALLAX_UMBRIEL_BASELINE:-/opt/parallax/umbriel}/current/bin/umbriel"
     if [ -x "$b" ]; then echo "$b"; return 0; fi
     command -v umbriel 2>/dev/null
 }
@@ -976,15 +978,43 @@ case "$1" in
         fi
         case "${2:-umbriel}" in umbriel | pick) ;; *) echo "parallax session: Umbriel is the only desktop" >&2; exit 1 ;; esac
         umb=$(umbriel_exe) || { echo "Umbriel isn't installed here. Parallax installs it: parallax umbriel update" >&2; exit 1; }
-        # (its own launcher: the login shell's environment, and a D-Bus session when there's none)
+        # (the updater's `current`, or `previous` when a new one failed to start twice in a row:
+        # umbriel_update.py session-pick. Umbriel from /opt or the PATH is started as it is)
         umb_dir=$(dirname "$umb")
-        if [ -x "$umb_dir/start-umbriel" ]; then exec "$umb_dir/start-umbriel"
-        elif command -v start-umbriel >/dev/null 2>&1; then exec start-umbriel
-        else exec dbus-run-session -- "$umb"; fi
+        picked=$(python3 "$here/shell/scripts/umbriel_update.py" session-pick 2>/dev/null) && [ -x "$picked/umbriel" ] && umb_dir=$picked
+        # (its own launcher: the login shell's environment, and a D-Bus session when there's none)
+        run_umbriel() {
+            if [ -x "$umb_dir/start-umbriel" ]; then "$umb_dir/start-umbriel"
+            elif command -v start-umbriel >/dev/null 2>&1; then start-umbriel
+            else dbus-run-session -- "$umb_dir/umbriel"; fi
+        }
+        case "$umb_dir" in
+            */current/bin)
+                # (watched while it is new: a start that ends at once, twice in a row, goes back to the old one)
+                umb_ver=$(basename "$(readlink -f "$umb_dir/..")")
+                t0=$(date +%s)
+                run_umbriel; rc=$?
+                python3 "$here/shell/scripts/umbriel_update.py" session-record "$umb_ver" "$rc" "$(( $(date +%s) - t0 ))" >/dev/null 2>&1
+                exit $rc ;;
+            *) run_umbriel; exit $? ;;
+        esac
         ;;
     # Parallax as the shell on Umbriel too (or not): makes ~/.config/umbriel/config.toml from yours
     # (kept as parallax/my-config.toml) and Parallax's, with a backup of the folder
     umbriel)
+        # (Umbriel itself: installed, checked, updated and rolled back by Parallax; needs no installer files)
+        case "${2:-}" in
+            check | update | rollback | status)
+                sub=$2; shift 2
+                python3 "$here/shell/scripts/umbriel_update.py" "$sub" "$@"; rc=$?
+                # (a new Umbriel installed: the login screen's entry and the screen-sharing portal made or refreshed)
+                if [ "$sub" = update ] && [ "$rc" -eq 0 ] && command -v bash >/dev/null 2>&1; then
+                    for i in "$here/install/modules/umbriel.sh" "$HOME/.local/share/parallax/install/modules/umbriel.sh" "$here/../install/modules/umbriel.sh"; do
+                        [ -f "$i" ] && { bash -c '. "$1" 2>/dev/null && { umb_portals; umb_session_installed || umb_session_install "$UMB_MODULES/../.." ; }' _ "$i" >/dev/null 2>&1; break; }
+                    done
+                fi
+                exit $rc ;;
+        esac
         if [ -z "$PARALLAX_BASH" ] && command -v bash >/dev/null 2>&1; then PARALLAX_BASH=1; export PARALLAX_BASH; exec bash "$0" "$@"; fi
         mod=""
         for i in "$here/install/modules/umbriel.sh" "$HOME/.local/share/parallax/install/modules/umbriel.sh" "$here/../install/modules/umbriel.sh"; do
@@ -1002,11 +1032,10 @@ case "$1" in
                                     umb_build --keys "$3" && echo "Umbriel's keys: $([ "$3" = own ] && echo "its own, with Parallax's shell keys where they're free" || echo "Parallax's, as on niri")" ;;
                     *) echo "parallax umbriel keys parallax|own  (now: $(python3 "$(_umb_conf)" keys 2>/dev/null))" ;;
                 esac ;;
-            check | update | rollback | status)
-                echo "parallax umbriel $2: not written yet (the design is docs/UMBRIEL_UPDATER.md)" >&2; exit 2 ;;
             *) echo "parallax umbriel on [--own-keys]   use Parallax as the shell on Umbriel (backs up ~/.config/umbriel)"
                echo "parallax umbriel keys parallax|own  Parallax's key layout, or Umbriel's own keys"
                echo "parallax umbriel off                put Umbriel's config back as it was"
+               echo "parallax umbriel check|update|rollback|status   Umbriel itself (the program), kept up to date by Parallax"
                if umb_switched; then echo "(now: on)"; else echo "(now: off)"; fi ;;
         esac
         ;;

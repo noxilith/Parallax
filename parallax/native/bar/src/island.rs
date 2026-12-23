@@ -1086,11 +1086,11 @@ fn module(p: &mut Painter, mut pm: Option<&mut PixmapMut>, name: &str, x: f32, m
             hits.push((x / s, (x + w) / s, Hit::Bt));
             w
         }
-        // (Parallax's updates: the arrow up, in the accent with a dot when a newer one is out; a click
+        // (Parallax's updates, and Umbriel's: the arrow up, in the accent with a dot when a newer one is out; a click
         // opens Settings → Updates & about. Not the tray-with-an-arrow icon: at the bar's size it
         // read as a missing letter's box)
         "updates" => {
-            let waiting = crate::updates::WAITING.load(std::sync::atomic::Ordering::Relaxed);
+            let waiting = crate::updates::WAITING.load(std::sync::atomic::Ordering::Relaxed) || crate::umbriel_update::WAITING.load(std::sync::atomic::Ordering::Relaxed);
             let w = glyph(p, pm.as_deref_mut(), "upgrade", false, if waiting { accent } else { text }, Hit::Updates, hits);
             if waiting { if let Some(pm) = pm.as_deref_mut() { Painter::pill(pm, x + 22.0 * s, mid - 9.0 * s, 5.0 * s, 5.0 * s, 2.5 * s, accent); } }
             w

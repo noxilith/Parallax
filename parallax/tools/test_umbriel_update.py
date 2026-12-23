@@ -711,5 +711,109 @@ class UpdateFlowTests(Base):
             U.curl_fetch("http://example.invalid/manifest.json", os.path.join(self.tmp, "m"), 100)
 
 
+REPO = os.path.abspath(os.path.join(HERE, "..", ".."))
+SCRIPTS = os.path.join(REPO, "scripts")
+
+
+@unittest.skipUnless(shutil.which("tar") and shutil.which("xz") and shutil.which("sha256sum"), "tar, xz and sha256sum needed")
+class ReleaseScriptTests(Base):
+    """scripts/make-umbriel-release.sh and make-umbriel-manifest.sh produce what the updater reads: the
+    release it builds installs, and the manifest it writes is accepted by parse_manifest (and signed)"""
+    def run_script(self, name, *args, env=None):
+        import subprocess
+        e = dict(os.environ, **(env or {}))
+        r = subprocess.run(["sh", os.path.join(SCRIPTS, name)] + list(args), capture_output=True, text=True, env=e)
+        return r
+
+    def fake_build(self, version):
+        stage = os.path.join(self.tmp, "stage-" + version)
+        tree = stage + U.PLACEHOLDER
+        os.makedirs(os.path.join(tree, "bin"))
+        os.makedirs(os.path.join(tree, "share", "umbriel"))
+        with open(os.path.join(tree, "bin", "umbriel"), "w") as f:
+            f.write("#!/bin/sh\ncase \"$1\" in --version) echo 'umbriel %s';; config) exit 0;; esac\n# data dir %s/share\n" % (version, U.PLACEHOLDER))
+        os.chmod(os.path.join(tree, "bin", "umbriel"), 0o755)
+        with open(os.path.join(tree, "bin", "start-umbriel"), "w") as f:
+            f.write("#!/bin/sh\nexec %s/bin/umbriel \"$@\"\n" % U.PLACEHOLDER)
+        os.chmod(os.path.join(tree, "bin", "start-umbriel"), 0o755)
+        src = os.path.join(self.tmp, "src-" + version)
+        os.makedirs(src)
+        with open(os.path.join(src, "LICENSE"), "w") as f:
+            f.write("MIT License\n\nCopyright (c) Umbriel Authors\n")
+        return stage, src
+
+    def release(self, version, out):
+        stage, src = self.fake_build(version)
+        r = self.run_script("make-umbriel-release.sh", "--stage", stage, "--version", version, "--source", src, "--source-url", "https://example.invalid/umbriel",
+                            "--commit", "abc1234", "--out", out, "--no-patchelf", "--libc-min", "2.36")
+        self.assertEqual(r.returncode, 0, r.stderr)
+
+    def test_placeholder_matches_the_updaters(self):
+        r = self.run_script("make-umbriel-release.sh", "--print-placeholder")
+        self.assertEqual(r.stdout.strip(), U.PLACEHOLDER)
+
+    def test_release_then_manifest_then_install(self):
+        dist = os.path.join(self.tmp, "dist")
+        self.release("1.1.0", dist)
+        self.release("1.2.0-rc1", dist)
+        self.assertTrue(os.path.isfile(os.path.join(dist, "umbriel-1.1.0-%s.tar.xz" % os.uname().machine)))
+        r = self.run_script("make-umbriel-manifest.sh", "--dir", dist, "--no-sign", "--notes", "first")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(os.path.join(dist, "manifest.json"), "rb") as f:
+            m = U.parse_manifest(f.read())
+        self.assertEqual((m["serial"], m["channels"]), (1, {"stable": "1.1.0", "beta": "1.2.0-rc1"}))
+        self.assertEqual(sorted(r["version"] for r in m["releases"]), ["1.1.0", "1.2.0-rc1"])
+        self.assertEqual([r["channel"] for r in m["releases"] if r["version"] == "1.2.0-rc1"], ["beta"])
+        # a later one is added to the earlier list, the serial goes up, a withdrawn one is flagged
+        self.release("1.1.1", dist)
+        shutil.copy(os.path.join(dist, "manifest.json"), os.path.join(self.tmp, "previous.json"))
+        r = self.run_script("make-umbriel-manifest.sh", "--dir", dist, "--previous", os.path.join(self.tmp, "previous.json"), "--no-sign", "--revoke", "1.1.0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        with open(os.path.join(dist, "manifest.json"), "rb") as f:
+            m = U.parse_manifest(f.read())
+        self.assertEqual((m["serial"], m["channels"]["stable"]), (2, "1.1.1"))
+        self.assertTrue([r for r in m["releases"] if r["version"] == "1.1.0"][0]["revoked"])
+        # the tarball installs, with its licence and source note, relocated to where it lives
+        self.site.root = dist
+        with open(os.path.join(dist, "manifest.json.sig"), "w") as f:
+            with open(os.path.join(dist, "manifest.json"), "rb") as mf:
+                f.write(sha(mf.read()))
+        self.assertEqual(self.update(yes=True), U.EX_OK)
+        self.assertEqual(self.cur(), "1.1.1")
+        tree = os.path.join(self.paths.versions, "1.1.1")
+        self.assertIn("MIT License", slurp(os.path.join(tree, "LICENSE")))
+        self.assertIn("abc1234", slurp(os.path.join(tree, "SOURCE")))
+        self.assertIn(os.path.abspath(tree) + "/share", slurp(os.path.join(tree, "bin", "umbriel")))
+        self.assertNotIn("parallax-umbriel-prefix", slurp(os.path.join(tree, "bin", "start-umbriel")))
+
+    def test_it_refuses_to_pack_without_the_licence(self):
+        stage, src = self.fake_build("1.1.0")
+        os.unlink(os.path.join(src, "LICENSE"))
+        r = self.run_script("make-umbriel-release.sh", "--stage", stage, "--version", "1.1.0", "--source", src, "--source-url", "u", "--commit", "c", "--out", os.path.join(self.tmp, "o"), "--no-patchelf")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("LICENSE", r.stderr)
+
+    @unittest.skipUnless(shutil.which("gpg"), "gpg needed")
+    def test_the_manifest_is_signed_and_verifies(self):
+        import subprocess
+        gh = os.path.join(self.tmp, "gnupg")
+        os.makedirs(gh, mode=0o700)
+        env = {"GNUPGHOME": gh}
+        subprocess.run(["gpg", "--batch", "--no-tty", "--quiet", "--passphrase", "", "--pinentry-mode", "loopback", "--quick-generate-key", "Release <r@example.invalid>", "ed25519", "sign", "never"],
+                       env=dict(os.environ, **env), capture_output=True)
+        ring = os.path.join(self.tmp, "ring.gpg")
+        with open(ring, "wb") as f:
+            f.write(subprocess.run(["gpg", "--export"], env=dict(os.environ, **env), capture_output=True).stdout)
+        dist = os.path.join(self.tmp, "dist")
+        self.release("1.1.0", dist)
+        r = self.run_script("make-umbriel-manifest.sh", "--dir", dist, "--key", "Release", env=env)
+        self.assertEqual(r.returncode, 0, r.stderr)
+        U.gpgv_verify(os.path.join(dist, "manifest.json"), os.path.join(dist, "manifest.json.sig"), ring)
+        with open(os.path.join(dist, "manifest.json"), "a") as f:
+            f.write(" ")
+        with self.assertRaises(U.UpdateError):
+            U.gpgv_verify(os.path.join(dist, "manifest.json"), os.path.join(dist, "manifest.json.sig"), ring)
+
+
 if __name__ == "__main__":
     unittest.main()

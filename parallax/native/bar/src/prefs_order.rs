@@ -5,7 +5,7 @@
 //! Rows a page has beyond these come after. A switch stands above the settings it switches.
 
 pub static ORDER: &[(&str, &[&str])] = &[
-    ("About", &["*Parallax ", "@about:update", "@about:changelog", "---", "Check automatically", "Check every", "---", "Experimental features", "@about:exp", "---", "Welcome tour", "Keybinds", "Copy as Nix", "@small:Clean up", "…", "@about:recheck"]),
+    ("About", &["*Parallax ", "@about:update", "@about:changelog", "---", "Check automatically", "Check every", "---", "@about:umbriel", "Check Umbriel automatically", "Check Umbriel every", "Umbriel releases", "---", "Experimental features", "@about:exp", "---", "Welcome tour", "Keybinds", "Copy as Nix", "@small:Clean up", "…", "@about:recheck"]),
     ("Info", &["@about:pc"]),
     ("Access", &["@text:Make Parallax easier to read and calmer to watch. These work with every style.", "Increase contrast", "Reduce transparency", "Reduce motion"]),
     ("Animations", &["No animations", "#The shell (menus, the bar, pop-ups)", "~Point at the preview to play it", "@anim:preview", "Animations", "Smooth sailing", "=theme.animSpeed", "=theme.animIntensity", "#Windows (niri)", "Window animations", "Overall speed", "Ready-made sets", "…"]),

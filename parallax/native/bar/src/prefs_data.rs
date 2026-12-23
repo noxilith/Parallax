@@ -28,6 +28,9 @@ pub static CATS: &[Cat] = &[
 pub static ROWS: &[Row] = &[
     Row { page: "About", key: "updates.check", def: Lit::B(true), icon: "autorenew", title: "Check automatically", desc: "", ctl: Ctl::Toggle, show: Show::Always },
     Row { page: "About", key: "updates.interval", def: Lit::N(60.0), icon: "schedule", title: "Check every", desc: "How often Parallax looks for a new version", ctl: Ctl::Number { from: 1.0, to: 60.0, step: 1.0, scale: 1.0, unit: "min", zero: "" }, show: Show::Not("updates.check", Lit::B(true), Lit::B(false)) },
+    Row { page: "About", key: "umbriel.update.check", def: Lit::B(true), icon: "autorenew", title: "Check Umbriel automatically", desc: "Looks for a new Umbriel (the compositor) now and then. Needs Internet lookups on", ctl: Ctl::Toggle, show: Show::Always },
+    Row { page: "About", key: "umbriel.update.interval", def: Lit::N(24.0), icon: "schedule", title: "Check Umbriel every", desc: "How often Parallax looks for a new Umbriel", ctl: Ctl::Number { from: 1.0, to: 168.0, step: 1.0, scale: 1.0, unit: "h", zero: "" }, show: Show::Not("umbriel.update.check", Lit::B(true), Lit::B(false)) },
+    Row { page: "About", key: "umbriel.update.channel", def: Lit::S("stable"), icon: "tune", title: "Umbriel releases", desc: "Stable: tested releases. Beta: release candidates too", ctl: Ctl::Choice(&[(Lit::S("stable"), "Stable"), (Lit::S("beta"), "Beta")]), show: Show::Always },
     Row { page: "Animations", key: "theme.still", def: Lit::B(false), icon: "pause", title: "No animations", desc: "Everything goes straight to where it ends: menus, windows, workspaces, the lock screen. Colours, blur, glass and shadows stay", ctl: Ctl::Toggle, show: Show::Always },
     Row { page: "Animations", key: "theme.animations", def: Lit::B(true), icon: "animation", title: "Animations", desc: "Off: the bar, menus and pop-ups appear at once, with no movement", ctl: Ctl::Toggle, show: Show::Always },
     Row { page: "BarLayout", key: "bar.opacity", def: Lit::N(1.0), icon: "opacity", title: "Bar opacity", desc: "0 %: the bar disappears and only its modules stay", ctl: Ctl::Number { from: 0.0, to: 1.0, step: 0.05, scale: 1.0, unit: "%", zero: "" }, show: Show::Always },
@@ -160,6 +163,9 @@ pub static ROWS: &[Row] = &[
 pub static INDEX: &[(&str, &str, &str)] = &[
     ("About", "Check automatically", ""),
     ("About", "Check every", "How often Parallax looks for a new version"),
+    ("About", "Check Umbriel automatically", "Looks for a new Umbriel (the compositor) now and then. Needs Internet lookups on"),
+    ("About", "Check Umbriel every", "How often Parallax looks for a new Umbriel"),
+    ("About", "Umbriel releases", "Stable: tested releases. Beta: release candidates too"),
     ("About", "Experimental features", ""),
     ("About", "Native shell (beta)", ""),
     ("About", "Welcome tour", "The first-launch setup again"),

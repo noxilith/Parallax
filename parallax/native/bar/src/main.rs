@@ -83,6 +83,7 @@ mod prefs_order;
 mod pages;
 mod cpick;
 mod updates;
+mod umbriel_update;
 mod wellbeing;
 mod wellpage;
 mod cava;
@@ -1705,6 +1706,7 @@ struct App {
     wb_idle: bool,
     wb_idle_n: Option<ExtIdleNotificationV1>,
     updates: updates::Updates,
+    umb_check: umbriel_update::Checker,
     nightlight: nightlight::NightLight,
     automode: automode::AutoMode,
     playlist: playlist::Playlist,
@@ -2213,6 +2215,7 @@ fn main() {
         wb_idle: false,
         wb_idle_n: None,
         updates: updates::Updates::new(),
+        umb_check: umbriel_update::Checker::new(),
         nightlight: nightlight::NightLight::default(),
         automode: automode::AutoMode::default(),
         playlist: playlist::Playlist::new(),
@@ -4351,7 +4354,7 @@ impl App {
         // (the Christmas lights twinkle: drawn again with the clock)
         let twinkle = if finish::lights_on() && draw::animations_on() { (draw::clock_s() * 2.0) as u64 } else { 0 };
         let key = format!("{d:?}|{}|{}|{k_slide:.4}|{}|{}|{:?}|{twinkle}", self.model.tray_rev, self.palette_stamp.map(|t| format!("{t:?}")).unwrap_or_default(), bar.away_set, finish::glass_stamp(), shadow::look_in(&self.painter.colors));
-        let key = format!("{key}|{}|{}", desk::distro_logo(), updates::WAITING.load(std::sync::atomic::Ordering::Relaxed));
+        let key = format!("{key}|{}|{}|{}", desk::distro_logo(), updates::WAITING.load(std::sync::atomic::Ordering::Relaxed), umbriel_update::WAITING.load(std::sync::atomic::Ordering::Relaxed));
         // (what the picture is drawn for, but for the levels: drawn apart, only the visualiser's box
         // changes with them)
         let key_still = key.clone();
@@ -8263,6 +8266,7 @@ impl App {
         // (the Phone page open: a phone plugged in or allowed shows by itself)
         if self.ticks % 2 == 0 && self.settings_win.as_ref().is_some_and(|w| w.st.tab == "phone" && w.p.closing.is_none()) { phone::look(false); }
         self.updates.tick();
+        self.umb_check.tick();
         let screens: Vec<String> = self.bars.iter().map(|b| b.name.clone()).collect();
         self.playlist.tick(&screens, self.game.is_some());
         if self.ticks % 10 == 0 {
@@ -12110,6 +12114,10 @@ impl App {
                 let out = self.settings_win.as_ref().map(|w| w.p.output.clone());
                 match a {
                     "updates.check" => self.updates.check_now(),
+                    // (Umbriel's own updates, Settings → Updates & about: the updater in your terminal)
+                    "umbriel:check" => if !net::off() { umbriel_update::run_in_terminal(&["check"]) },
+                    "umbriel:update" => if !net::off() { umbriel_update::run_in_terminal(&["update"]) },
+                    "umbriel:rollback" => umbriel_update::run_in_terminal(&["rollback"]),
                     "widgets.clearimage" => { self.settings_do(prefs::Do::Unset("widgets.imagePath")); return; }
                     // (Login screen → A picture of your own: chosen in the file dialog; the login
                     // screen's copy is made from it by itself once it's set)
