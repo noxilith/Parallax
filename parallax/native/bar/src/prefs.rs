@@ -2048,8 +2048,6 @@ fn shown(v: &Value, niri: &serde_json::Map<String, Value>, s: &Show) -> bool {
 /// how many screens there are (rows that are only for several)
 pub static SCREENS: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(1);
 fn on_umbriel(_: &Value) -> bool { crate::umbriel::real() }
-/// Parallax installed by its installer (not NixOS's: its desktops are set in the configuration there)
-fn not_packaged(_: &Value) -> bool { !std::path::Path::new("/etc/NIXOS").exists() }
 /// where the login screen's pictures and colours are kept (the installer makes it, yours to write)
 pub fn login_dir() -> std::path::PathBuf { std::env::var_os("PARALLAX_LOGIN_DIR").map(Into::into).unwrap_or_else(|| "/var/lib/parallax/login".into()) }
 /// Login screen → A picture of your own: chosen in the file dialog, or let go

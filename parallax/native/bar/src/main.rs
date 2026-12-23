@@ -18656,7 +18656,7 @@ impl App {
                             else if let (prefs::Hit::CpPart(k @ 10..), Some(w)) = (&h, &mut self.settings_win) { let code = cpick::preset(&self.painter, (*k - 10) as usize); let d = w.st.cp_preset(code); self.settings_do(d); self.draw_settings(); }
                             // (a number's track: held, it follows the pointer)
                             // (a switch itself: held, it can be dragged on or off; a click as before)
-                            else if let (prefs::Hit::Row(k), Some(w)) = (&h, &mut self.settings_win) && w.st.tog_grab(*k, x as f32) { self.draw_settings(); }
+                            else if matches!((&h, &self.settings_win), (prefs::Hit::Row(_), Some(_))) && (if let (prefs::Hit::Row(k), Some(w)) = (&h, &mut self.settings_win) { w.st.tog_grab(*k, x as f32) } else { false }) { self.draw_settings(); }
                             else if let (prefs::Hit::Slide(k), Some(w)) = (&h, &mut self.settings_win) {
                                 // (leaving a text box as any other click does)
                                 let d0 = w.st.press(h.clone());

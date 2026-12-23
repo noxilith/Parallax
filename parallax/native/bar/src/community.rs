@@ -336,7 +336,7 @@ fn shared_fields(v: &Value) -> Result<Value, String> {
         || obj.keys().any(|k| {
             !matches!(
                 k.as_str(),
-                "parallax"
+                "monolith"
                     | "data"
                     | "name"
                     | "saved"

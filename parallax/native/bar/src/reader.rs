@@ -53,7 +53,7 @@ fn damaged(dir: &Path, models: &[Model], ids: &[&str]) -> Vec<&'static str> {
 
 /// SHA-256 (the BSDs' program for it has another name on each)
 pub fn sha256(b: &[u8]) -> String {
-    fn primes(n: usize) -> Vec<u64> { let mut v: Vec<u64> = Vec::new(); let mut k = 2u64; while v.len() < n { if v.iter().all(|p| !k.is_multiple_of(*p)) { v.push(k); } k += 1; } v }
+    fn primes(n: usize) -> Vec<u64> { let mut v: Vec<u64> = Vec::new(); let mut k = 2u64; while v.len() < n { if v.iter().all(|p| k % *p != 0) { v.push(k); } k += 1; } v }
     // (the constants are the first 32 bits of the primes' roots past the point, worked out whole)
     fn root(p: u64, cube: bool) -> u32 {
         let (mut lo, mut hi) = (0u128, 1u128 << 40);

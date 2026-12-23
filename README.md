@@ -47,12 +47,21 @@ service (`/etc/pam.d/parallax`) and the login screen's session entry
 
 ```sh
 cd parallax/native/bar
-CARGO_TARGET_DIR=~/.cache/parallax_target nice -n 19 cargo build -j2 --release
-CARGO_TARGET_DIR=~/.cache/parallax_target cargo test
+export CARGO_TARGET_DIR=~/.cache/parallax_target CARGO_HTTP_MULTIPLEXING=false
+nice -n 19 cargo build -j2 --release                 # add --no-default-features for the lighter build below
+nice -n 19 cargo test -j2
 ```
 
-Needs Rust 1.94 or newer for the default `reader` feature (the capture menu's text reader); see
-`Cargo.toml`. Build libraries on Debian: `libxkbcommon-dev libpam0g-dev libclang-dev pkg-config`.
+- The committed `Cargo.lock` needs **Rust 1.89 or newer** (the installer checks this too:
+  `pm_rust_ready`). Debian 13's own is 1.85; use `rustc-web`/`cargo-web` or rustup.
+- The default `reader` feature (the capture menu's text reader, PaddleOCR through `rten`) needs
+  **1.94**. With an older Rust build with `--no-default-features`; tesseract then reads text (the
+  installer does this by itself).
+- Libraries on Debian: `libxkbcommon-dev libpam0g-dev pkg-config gcc`.
+- Tests: 6 of the 469 fail in a debug build on the machine this was checked on, and fail the same
+  way on the untouched Monolith 8.1.0 source: two speed limits (`aqua`, `finish`), three that need
+  an ffmpeg with the webp encoder and a given `ffmpeg` version (`ff`, `wconvert` x2), and
+  `prefs::bedrock_anim_roundtrip`, which passes alone and fails when run with the whole suite.
 
 ## The command
 
