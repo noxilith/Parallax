@@ -1,0 +1,3 @@
+org.mozilla.firefox	150.0.1	stable	flathub	user
+org.gnome.Platform.Locale	47	47	flathub	system
+com.valvesoftware.Steam	1.0.0.85	stable	flathub	user

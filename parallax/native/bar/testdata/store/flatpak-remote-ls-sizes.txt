@@ -1,0 +1,5 @@
+org.gimp.GIMP	112.4 MB	357.0 MB
+org.mozilla.firefox	68.3 MB	243.9 MB
+org.videolan.VLC	14.7 MB	46.1 MB
+io.github.some.Tiny	812 bytes	1.2 kB
+com.example.Huge	1.3 GB	4.2 GB
