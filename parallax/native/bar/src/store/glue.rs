@@ -17,7 +17,7 @@ pub struct ShellRunner;
 
 impl Runner for ShellRunner {
     fn run(&self, program: &str, args: &[String]) -> Result<Out, String> {
-        let asks_network = program == "flatpak" && args.first().is_some_and(|a| matches!(a.as_str(), "update" | "remote-ls" | "remote-info"));
+        let asks_network = program == "flatpak" && args.first().is_some_and(|a| matches!(a.as_str(), "update" | "remote-ls" | "remote-info" | "remote-add"));
         let mut c = match program { "curl" => crate::net::curl(), "flatpak" if asks_network => crate::net::program("flatpak"), p => Command::new(p) };
         c.args(args).env("LC_ALL", "C").env("LANG", "C");
         exec(c, Duration::from_secs(if program == "curl" || asks_network { 1200 } else { 300 }))

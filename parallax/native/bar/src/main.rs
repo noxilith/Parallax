@@ -28,6 +28,9 @@ mod menutabs;
 mod shadow;
 mod appimages;
 mod store;
+mod storeui;
+mod storewin;
+use storewin::StoreWin;
 mod appmatch;
 mod awake;
 mod net;
@@ -560,7 +563,7 @@ struct WallFx { old: Vec<u8>, new: Vec<u8>, w: u32, h: u32, kind: &'static str, 
 /// is dragged out of them and they're looked at for a moment: a click outside closes them, as
 /// before 8.0.3. The sound and system ones were let through too, and stayed until their icon was
 /// clicked again)
-const PASS_THROUGH: &[&str] = &["parallax-native-hub", "parallax-native-settings", "parallax-native-appimages",
+const PASS_THROUGH: &[&str] = &["parallax-native-hub", "parallax-native-settings", "parallax-native-appimages", "parallax-native-store",
     "parallax-native-sidebar", "parallax-native-peek"];
 
 /// a panel over the screen (the hub, the launcher): its surface, a see-through cover under it that
@@ -1307,7 +1310,7 @@ struct Popups {
     hover: Option<u32>,
 }
 
-enum Ipc { Phone, Board(bool), SharePick(String), Goodbye(Option<String>), LockFx(Option<String>), List(launcher::Kind), Hub, Cc(usize), Page(String), WallNext, DeskShow, AutoHide, AppImages, Capture(bool, bool, bool), CaptureSave, WidEdit(bool), PinFile(String), EditFile(String), Record, Timer(u32), Welcome, DockEdit, Lock, Brightness(bright::Ask), Wallpapers, Settings, Search(String),
+enum Ipc { Phone, Board(bool), SharePick(String), Goodbye(Option<String>), LockFx(Option<String>), List(launcher::Kind), Hub, Cc(usize), Page(String), WallNext, DeskShow, AutoHide, AppImages, Store(String), Capture(bool, bool, bool), CaptureSave, WidEdit(bool), PinFile(String), EditFile(String), Record, Timer(u32), Welcome, DockEdit, Lock, Brightness(bright::Ask), Wallpapers, Settings, Search(String),
     /// Alt+Tab where the desktop has no switcher of its own (`parallax msg alttab`, `… back`): a step
     AltTab(i32) }
 
@@ -1506,6 +1509,9 @@ struct App {
     widget_specs: String,
     settings_win: Option<SetWin>,
     appimg_win: Option<AppImgWin>,
+    store_win: Option<StoreWin>,
+    store_tx: Option<calloop::channel::Sender<storeui::Msg>>,
+    store_ctl: std::collections::HashMap<u64, store::jobs::Control>,
     dock_pick: Option<DockPickWin>,
     side_sheet: Option<SideSheetWin>,
     share_pick: Option<SharePickWin>,
@@ -2110,6 +2116,9 @@ fn main() {
         widget_specs: String::new(),
         settings_win: None,
         appimg_win: None,
+        store_win: None,
+        store_tx: None,
+        store_ctl: Default::default(),
         dock_pick: None,
         side_sheet: None,
         share_pick: None,
@@ -2718,6 +2727,7 @@ fn main() {
                 "desk show" => Ipc::DeskShow,
                 "autohide" => Ipc::AutoHide,
                 "appimages" => Ipc::AppImages,
+                b if b == "store" || b.starts_with("store ") => Ipc::Store(b[5..].trim().to_string()),
                 b if b.starts_with("sharepick ") => Ipc::SharePick(b[10..].trim().to_string()),
                 "widgets" | "widgets desktop" => Ipc::WidEdit(false),
                 "widgets lock" => Ipc::WidEdit(true),
@@ -2813,6 +2823,7 @@ fn main() {
                     Ipc::Hub => { if app.hub.as_ref().is_some_and(|h| h.p.closing.is_none() && h.p.output == out && h.tab >= 4) { app.hub_tab(0); } else { app.toggle_hub(&out); } }
                     Ipc::Cc(t) => app.toggle_hub_tab(&out, t),
                     Ipc::AppImages => app.toggle_appimages(&out),
+                    Ipc::Store(a) => app.toggle_store(&out, &a),
                     Ipc::Wallpapers => app.toggle_picker(&out), Ipc::Settings => { if app.settings_win.as_ref().is_some_and(|w| w.p.closing.is_none()) { app.close_settings(); } else { app.open_settings(&out, ""); } }
                     Ipc::Page(p) => app.open_page(&out, &p),
                     Ipc::Search(q) => app.launcher_search(&out, &q),
@@ -2909,6 +2920,12 @@ fn main() {
         let (tx, rx) = calloop::channel::channel::<(String, serde_json::Value)>();
         app.appimg_tx = Some(tx);
         let _ = ev.handle().insert_source(rx, |e, _, app: &mut App| if let calloop::channel::Event::Msg((file, v)) = e { app.appimg_done(file, v); });
+        // (the Store: what its threads send back; and its Flatpak apps updated by themselves, a few minutes after the
+        // start and then once a day, only if asked for in its settings)
+        let (stx, srx) = calloop::channel::channel::<storeui::Msg>();
+        app.store_tx = Some(stx);
+        let _ = ev.handle().insert_source(srx, |e, _, app: &mut App| if let calloop::channel::Event::Msg(m) = e { app.store_msg(m); });
+        let _ = ev.handle().insert_source(Timer::from_duration(Duration::from_secs(300)), |_, _, app: &mut App| { app.store_auto_update(); TimeoutAction::ToDuration(Duration::from_secs(86_400)) });
         // (a drop read: (where, what, copied, its offer's number). The offer is told it's done
         // once the files are where they go (or what came is taken), not before; a drop that
         // couldn't be read, or done, isn't told so at all (#282))
@@ -6346,7 +6363,7 @@ impl App {
         let ps = self.compositor.create_surface(&qh);
         let panel = self.make_layer(ps, layer, ns, output);
         // (the big menus on a screen too small for them: drawn as ever, shown smaller)
-        let zoom = if matches!(ns, "parallax-native-hub" | "parallax-native-settings" | "parallax-native-launcher" | "parallax-native-appimages") {
+        let zoom = if matches!(ns, "parallax-native-hub" | "parallax-native-settings" | "parallax-native-launcher" | "parallax-native-appimages" | "parallax-native-store") {
             fit_of(self.bars.iter().find(|b| &b.output == output).map(|b| b.wall.size).unwrap_or((0, 0)))
         } else { 1.0 };
         if zoom < 1.0 {
@@ -6838,7 +6855,7 @@ impl App {
         let mut early = false;
         let mut drives: Vec<(String, (f32, f32))> = Vec::new();
         if theme.is_some() && self.lock.is_none() {
-            for (which, p) in [("settings", self.settings_win.as_ref().map(|w| &w.p)), ("appimages", self.appimg_win.as_ref().map(|w| &w.p))] {
+            for (which, p) in [("settings", self.settings_win.as_ref().map(|w| &w.p)), ("appimages", self.appimg_win.as_ref().map(|w| &w.p)), ("store", self.store_win.as_ref().map(|w| &w.p))] {
                 let Some(p) = p else { continue };
                 // (not shown yet: looked at again in a moment)
                 if !p.configured || p.fresh != 0 || p.morph != 0 { early = true; continue; }
@@ -9180,7 +9197,7 @@ impl App {
         // (one still fading away: gone at once, this is a new one)
         if self.widedit.as_ref().is_some_and(|w| w.closing) { self.widedit = None; widgets::forget_shadows(); }
         if self.widedit.is_some() { self.close_widedit(true); return; }
-        self.close_hub(); self.close_launcher(); self.close_settings(); self.close_appimages();
+        self.close_hub(); self.close_launcher(); self.close_settings(); self.close_appimages(); self.close_store();
         let focused = self.focused_output().and_then(|o| self.bars.iter().find(|b| b.output == o).map(|b| b.name.clone())).or_else(|| self.bars.first().map(|b| b.name.clone())).unwrap_or_default();
         let screens: Vec<(String, (f32, f32))> = self.bars.iter().filter_map(|b| { let (w, h) = self.outputs.info(&b.output)?.logical_size?; Some((b.name.clone(), (w as f32, h as f32))) }).collect();
         let mut surfs = Vec::new();
@@ -10337,6 +10354,7 @@ impl App {
         if let Some(x) = &self.settings_win { x.p.hold_keys(on); }
         if let Some(x) = &self.picker { x.p.hold_keys(on); }
         if let Some(x) = &self.appimg_win { x.p.hold_keys(on); }
+        if let Some(x) = &self.store_win { x.p.hold_keys(on); }
         if let Some(x) = &self.dock_pick { x.p.hold_keys(on); }
         if let Some(x) = &self.side_sheet { x.p.hold_keys(on); }
         if let Some(x) = &self.share_pick { x.p.hold_keys(on); }
@@ -12326,6 +12344,7 @@ impl App {
                     "widgets.lock" => { self.close_settings(); self.start_widedit(true); return; }
                     "keys" => { self.close_settings(); if let Some(o) = out { self.toggle_launcher(&o, launcher::Kind::Keys); } return; }
                     "appimages" => { self.close_settings(); if let Some(o) = out { self.toggle_appimages(&o); } return; }
+                    "store" => { self.close_settings(); if let Some(o) = out { self.toggle_store(&o, ""); } return; }
                     "fastfetch.new" => pages::ff_run(vec!["new".into()]),
                     "ff.reload" => { pages::FF_FRESH.store(true, std::sync::atomic::Ordering::SeqCst); pages::ff_load(); }
                     "whiteboard" => { self.close_settings(); self.toggle_board(false); return; }
@@ -14632,6 +14651,7 @@ impl App {
             else { match pk.hits.iter().rev().find(|t| inb(&(t.0, t.1, t.2, t.3))).map(|t| t.4) { Some(wallpick::Hit::Stage | wallpick::Hit::FilmBar) => CursorShape::Grab, Some(wallpick::Hit::Search) if pk.st.gal.search.is_some() => CursorShape::Text, Some(wallpick::Hit::Panel) | None => CursorShape::Default, _ => hand } }
         }
         else if self.appimg_win.as_ref().is_some_and(|w| on(&w.p.layer)) { if self.appimages_hit(x, y).is_some() { hand } else { CursorShape::Default } }
+        else if self.store_win.as_ref().is_some_and(|w| on(&w.p.layer)) { match self.store_hit(x, y) { Some(storeui::Hit::Search) => CursorShape::Text, Some(_) => hand, None => CursorShape::Default } }
         else if self.dock_pick.as_ref().is_some_and(|w| on(&w.p.layer)) { if self.dock_pick_hit(x, y).is_some() { hand } else { CursorShape::Default } }
         else if self.side_sheet.as_ref().is_some_and(|w| on(&w.p.layer)) { if self.side_sheet.as_ref().is_some_and(|w| w.st.drag.as_ref().is_some_and(|d| d.moved)) { CursorShape::Grabbing } else if self.side_sheet_hit(x, y).is_some() { hand } else { CursorShape::Default } }
         else if self.share_pick.as_ref().is_some_and(|w| on(&w.p.layer)) { if self.share_pick_hit(x, y).is_some() { hand } else { CursorShape::Default } }
@@ -16451,6 +16471,7 @@ impl App {
         else if self.menu_list.as_ref().is_some_and(|m| m.p.layer.wl_surface() == surface) { self.draw_menu_win(true); }
         else if self.settings_win.as_ref().is_some_and(|w| w.p.layer.wl_surface() == surface) { self.draw_settings(); }
         else if self.appimg_win.as_ref().is_some_and(|w| w.p.layer.wl_surface() == surface) { self.draw_appimages(); }
+        else if self.store_win.as_ref().is_some_and(|w| w.p.layer.wl_surface() == surface) { self.draw_store(); }
         else if self.dock_pick.as_ref().is_some_and(|w| w.p.layer.wl_surface() == surface) { self.draw_dock_pick(); }
         else if self.side_sheet.as_ref().is_some_and(|w| w.p.layer.wl_surface() == surface) { self.draw_side_sheet(); }
         else if self.share_pick.as_ref().is_some_and(|w| w.p.layer.wl_surface() == surface) { self.draw_share_pick(); }
@@ -17051,6 +17072,7 @@ impl LayerShellHandler for App {
         if self.picker.as_ref().is_some_and(|p| &p.p.layer == layer || &p.p.cover == layer) { self.picker = None; }
         if self.settings_win.as_ref().is_some_and(|w| &w.p.layer == layer || &w.p.cover == layer) { self.settings_win = None; }
         if self.appimg_win.as_ref().is_some_and(|w| &w.p.layer == layer || &w.p.cover == layer) { self.appimg_win = None; }
+        if self.store_win.as_ref().is_some_and(|w| &w.p.layer == layer || &w.p.cover == layer) { self.store_win = None; }
         if self.dock_pick.as_ref().is_some_and(|w| &w.p.layer == layer || &w.p.cover == layer) { self.dock_pick = None; }
         if self.side_sheet.as_ref().is_some_and(|w| &w.p.layer == layer || &w.p.cover == layer) { self.side_sheet = None; sidepanel::set_sheet(false); }
         if self.share_pick.as_ref().is_some_and(|w| &w.p.layer == layer || &w.p.cover == layer) { self.share_pick = None; }
@@ -17288,6 +17310,10 @@ impl LayerShellHandler for App {
             if &w.p.cover == layer { fill_cover(&mut w.p, &c); return; }
             if &w.p.layer == layer { w.p.configured = true; set_blur(&mut w.p, &self.compositor, 22); self.draw_appimages(); return; }
         }
+        if let Some(w) = &mut self.store_win {
+            if &w.p.cover == layer { fill_cover(&mut w.p, &c); return; }
+            if &w.p.layer == layer { w.p.configured = true; set_blur(&mut w.p, &self.compositor, 22); self.draw_store(); return; }
+        }
         if let Some(w) = &mut self.polkit_win {
             if &w.p.cover == layer { fill_cover(&mut w.p, &c); return; }
             if &w.p.layer == layer { w.p.configured = true; set_blur(&mut w.p, &self.compositor, 18); self.draw_polkit(); return; }
@@ -17421,6 +17447,7 @@ impl App {
         else if self.picker.is_some() { self.picker_key(&e); }
         else if self.launcher.is_some() { self.launcher_key(&e); }
         else if self.settings_win.as_ref().is_some_and(|w| w.p.closing.is_none()) { self.settings_key(&e); }
+        else if self.store_win.as_ref().is_some_and(|w| w.p.closing.is_none()) { self.store_key(&e); }
         else if self.appimg_win.as_ref().is_some_and(|w| w.p.closing.is_none()) { if e.keysym == Keysym::Escape { if let Some(w) = &mut self.appimg_win { if w.st.confirm.take().is_none() { self.close_appimages(); } else { self.draw_appimages(); } } } }
         else if self.hub.as_ref().is_some_and(|h| h.tab == 5 && h.net.tab == 0 && h.net.asking && h.net.open.is_some()) { self.net_key(&e); }
         else if self.hub.as_ref().is_some_and(|h| h.tab == 8 && (h.tl.editing || h.tl.amount_on)) { self.tools_key(&e); }
@@ -17812,6 +17839,8 @@ impl App {
             let on_picker = self.picker.as_ref().is_some_and(|p| p.p.layer.wl_surface().id() == id);
             let on_settings = self.settings_win.as_ref().is_some_and(|w| w.p.layer.wl_surface().id() == id);
             let on_appimg = self.appimg_win.as_ref().is_some_and(|w| w.p.layer.wl_surface().id() == id);
+            let on_store = self.store_win.as_ref().is_some_and(|w| w.p.layer.wl_surface().id() == id && w.p.closing.is_none());
+            let on_cover = on_cover || self.store_win.as_ref().is_some_and(|w| w.p.cover.wl_surface().id() == id);
             let on_cover = on_cover || self.appimg_win.as_ref().is_some_and(|w| w.p.cover.wl_surface().id() == id);
             let on_cover = on_cover || self.dock_pick.as_ref().is_some_and(|w| w.p.cover.wl_surface().id() == id);
             let on_dock_pick = self.dock_pick.as_ref().is_some_and(|w| w.p.layer.wl_surface().id() == id && w.p.closing.is_none());
@@ -18076,6 +18105,9 @@ impl App {
                             }
                             else { self.press_settings(h); }
                         }
+                    }
+                    else if on_store {
+                        if let Some(h) = self.store_hit(x, y) { self.press_store(h); }
                     }
                     else if on_appimg {
                         if let Some(h) = self.appimages_hit(x, y) { self.press_appimages(h); }
@@ -18489,6 +18521,9 @@ impl App {
                     } else if on_share_pick {
                         let h = self.share_pick_hit(x, y);
                         if let Some(w) = &mut self.share_pick { if w.st.hover != h { w.st.hover = h; self.draw_share_pick(); } }
+                    } else if on_store {
+                        let h = self.store_hit(x, y);
+                        if let Some(w) = &mut self.store_win { if w.st.hover != h { w.st.hover = h; self.draw_store(); } }
                     } else if on_appimg {
                         let h = self.appimages_hit(x, y);
                         if let Some(w) = &mut self.appimg_win { if w.st.hover != h { w.st.hover = h; self.draw_appimages(); } }
@@ -18612,6 +18647,11 @@ impl App {
                     let (d, notch) = draw::wheel_px(&vertical);
                     if let Some(w) = &mut self.dock_pick { w.st.scroll_by(d, notch); }
                     self.draw_dock_pick();
+                }
+                PointerEventKind::Axis { vertical, .. } if on_store => {
+                    let (d, notch) = draw::wheel_px(&vertical);
+                    if let Some(w) = &mut self.store_win { w.st.glide.to = w.st.scroll; w.st.glide.by(d, notch, 0.0, w.st.max_scroll); w.st.scroll = w.st.glide.to; }
+                    self.draw_store();
                 }
                 PointerEventKind::Axis { vertical, .. } if on_appimg => {
                     let (d, notch) = draw::wheel_px(&vertical);
@@ -19897,6 +19937,7 @@ impl App {
         if keep != "settings" { self.close_settings(); }
         if keep != "picker" { self.close_picker(); }
         if keep != "appimages" { self.close_appimages(); }
+        if keep != "store" { self.close_store(); }
         if keep != "dockpick" { self.close_dock_pick(); }
         if keep != "sharepick" { self.close_share_pick(); }
         self.close_menu(); self.close_notes(); self.close_sys(); self.close_sound();
@@ -19904,7 +19945,7 @@ impl App {
 
     /// every menu open closed (a click outside them)
     fn close_menus(&mut self) {
-        self.close_dock_pick(); self.close_share_pick(); self.close_hub(); self.close_launcher(); self.close_menu(); self.close_picker(); self.close_settings(); self.close_appimages(); self.close_notes(); self.close_sys(); self.close_sound(); self.close_playpop();
+        self.close_dock_pick(); self.close_share_pick(); self.close_hub(); self.close_launcher(); self.close_menu(); self.close_picker(); self.close_settings(); self.close_appimages(); self.close_store(); self.close_notes(); self.close_sys(); self.close_sound(); self.close_playpop();
     }
 
     /// a click on a menu's cover (the see-through surface that takes clicks outside it) at (x, y):
@@ -20187,7 +20228,7 @@ impl App {
 /// press bound twice sends (Hyprland runs every bind on a key). Only menus: volume, brightness,
 /// Alt+Tab and the like come that fast on purpose (a held key, Tab pressed again)
 fn twice_at_once(msg: &str, now: Instant) -> bool {
-    const MENUS: &[&str] = &["launcher", "clipboard", "emoji", "power", "keys", "windows", "hub", "calendar", "network", "media", "wellbeing", "tools", "notes", "wallpaper", "wallpapers", "settings", "appimages"];
+    const MENUS: &[&str] = &["launcher", "clipboard", "emoji", "power", "keys", "windows", "hub", "calendar", "network", "media", "wellbeing", "tools", "notes", "wallpaper", "wallpapers", "settings", "appimages", "store"];
     let menu = MENUS.contains(&msg) || ["cc ", "page ", "settings "].iter().any(|p| msg.starts_with(p));
     if !menu {
         return false;

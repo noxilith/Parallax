@@ -169,12 +169,14 @@ pub fn refresh(r: &dyn Runner, ctx: &Ctx, say: &mut dyn FnMut(&str)) -> Report {
     let mut rep = Report::default();
     let now = now_secs();
     let mut state = State::load(&ctx.paths);
+    // (the network is asked at most once an hour on its own; "Refresh now" is `force`)
+    let online = ctx.online && (ctx.force || !cache::fresh(state.last_attempt, cache::MIN_REFRESH, now));
     state.last_attempt = now;
     let _ = cache::private_dir(&ctx.paths.root);
 
     if ctx.flatpak_on {
         let appstream = flatpak_appstream_dir().join("appstream.xml.gz");
-        if ctx.online {
+        if online {
             say("Updating the Flathub catalogue");
             match r.run("flatpak", &args(&["update", "--user", "--appstream", "-y", "--noninteractive", "flathub"])) {
                 Ok(o) if o.ok() => rep.did.push("flathub-appstream".into()),
@@ -195,7 +197,7 @@ pub fn refresh(r: &dyn Runner, ctx: &Ctx, say: &mut dyn FnMut(&str)) -> Report {
 
     if ctx.deb_on {
         let raw_old = !ctx.paths.debian_raw("main").is_file() || !cache::fresh(cache::mtime_secs(&ctx.paths.debian_raw("main")).unwrap_or(0), cache::TTL_DEBIAN_RAW, now);
-        if ctx.online && (raw_old || ctx.force) {
+        if online && (raw_old || ctx.force) {
             match &ctx.archive {
                 None => rep.problems.push("No https Debian archive is named in the sources: the Debian app list was not updated".into()),
                 Some((base, suite)) => {
@@ -226,7 +228,7 @@ pub fn refresh(r: &dyn Runner, ctx: &Ctx, say: &mut dyn FnMut(&str)) -> Report {
 
     // the curated list
     let cdir = ctx.paths.curated_dir();
-    if ctx.online && !ctx.store_url.is_empty() && (ctx.force || !cache::fresh(state.curated_checked, cache::TTL_CURATED, now)) {
+    if online && !ctx.store_url.is_empty() && (ctx.force || !cache::fresh(state.curated_checked, cache::TTL_CURATED, now)) {
         say("Updating the featured list");
         let base = ctx.store_url.trim_end_matches('/');
         let res = (|| {
