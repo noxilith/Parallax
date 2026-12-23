@@ -118,7 +118,7 @@
  "Web browser": "Веббраузер",
  "Task manager": "Диспетчер завдань",
  "Mod+C opens it, and apps that run in a terminal.": "Mod+C відкриває його, а також програми, що працюють у терміналі.",
- "Mod+B opens it, and links.": "Mod+B відкриває його, а також посилання.",
+ "Mod+Shift+B opens it, and links.": "Mod+Shift+B відкриває його, а також посилання.",
  "Mod+E opens it, and folders.": "Mod+E відкриває його, а також теки.",
  "Mod+Escape opens it.": "Mod+Escape відкриває його.",
  "picked": "вибрано",

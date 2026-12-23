@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # The apps Parallax's keys open, one of each, picked on the installer's Packages page:
-#   terminal (Mod+C, and terminal apps), web browser (Mod+B, links), file manager (Mod+E, folders),
+#   terminal (Mod+C, and terminal apps), web browser (Mod+Shift+B, links), file manager (Mod+E, folders),
 #   task manager (Mod+Escape). "none": nothing installed for it, the key opens the one you have.
 # The keys run `parallax terminal|browser|files|tasks`, which follow Settings (Search → Terminal app,
 # Default apps → Web browser / File manager) and, for the task manager, the pick kept in
@@ -128,7 +128,7 @@ app_group_title() { case "$1" in terminal) echo "Terminal" ;; browser) echo "Web
 app_group_about() {
     case "$1" in
         terminal) echo "Mod+C opens it, and apps that run in a terminal." ;;
-        browser) echo "Mod+B opens it, and links." ;;
+        browser) echo "Mod+Shift+B opens it, and links." ;;
         files) echo "Mod+E opens it, and folders." ;;
         tasks) echo "Mod+Escape opens it." ;;
     esac

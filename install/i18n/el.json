@@ -118,7 +118,7 @@
  "Web browser": "Περιηγητής ιστού",
  "Task manager": "Διαχείριση εργασιών",
  "Mod+C opens it, and apps that run in a terminal.": "Ανοίγει με το Mod+C, όπως και οι εφαρμογές που τρέχουν σε τερματικό.",
- "Mod+B opens it, and links.": "Ανοίγει με το Mod+B, όπως και οι σύνδεσμοι.",
+ "Mod+Shift+B opens it, and links.": "Ανοίγει με το Mod+Shift+B, όπως και οι σύνδεσμοι.",
  "Mod+E opens it, and folders.": "Ανοίγει με το Mod+E, όπως και οι φάκελοι.",
  "Mod+Escape opens it.": "Ανοίγει με το Mod+Escape.",
  "picked": "επιλέχθηκε",

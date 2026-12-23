@@ -118,7 +118,7 @@
  "Web browser": "Browser web",
  "Task manager": "Manager de activități",
  "Mod+C opens it, and apps that run in a terminal.": "Mod+C îl deschide, la fel și aplicațiile care rulează într-un terminal.",
- "Mod+B opens it, and links.": "Mod+B îl deschide, la fel și linkurile.",
+ "Mod+Shift+B opens it, and links.": "Mod+Shift+B îl deschide, la fel și linkurile.",
  "Mod+E opens it, and folders.": "Mod+E îl deschide, la fel și dosarele.",
  "Mod+Escape opens it.": "Mod+Escape îl deschide.",
  "picked": "ales",

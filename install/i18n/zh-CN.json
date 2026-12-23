@@ -118,7 +118,7 @@
  "Web browser": "网页浏览器",
  "Task manager": "任务管理器",
  "Mod+C opens it, and apps that run in a terminal.": "Mod+C 打开它，在终端中运行的应用也用它打开。",
- "Mod+B opens it, and links.": "Mod+B 打开它，链接也用它打开。",
+ "Mod+Shift+B opens it, and links.": "Mod+Shift+B 打开它，链接也用它打开。",
  "Mod+E opens it, and folders.": "Mod+E 打开它，文件夹也用它打开。",
  "Mod+Escape opens it.": "Mod+Escape 打开它。",
  "picked": "已选",

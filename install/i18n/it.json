@@ -118,7 +118,7 @@
  "Web browser": "Browser web",
  "Task manager": "Gestore dei processi",
  "Mod+C opens it, and apps that run in a terminal.": "Mod+C lo apre, e le app che girano in un terminale.",
- "Mod+B opens it, and links.": "Mod+B lo apre, e i link.",
+ "Mod+Shift+B opens it, and links.": "Mod+Shift+B lo apre, e i link.",
  "Mod+E opens it, and folders.": "Mod+E lo apre, e le cartelle.",
  "Mod+Escape opens it.": "Mod+Esc lo apre.",
  "picked": "scelto",

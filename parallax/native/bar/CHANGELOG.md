@@ -5,6 +5,15 @@ Updates & about. Parallax is a modified version of Monolith by apolloKapa
 (https://github.com/apolloKapa/monolith), forked from Monolith 8.1.0: the entries from 8.1.0 down
 are Monolith's own, kept unchanged as the history of the code Parallax started from.
 
+## 0.1.2 (23 December 2026)
+### Floating workspaces and the endless canvas
+- **Super+B** turns the workspace in front into a floating one (Umbriel's stacking layout, for that workspace alone) and, pressed again, back into the layout it had. The place of each window is kept per workspace, with the view: floating again puts every window back where you left it, even after a restart of the shell. `parallax floating toggle | on | off | home | status` does the same from a terminal; `home` brings windows that are far off back to the middle.
+- Hold **Super+Alt** over a floating workspace and move the mouse: all its windows slide together, the arrow stays where it is. Windows may go off the screen and come back to the same places when you pan back. Letting go of Super or Alt ends it, and so do Escape, a click, switching workspace, or eight seconds without movement. Settings (`settings.json`): `floating.panSpeed` (1.0) and `floating.panInstant` (true: Umbriel's window-move animation is off while you pan).
+- Umbriel never lets a floating window leave the screen entirely (a quarter of it stays, 10 to 75 px), so the shell keeps the endless canvas itself: a window panned far off waits at the edge, a sliver showing, and returns to its true place. What Umbriel would have to add to do without that is in docs/UMBRIEL_PAN_REQUEST.md; the design, the saved file (`~/.local/state/parallax/floating.json`, versioned) and the edge cases are in docs/PAN.md.
+- Fullscreen, maximised, pinned, scratchpad and minimised windows, and dialogs with a parent, stay out of the canvas; windows opened while panned open where you are looking; several screens each pan within their own.
+- **The web browser's key is now Super+Shift+B** (it was Super+B), in the shipped keymap, the installer's page about apps and the older keymaps Settings made. A Super+B of your own stays as it is. Super+Alt is listed in Settings → Keyboard shortcuts and in the keys cheatsheet.
+- Known: a change that makes Umbriel reload its configuration with layout changes (a gap, a title bar) makes it forget runtime layouts, so floating workspaces tile again; Super+B floats them again with every window in its place.
+
 ## 0.1.0 (22 December 2026)
 ### Parallax
 - First Parallax release: Monolith 8.1.0 turned into the desktop shell for Umbriel on a Debian-based distro.
@@ -103,11 +112,3 @@ are Monolith's own, kept unchanged as the history of the code Parallax started f
 - Bedrock: changing a shortcut in Settings to keys Bedrock already had a shortcut on didn't work: Bedrock ran that shortcut instead. It now lets Monolith's menus hold the keys while Settings records them.
 - Bedrock: minimising a window animates: it shrinks and fades into the bar (towards its spot on the taskbar), and brought back (taskbar, Alt+Tab, Show Desktop) it grows out of the same spot to its place. Fullscreen and maximised windows too; follows Settings → Animations (closing's time and curve to put away, opening's to bring back; animations off: at once as before).
 - Notifications: one that went by itself (or was closed) just as the others' surface was changing size vanished at once, the cards under it jumping up, instead of sliding off.
-
-## 8.0.10 (19 December 2026)
-- Settings → Keyboard shortcuts: "Use my old shortcuts" puts back your keys from before Monolith (the niri config the installer kept in ~/.config/niri_backup or ~/.config/niri.before-monolith-keys). Where Monolith uses the same keys, your old shortcut gets them (Monolith's keeps its place with no keys), except the launcher, Settings and lock keys; Undo puts the keymap back as it was. Not on Hyprland.
-- Settings → Keyboard shortcuts → Add: "Or a window action" lists the desktop's own actions (close the window, fullscreen, maximise, float or tile, overview, focus and move left/right/up/down, workspaces, screens, log out…); picking one records its keys at once. On Hyprland only close, fullscreen, maximise and float.
-- Settings → Keyboard shortcuts: "Reset to Monolith's shortcuts" (asks first) puts Monolith's own keymap back in place of yours, with Monolith's keys pointing at its full path (a copy of the shipped file left Super+Z and every other Monolith key dead where niri has no ~/.local/bin on its PATH); your own whole niri config keeps everything but its binds; Undo brings yours back. Not on Hyprland.
-- Settings → Keyboard shortcuts: Replace no longer deletes the shortcut that had the keys: it stays in the list with "No keys" (dimmed), to be given other keys later.
-- Installer, niri: your old keys are kept even when they weren't in ~/.config/niri (NIRI_CONFIG, the system's /etc/niri/config.kdl, or niri's own default keys): copied to ~/.config/niri_backup before Monolith's config goes in. Nothing was saved there before.
-- Desktop widgets with Widget shadows on (lyrics, clocks, any without a card) no longer lag while they move: their soft shadow is worked out at a quarter of the size and stretched, cut by the words at full sharpness (it looks the same). A big Simple lyrics widget went from 13 ms a frame to under 2; three of them playing took a quarter of a CPU core since 8.0.6, now about 6 %.

@@ -76,6 +76,7 @@ fn windows() -> Vec<Entry> {
 fn parallax_says(args: &[&str]) -> String {
     let rest: Vec<&str> = args.iter().copied().filter(|w| *w != "msg" && *w != "toggle").collect();
     if rest == ["sidebar"] { return "Side panel: notifications, calendar, weather, music".into(); }
+    if rest == ["floating", "toggle"] { return "Floating workspace: all windows float, or tile again".into(); }
     let t = format!("{} (Parallax)", rest.join(" "));
     let mut c = t.chars();
     c.next().map(|f| f.to_uppercase().collect::<String>() + c.as_str()).unwrap_or_default()
@@ -102,6 +103,11 @@ fn keys() -> Vec<Entry> {
                 // (a command of Parallax's said as Parallax says it; Umbriel's actions as they're named)
                 let run = words.first().is_some_and(|w| *w == "spawn" || *w == "spawn-floating");
                 let mono = run && words.get(1).is_some_and(|w| *w == "parallax" || w.ends_with("/parallax"));
+                // (the pan is four binds, one for each Super and Alt: one line, as it is held)
+                if mono && words.get(2) == Some(&"pan") {
+                    if t == "Super+Alt_L" { out.push(mk("Super+Alt (hold)".into(), "Pan the floating workspace: move the mouse".into())); }
+                    continue;
+                }
                 let desc = if mono { parallax_says(&words[2..]) } else if run { words[1..].join(" ") } else { a.replace('-', " ") };
                 out.push(mk(keys.join("+"), desc));
             }

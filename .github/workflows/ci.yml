@@ -48,7 +48,7 @@ jobs:
       - name: "Python self-tests (a skipped test fails this step: the tools are installed)"
         run: |
           set -euo pipefail
-          for t in test_umbriel_update test_umbriel_pack test_ci test_terminal; do
+          for t in test_umbriel_update test_umbriel_pack test_ci test_terminal test_floating; do
             echo "== $t"
             python3 "parallax/tools/$t.py" -v 2>&1 | tee "$RUNNER_TEMP/$t.log" | tail -n 40
             test "${PIPESTATUS[0]}" -eq 0

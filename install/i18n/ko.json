@@ -118,7 +118,7 @@
  "Web browser": "웹 브라우저",
  "Task manager": "작업 관리자",
  "Mod+C opens it, and apps that run in a terminal.": "Mod+C로 열립니다. 터미널에서 실행되는 앱도 여기서 열립니다.",
- "Mod+B opens it, and links.": "Mod+B로 열립니다. 링크도 여기서 열립니다.",
+ "Mod+Shift+B opens it, and links.": "Mod+Shift+B로 열립니다. 링크도 여기서 열립니다.",
  "Mod+E opens it, and folders.": "Mod+E로 열립니다. 폴더도 여기서 열립니다.",
  "Mod+Escape opens it.": "Mod+Escape로 열립니다.",
  "picked": "선택됨",

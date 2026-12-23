@@ -11,6 +11,8 @@
 #   parallax edit-image <file>                a picture in the screenshot editor
 #   parallax pin-image <file>                 a picture pinned over the windows
 #   parallax zoom in | out | toggle | off      zoom in steps around the mouse
+#   parallax floating toggle | on | off | home | status   the workspace in front floats (Super+B), or tiles again; its windows' places are kept
+#   parallax pan start | stop                     what holding Super+Alt runs on Umbriel: the floating workspace's windows follow the mouse
 #   parallax brightness up | down | <0-100>      screen brightness (backlight or DDC/CI monitors)
 #   parallax welcome                             the welcome tour
 #   parallax dock                                the dock editor (or hold an app in the dock)
@@ -514,6 +516,21 @@ case "$1" in
         for p in $(shell_pids); do kill -9 "$p" 2>/dev/null; done
         start
         (reclaim_notifications "$t0") >/dev/null 2>&1 &
+        ;;
+    floating)
+        # (Super+B: the workspace in front floats, or tiles again; docs/PAN.md. The shell's program does it
+        # on its own, with or without the shell running. Said on a notification when no terminal is there to say it)
+        nb=$(native_bin) || { echo "Parallax's program isn't installed" >&2; exit 1; }
+        shift
+        out=$("$nb" floating "$@" 2>&1); rc=$?
+        if [ -t 1 ] || [ -t 2 ]; then [ -n "$out" ] && echo "$out"; else [ "$rc" -ne 0 ] && [ -n "$out" ] && notify-send -a Parallax "Floating workspace" "$out" 2>/dev/null; fi
+        exit "$rc"
+        ;;
+    pan)
+        # (Super+Alt held / let go on Umbriel: the shell takes the pointer and pans a floating workspace. Nothing
+        # said: a key held, and a workspace that isn't floating has nothing to pan)
+        case "$2" in start|stop) native_up && "$(native_bin)" msg pan "$2" ;; *) echo "parallax pan start | stop" >&2; exit 2 ;; esac
+        exit 0
         ;;
     msg)
         # (Alt+Tab where the desktop has no switcher of its own: `parallax msg alttab`, `… back`.

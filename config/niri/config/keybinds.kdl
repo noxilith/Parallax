@@ -5,7 +5,8 @@ binds {
     // ── Apps ────────────────────────────────────────────────────────
     // Programs on a key
     Mod+C hotkey-overlay-title="Open a Terminal" { spawn "parallax" "terminal"; }
-    Mod+B hotkey-overlay-title="Web browser" { spawn "parallax" "browser"; }
+    Mod+B repeat=false hotkey-overlay-title="Floating workspace (all windows float, or tile again)" { spawn "parallax" "floating" "toggle"; }
+    Mod+Shift+B hotkey-overlay-title="Web browser" { spawn "parallax" "browser"; }
     Mod+E hotkey-overlay-title="Files" { spawn "parallax" "files"; }
     Mod+Escape hotkey-overlay-title="Task manager" { spawn "parallax" "tasks"; }
 

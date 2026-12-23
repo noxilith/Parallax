@@ -103,6 +103,7 @@ mod dynmenu;
 mod morph;
 mod typed;
 mod umbriel;
+mod floating;
 mod deskicons;
 mod iconwin;
 mod sidepanel;
@@ -1308,13 +1309,29 @@ struct Popups {
 
 enum Ipc { Phone, Board(bool), SharePick(String), Goodbye(Option<String>), LockFx(Option<String>), List(launcher::Kind), Hub, Cc(usize), Page(String), WallNext, DeskShow, AutoHide, AppImages, Capture(bool, bool, bool), CaptureSave, WidEdit(bool), PinFile(String), EditFile(String), Record, Timer(u32), Welcome, DockEdit, Lock, Brightness(bright::Ask), Wallpapers, Settings, Search(String),
     /// Alt+Tab where the desktop has no switcher of its own (`parallax msg alttab`, `… back`): a step
-    AltTab(i32) }
+    AltTab(i32),
+    /// Super+Alt held / let go over a floating workspace (`parallax pan start|stop`)
+    Pan(bool) }
 
 /// a side of a screen that opens a menu when the pointer rests on it (App::edge_sync)
 struct EdgeSensor { name: String, edge: String, page: String, from: i32, len: i32, layer: LayerSurface, viewport: Option<WpViewport>, pool: SlotPool }
 
 impl Drop for EdgeSensor {
     fn drop(&mut self) { if let Some(v) = self.viewport.take() { v.destroy(); } }
+}
+
+/// Super+Alt held over a floating workspace: a clear surface over the screen that takes the pointer,
+/// so its movements (relative, with the pointer locked in place) pan the workspace's windows
+/// (floating.rs, docs/PAN.md). It has the keyboard once the pointer has moved, to see Super or Alt let go
+struct PanWin { id: u64, layer: LayerSurface, viewport: Option<WpViewport>, pool: SlotPool,
+                locked: Option<smithay_client_toolkit::reexports::protocols::wp::pointer_constraints::zv1::client::zwp_locked_pointer_v1::ZwpLockedPointerV1>,
+                keys: bool, last_move: Instant }
+
+impl Drop for PanWin {
+    fn drop(&mut self) {
+        if let Some(l) = self.locked.take() { l.destroy(); }
+        if let Some(v) = self.viewport.take() { v.destroy(); }
+    }
 }
 
 /// the screens dimmed a little before the lock (Settings → Lock & idle → Dim first; the shell's
@@ -1528,6 +1545,9 @@ struct App {
     /// Alt+Tab's switcher
     alt: alttab::Switch,
     alt_win: Option<AltWin>,
+    /// a pan of a floating workspace's windows going on (Super+Alt held)
+    pan: Option<PanWin>, pan_ids: u64,
+    pcons: smithay_client_toolkit::seat::pointer_constraints::PointerConstraintsState,
     /// each surface's frame pacing: when its last frame was asked to be told about (until the
     /// compositor shows it), whether another draw was asked for meanwhile, the surface
     pace: std::collections::HashMap<wayland_client::backend::ObjectId, (Option<Instant>, bool, wl_surface::WlSurface, u32)>,
@@ -1952,6 +1972,8 @@ fn main() {
     // `parallax-bar palette --print`: the shell's palette as it would be written (nothing written)
     // `parallax-bar profile [list | save <name> | apply <name> | remove <name>]`
     if args.get(1).map(String::as_str) == Some("profile") { std::process::exit(profiles::cli(&args[2..])); }
+    // `parallax-bar floating toggle | on | off | home | status`: the focused workspace floats, or tiles (floating.rs)
+    if args.get(1).map(String::as_str) == Some("floating") { std::process::exit(floating::cli(&args[2..])); }
     if args.get(1).map(String::as_str) == Some("palette") {
         let v: serde_json::Value = (*crate::settings::current()).clone();
         let Some(dir) = makepal::shell_dir() else { eprintln!("no shell folder"); std::process::exit(1) };
@@ -1990,6 +2012,8 @@ fn main() {
     // (Windows → Borders: whether Parallax's windows have their outer line)
     std::thread::spawn(draw::edges_load);
     wsfx::umbriel_catch_up();
+    // (a pan that ended with the shell gone left Umbriel's move animation off: put back)
+    if umbriel::here() { std::thread::spawn(|| floating::cleanup(&floating::Live, &floating::state_path())); }
     let (globals, queue): (GlobalList, _) = registry_queue_init::<App>(&conn).expect("registry");
     let qh = queue.handle();
     let mut ev: EventLoop<'static, App> = EventLoop::try_new().expect("event loop");
@@ -2138,6 +2162,8 @@ fn main() {
         welcome: None,
         alt: Default::default(),
         alt_win: None,
+        pan: None, pan_ids: 0,
+        pcons: smithay_client_toolkit::seat::pointer_constraints::PointerConstraintsState::bind(&globals, &qh),
         pace: Default::default(),
         pace_now: Vec::new(),
         in_frame: false,
@@ -2741,6 +2767,7 @@ fn main() {
                 "whiteboard" => Ipc::Board(false), "whiteboard over" => Ipc::Board(true),
                 "welcome" => Ipc::Welcome,
                 "alttab" => Ipc::AltTab(1), "alttab back" => Ipc::AltTab(-1),
+                "pan start" => Ipc::Pan(true), "pan stop" => Ipc::Pan(false),
                 "dock edit" | "taskbar edit" => Ipc::DockEdit,
                 // (`msg goodbye preview [glow|quiet|tv]`: the goodbye played, nothing done at its end)
                 b if b.starts_with("goodbye preview") => Ipc::Goodbye(b[15..].split_whitespace().next().map(str::to_string)),
@@ -2767,6 +2794,7 @@ fn main() {
     ev.handle().insert_source(ipc_rx, |e, _, app: &mut App| {
         if let channel::Event::Msg(m) = e {
             if let Ipc::Lock = m { app.lock_now(); return; }
+            if let Ipc::Pan(on) = m { if on { app.pan_start(); } else { app.pan_end(); } return; }
             if app.rec_ipc(&m) { return; }
             if let Ipc::PinFile(f) = &m { app.pin_file(f); return; }
             if let Ipc::EditFile(f) = &m { if std::path::Path::new(f).is_file() { capture::edit_file(f.clone(), None); } return; }
@@ -17048,6 +17076,8 @@ impl smithay_client_toolkit::shell::xdg::window::WindowHandler for App {
 
 impl LayerShellHandler for App {
     fn closed(&mut self, _: &Connection, _: &QueueHandle<Self>, layer: &LayerSurface) {
+        // (the compositor took the pan's surface away: the pan is over)
+        if self.pan.as_ref().is_some_and(|p| &p.layer == layer) { floating::pan_end(); self.pan = None; }
         self.bars.retain(|b| &b.layer != layer);
         // (the Frame style's strips too: kept, a monitor switched off and on counted as having
         // its frame still, and it never came back)
@@ -17239,6 +17269,17 @@ impl LayerShellHandler for App {
             if &t.layer == layer { t.size = (c.new_size.0.max(1), c.new_size.1.max(1)); t.configured = true; t.last = Instant::now(); self.draw_thrown(); return; }
         }
         if let Some(aw) = self.alt_win.as_mut().filter(|a| &a.layer == layer) { aw.configured = true; self.draw_alt(); return; }
+        if let Some(p) = self.pan.as_mut().filter(|p| &p.layer == layer) {
+            // (nothing to see: a clear pixel stretched over the screen, so the pointer has a surface to be on)
+            if let Ok((buffer, canvas)) = p.pool.buffer_exact(1, 1, 4, wl_shm::Format::Argb8888) {
+                canvas[..4].fill(0);
+                if let Some(v) = &p.viewport { v.set_destination(c.new_size.0.max(1) as i32, c.new_size.1.max(1) as i32); }
+                let _ = buffer.attach_to(p.layer.wl_surface());
+                p.layer.wl_surface().damage_buffer(0, 0, 1, 1);
+                p.layer.commit();
+            }
+            return;
+        }
         if let Some(w) = self.welcome.as_mut().filter(|w| &w.layer == layer) { w.size = c.new_size; w.configured = true; self.draw_welcome(); return; }
         if let Some(i) = self.pins.iter().position(|p| &p.layer == layer) { self.pins[i].configured = true; self.draw_pin(i); return; }
         if let Some(w) = self.shot_prev.as_mut().filter(|w| &w.layer == layer) { w.configured = true; self.draw_shot(); return; }
@@ -17399,6 +17440,8 @@ impl KeyboardHandler for App {
         // (Alt+Tab's card has the keyboard and Alt is let go: the window picked. Said right after
         // the keyboard comes to it too, so Alt let go before the card was there isn't missed)
         if !m.alt && self.alt_has_keys() { self.alt_done(); }
+        // (a pan, with the keyboard: it lasts as long as Super and Alt are both held)
+        if self.pan_has_keys() && !(m.logo && m.alt) { self.pan_end(); }
     }
 }
 
@@ -17414,6 +17457,7 @@ impl App {
         self.snap_at = Instant::now();
         if self.lock.is_some() { self.lock_key(&e); }
         else if self.alt_has_keys() { self.alt_key(&e); }
+        else if self.pan_has_keys() { if e.keysym == Keysym::Escape { self.pan_end(); } }
         else if self.capture.is_some() { self.capture_key(&e); }
         else if self.mini_edit.is_some() { if matches!(e.keysym, Keysym::Escape | Keysym::Return | Keysym::KP_Enter) { self.mini_edit_end(); } }
         else if self.icon_renaming() { self.icon_rename_key(&e); }
@@ -17484,6 +17528,14 @@ impl App {
 
 impl smithay_client_toolkit::seat::relative_pointer::RelativePointerHandler for App {
     fn relative_pointer_motion(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &smithay_client_toolkit::reexports::protocols::wp::relative_pointer::zv1::client::zwp_relative_pointer_v1::ZwpRelativePointerV1, _: &wl_pointer::WlPointer, e: smithay_client_toolkit::seat::relative_pointer::RelativeMotionEvent) {
+        // Super+Alt held over a floating workspace: its windows follow
+        if let Some(p) = self.pan.as_mut() {
+            p.last_move = Instant::now();
+            floating::pan_motion(e.delta.0, e.delta.1);
+            // (the keyboard only now: a Super+Alt chord with no mouse movement left it where it was)
+            if !p.keys { p.keys = true; p.layer.set_keyboard_interactivity(KeyboardInteractivity::Exclusive); p.layer.commit(); }
+            return;
+        }
         // a menu held with Super: it follows
         if self.moving.is_some() { self.menu_move_by(e.delta); return; }
         // a pin held: it follows (once past a few pixels, so a click or double-click doesn't nudge it)
@@ -17512,6 +17564,13 @@ impl App {
         // (the cursor's shape as what's under it: a hand on what can be clicked, a text cursor on a
         // text box, a grab while a menu is carried; the arrow elsewhere)
         let mut jig_kick: Option<wl_surface::WlSurface> = None;
+        // (a pan going on: its surface's events are its own, the rest go on as always)
+        let rest: Vec<PointerEvent>;
+        let events = if self.pan.is_some() {
+            self.pan_pointer(events);
+            rest = events.iter().filter(|e| !self.pan.as_ref().is_some_and(|p| p.layer.wl_surface() == &e.surface)).cloned().collect();
+            &rest[..]
+        } else { events };
         // (on a menu shown smaller than it's drawn: where the pointer is on it as drawn)
         let scaled: Vec<PointerEvent>;
         let events = if self.zooms.is_empty() { events } else {
@@ -18765,12 +18824,84 @@ impl PointerHandler for App {
 }
 
 impl App {
+    /// Super+Alt pressed (the compositor runs `parallax pan start`): over a floating workspace a clear surface
+    /// takes the pointer and the pan begins; over any other, nothing
+    fn pan_start(&mut self) {
+        if self.pan.is_some() || self.lock.is_some() { return; }
+        let Some(o) = self.focused_output() else { return };
+        if !floating::pan_begin() { return; }
+        let s = self.compositor.create_surface(&self.qh);
+        let layer = self.layer_shell.create_layer_surface(&self.qh, s, Layer::Overlay, Some("parallax-native-pan"), Some(&o));
+        layer.set_anchor(Anchor::TOP | Anchor::BOTTOM | Anchor::LEFT | Anchor::RIGHT);
+        layer.set_size(0, 0);
+        layer.set_exclusive_zone(-1);
+        layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+        let viewport = self.viewporter.get().ok().map(|v| v.get_viewport(layer.wl_surface(), &self.qh, ()));
+        layer.commit();
+        let Ok(pool) = SlotPool::new(64, &self.shm) else { floating::pan_end(); return };
+        self.pan_ids += 1;
+        let id = self.pan_ids;
+        self.pan = Some(PanWin { id, layer, viewport, pool, locked: None, keys: false, last_move: Instant::now() });
+        // (the failsafe: a pan that ended by itself (the workspace changed), or that nobody moves for a while,
+        // is over, so this surface never stays over the screen taking its clicks)
+        let _ = self.handle.insert_source(Timer::from_duration(Duration::from_millis(100)), move |_, _, app: &mut App| {
+            let Some(p) = app.pan.as_ref().filter(|p| p.id == id) else { return TimeoutAction::Drop };
+            if !floating::pan_active() || p.last_move.elapsed() > Duration::from_secs(8) { app.pan_end(); return TimeoutAction::Drop; }
+            TimeoutAction::ToDuration(Duration::from_millis(100))
+        });
+    }
+
+    /// Super or Alt let go (or Escape, a click, the workspace changed): the windows stay where they are
+    fn pan_end(&mut self) {
+        floating::pan_end();
+        let Some(mut p) = self.pan.take() else { return };
+        self.cursor_now = None;
+        // (the pointer free again at once; the surface itself a moment later, once the keyboard has gone
+        // back to the window it came from: as Alt+Tab's card does)
+        if let Some(l) = p.locked.take() { l.destroy(); }
+        p.layer.set_keyboard_interactivity(KeyboardInteractivity::None);
+        p.layer.commit();
+        let mut old = Some(p);
+        let _ = self.handle.insert_source(Timer::from_duration(Duration::from_millis(40)), move |_, _, _: &mut App| { old.take(); TimeoutAction::Drop });
+    }
+
+    /// the pan's surface has the keyboard
+    fn pan_has_keys(&self) -> bool { self.pan.as_ref().is_some_and(|p| p.keys && self.kb_on.as_ref() == Some(p.layer.wl_surface())) }
+
+    /// what the pointer did on the pan's surface: it locks the pointer where it is (the windows move, the arrow stays),
+    /// a click ends the pan (that was not what Super+Alt was for)
+    fn pan_pointer(&mut self, events: &[PointerEvent]) {
+        use smithay_client_toolkit::reexports::protocols::wp::pointer_constraints::zv1::client::zwp_pointer_constraints_v1::Lifetime;
+        for e in events {
+            let Some(p) = self.pan.as_mut().filter(|p| p.layer.wl_surface() == &e.surface) else { continue };
+            match e.kind {
+                PointerEventKind::Enter { serial } => {
+                    if let Some(d) = &self.cursor_dev { d.set_shape(serial, CursorShape::Grabbing); }
+                    if p.locked.is_none() {
+                        if let Some(ptr) = &self.pointer { p.locked = self.pcons.lock_pointer(&e.surface, ptr, None, Lifetime::Oneshot, &self.qh).ok(); }
+                    }
+                }
+                PointerEventKind::Press { .. } => { self.pan_end(); return; }
+                _ => {}
+            }
+        }
+    }
+}
+
+impl smithay_client_toolkit::seat::pointer_constraints::PointerConstraintsHandler for App {
+    fn confined(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &smithay_client_toolkit::reexports::protocols::wp::pointer_constraints::zv1::client::zwp_confined_pointer_v1::ZwpConfinedPointerV1, _: &wl_surface::WlSurface, _: &wl_pointer::WlPointer) {}
+    fn unconfined(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &smithay_client_toolkit::reexports::protocols::wp::pointer_constraints::zv1::client::zwp_confined_pointer_v1::ZwpConfinedPointerV1, _: &wl_surface::WlSurface, _: &wl_pointer::WlPointer) {}
+    fn locked(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &smithay_client_toolkit::reexports::protocols::wp::pointer_constraints::zv1::client::zwp_locked_pointer_v1::ZwpLockedPointerV1, _: &wl_surface::WlSurface, _: &wl_pointer::WlPointer) {}
+    fn unlocked(&mut self, _: &Connection, _: &QueueHandle<Self>, _: &smithay_client_toolkit::reexports::protocols::wp::pointer_constraints::zv1::client::zwp_locked_pointer_v1::ZwpLockedPointerV1, _: &wl_surface::WlSurface, _: &wl_pointer::WlPointer) {}
+}
+
+impl App {
     /// the pointer's own movements (relative motion) asked for only while a menu or a pin is held
     /// and moved with it. Always on, they were a third message more for every movement of the
     /// mouse: DriftWM keeps no more than 4 KB waiting for a program in one of its frames, and
     /// panning its canvas with a fast mouse went past that, and dropped the shell
     fn rel_sync(&mut self) {
-        let want = self.moving.is_some() || self.pins.iter().any(|p| p.grab.is_some());
+        let want = self.moving.is_some() || self.pan.is_some() || self.pins.iter().any(|p| p.grab.is_some());
         if want && self.rel_ptr.is_none() {
             if let Some(p) = &self.pointer { self.rel_ptr = self.rel.get_relative_pointer(p, &self.qh).ok(); }
         } else if !want { if let Some(r) = self.rel_ptr.take() { r.destroy(); } }

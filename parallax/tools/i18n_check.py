@@ -44,7 +44,8 @@ KEY_NAMES = [
     "Focus the screen up", "Focus the screen down", "Move the window to the screen left",
     "Move the window to the screen right", "Move the window to the screen up",
     "Move the window to the screen down", "Focus first", "Focus last", "Your own actions", "Mouse",
-    "Touchpad",
+    "Touchpad", "Floating workspace", "Bring the floating windows back in view",
+    "Pan the floating workspace (hold, move the mouse)",
 ]
 
 
