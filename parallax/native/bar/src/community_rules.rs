@@ -15,7 +15,7 @@ const HOME: &[&str] = &[
     // (this PC and who uses it)
     "about.", "apps.", "audio.", "audioprof.", "awake.", "binds.", "clip.", "daily.", "defapp:", "device.", "displays.", "eq.", "experimental.", "fastfetch.", "gaming.",
     "general.", "github.", "idle.", "input.", "internet.", "kb:", "launches", "lyrics.files", "lyrics.online", "lyrics.translate", "lyrics.translateTo", "media.", "network.", "nightlight.",
-    "notes", "phone.", "profile", "settings.", "software", "status.", "updates.", "weather.", "wellbeing.", "welcome", "hypr.", "niri-", "niri:", "wpctl:", "quick:", "weather:", "wscount:",
+    "notes", "phone.", "profile", "settings.", "software", "status.", "umbriel.update.", "updates.", "weather.", "wellbeing.", "welcome", "hypr.", "niri-", "niri:", "wpctl:", "quick:", "weather:", "wscount:",
     // (what the desktop does, not how it looks)
     "board.", "capture.", "quick.", "sounds.", "sysmon.", "scr", "desk:", "desk.", "lock:", "bind", "menu", "modpreview", "ws:",
     "alttab.hyprDelay", "alttab.hyprShow",
