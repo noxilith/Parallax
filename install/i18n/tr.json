@@ -118,7 +118,7 @@
  "Web browser": "Web tarayıcı",
  "Task manager": "Görev yöneticisi",
  "Mod+C opens it, and apps that run in a terminal.": "Mod+C onu açar, terminalde çalışan uygulamaları da.",
- "Mod+B opens it, and links.": "Mod+B onu açar, bağlantıları da.",
+ "Mod+Shift+B opens it, and links.": "Mod+Shift+B onu açar, bağlantıları da.",
  "Mod+E opens it, and folders.": "Mod+E onu açar, klasörleri de.",
  "Mod+Escape opens it.": "Mod+Escape onu açar.",
  "picked": "seçildi",

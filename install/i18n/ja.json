@@ -118,7 +118,7 @@
  "Web browser": "ウェブブラウザー",
  "Task manager": "タスクマネージャー",
  "Mod+C opens it, and apps that run in a terminal.": "Mod+C で開きます。ターミナルで動くアプリもここで開きます。",
- "Mod+B opens it, and links.": "Mod+B で開きます。リンクもここで開きます。",
+ "Mod+Shift+B opens it, and links.": "Mod+Shift+B で開きます。リンクもここで開きます。",
  "Mod+E opens it, and folders.": "Mod+E で開きます。フォルダーもここで開きます。",
  "Mod+Escape opens it.": "Mod+Escape で開きます。",
  "picked": "選択中",

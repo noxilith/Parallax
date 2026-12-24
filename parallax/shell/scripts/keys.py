@@ -148,6 +148,11 @@ def drift_config_items(own=None):
             it = {"key": "+".join(pk[0] + [pk[1]]), "label": label(*pk), "section": tag, "title": title, "action": act}
             it["mine" if yours else "free"] = True
             items.append(it)
+    # (Parallax's own keys with no niri word for them, since letting a key go does something there:
+    # holding Super and Alt pans a floating workspace (docs/PAN.md). Listed, not changed from here)
+    if own is not True:
+        for key, title in getattr(km, "PARALLAX_ONLY", {}).items():
+            items.append({"key": key, "label": " + ".join(key.split("+")), "section": "Floating workspace", "title": title, "action": "pan", "free": True})
     return items
 
 
@@ -331,6 +336,11 @@ def describe_cmd(cmd):
         # (Alt+Tab where the desktop has no switcher of its own: Umbriel, sway)
         if sub.split()[:2] == ["msg", "alttab"]:
             return "Switch windows" + (" (backwards)" if sub.split()[2:] == ["back"] else "")
+        # (the floating workspace: Super+B, and holding Super+Alt over one: docs/PAN.md)
+        if first == "floating":
+            return {"home": "Bring the floating windows back in view"}.get(sub.split()[1] if len(sub.split()) > 1 else "", "Floating workspace")
+        if first == "pan":
+            return "Pan the floating workspace (hold, move the mouse)"
         if first == "whiteboard":
             return "Whiteboard" + (" over your apps" if "over" in sub.split() else "")
         if sub.split()[:2] == ["desk", "show"]:

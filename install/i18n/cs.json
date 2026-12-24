@@ -120,7 +120,7 @@
  "Web browser": "Webový prohlížeč",
  "Task manager": "Správce úloh",
  "Mod+C opens it, and apps that run in a terminal.": "Mod+C ho otevře, a také aplikace, které běží v terminálu.",
- "Mod+B opens it, and links.": "Mod+B ho otevře, a také odkazy.",
+ "Mod+Shift+B opens it, and links.": "Mod+Shift+B ho otevře, a také odkazy.",
  "Mod+E opens it, and folders.": "Mod+E ho otevře, a také složky.",
  "Mod+Escape opens it.": "Mod+Escape ho otevře.",
  "picked": "vybráno",

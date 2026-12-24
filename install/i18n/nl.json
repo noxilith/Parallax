@@ -118,7 +118,7 @@
  "Web browser": "Webbrowser",
  "Task manager": "Taakbeheer",
  "Mod+C opens it, and apps that run in a terminal.": "Mod+C opent hem, en apps die in een terminal draaien.",
- "Mod+B opens it, and links.": "Mod+B opent hem, en links.",
+ "Mod+Shift+B opens it, and links.": "Mod+Shift+B opent hem, en links.",
  "Mod+E opens it, and folders.": "Mod+E opent hem, en mappen.",
  "Mod+Escape opens it.": "Mod+Escape opent hem.",
  "picked": "gekozen",

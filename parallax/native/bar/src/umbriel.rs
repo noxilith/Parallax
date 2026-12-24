@@ -36,8 +36,8 @@ pub fn here() -> bool {
     })
 }
 
-/// one request, its answer's `ok` part (None: no answer, or an `err`)
-fn ask(req: &Value) -> Option<Value> {
+/// one request, its whole answer (`{"ok": …}` or `{"err": "…"}`; None: nothing came back)
+pub(crate) fn ask_full(req: &Value) -> Option<Value> {
     let mut s = UnixStream::connect(socket()?).ok()?;
     let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
     s.write_all(format!("{req}\n").as_bytes()).ok()?;
@@ -45,14 +45,32 @@ fn ask(req: &Value) -> Option<Value> {
     BufReader::new(s).read_line(&mut line).ok()?;
     let v: Value = serde_json::from_str(line.trim()).ok()?;
     if std::env::var_os("PARALLAX_BAR_DEBUG").is_some() && v.get("err").is_some() { eprintln!("umbriel {req}: {v}"); }
-    v.as_object().filter(|o| o.contains_key("ok")).map(|o| o["ok"].clone())
+    Some(v)
 }
 
+/// one request, its answer's `ok` part (None: no answer, or an `err`)
+pub(crate) fn ask(req: &Value) -> Option<Value> {
+    ask_full(req)?.as_object().filter(|o| o.contains_key("ok")).map(|o| o["ok"].clone())
+}
 
-
-
-
-
+/// several requests at once: every one sent before any answer is read, so Umbriel finds them all
+/// waiting and does them in one go (a floating workspace's windows moved together, not one a frame).
+/// Each answer in the order asked (the whole `{"ok"|"err"}`, None when nothing came back)
+pub(crate) fn ask_many(reqs: &[Value]) -> Vec<Option<Value>> {
+    let Some(path) = socket() else { return vec![None; reqs.len()] };
+    let mut conns: Vec<Option<UnixStream>> = reqs.iter().map(|r| {
+        let mut s = UnixStream::connect(&path).ok()?;
+        let _ = s.set_read_timeout(Some(Duration::from_secs(2)));
+        s.write_all(format!("{r}\n").as_bytes()).ok()?;
+        Some(s)
+    }).collect();
+    conns.iter_mut().map(|c| {
+        let s = c.take()?;
+        let mut line = String::new();
+        BufReader::new(s).read_line(&mut line).ok()?;
+        serde_json::from_str::<Value>(line.trim()).ok()
+    }).collect()
+}
 
 /// one of Umbriel's actions with its fields (`window-close` and `{"window": "…"}`), on a thread:
 /// nothing waits for it

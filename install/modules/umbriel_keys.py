@@ -13,6 +13,11 @@ do the same thing as on niri. A key in your own config always wins.
             Settings, screenshots…) on keys Umbriel and you leave free, and takes over Umbriel's keys
             that start Noctalia (the shell Umbriel comes set up for): its launcher, volume,
             brightness and media keys do Parallax's instead.
+Floating workspaces (docs/PAN.md): Mod+B runs `parallax floating toggle` (the browser, which had that
+key, goes to Mod+Shift+B), and holding Super and Alt pans the windows of a floating workspace: four
+binds, "Super+Alt_L" and "Super+Alt_R" (Alt pressed with Super held) and "Alt+Super_L" and "Alt+Super_R"
+(Super pressed with Alt held), each running `parallax pan start` when pressed and `parallax pan stop`
+when that key is let go. Both are Parallax's, in both modes; a key of your own on them stays.
 The terminal: Umbriel's packaged Mod+Return opens kitty. Parallax's terminal is foot, so in both
 modes that key runs `parallax terminal` (Settings -> Search -> Terminal app, else foot) when it is
 Umbriel's own as packaged; "own" leaves it alone where kitty is installed. A Mod+Return of your own
@@ -53,6 +58,15 @@ DEFAULTS = {
 # what Umbriel comes set up with that Parallax has its own of: Noctalia's commands (its launcher,
 # volume, brightness, media); in "own" Parallax's takes those keys
 REPLACEABLE = re.compile(r"^spawn\s+noctalia\b")
+
+# Parallax's own keys on Umbriel with no niri word for them (the keymap is niri's): a key that only
+# starts something on press can't say "and this when let go". Settings lists them (keys.py)
+PAN_CHORDS = ("Super+Alt_L", "Super+Alt_R", "Alt+Super_L", "Alt+Super_R")
+PARALLAX_ONLY = {
+    "Super+Alt": "Pan the floating workspace (hold both, move the mouse)",
+}
+# (what Parallax's own browser key looks like: it gives way to the floating workspace's)
+BROWSER = re.compile(r"^spawn\s+(?:\S*/)?parallax\s+browser$")
 
 MODS = {"mod": "Mod", "super": "Super", "logo": "Super", "win": "Super", "ctrl": "Ctrl", "control": "Ctrl", "shift": "Shift", "alt": "Alt"}
 
@@ -285,7 +299,29 @@ def translate(path, parallax, mode, mine=None):
         if sig is not None and sig not in taken and sig not in seen:
             seen.add(sig)
             out[chord] = "spawn %s msg %s" % (parallax, word)
+    floating_keys(out, taken, seen, parallax, mod_key)
     return {"keybinds": out}
+
+
+def floating_keys(out, taken, seen, parallax, mod_key):
+    """Mod+B and the Super+Alt pan keys, into `out`. Mod+B is the floating workspace's unless your
+    own config has it, or it is something other than Parallax's browser key (then it stays what it
+    is); the browser moves to Mod+Shift+B where that is free."""
+    sig = norm("Mod+B", mod_key)
+    cur = next((k for k in out if norm(k, mod_key) == sig), None)
+    if sig not in taken and (cur is None or BROWSER.match(action_of(out[cur]))):
+        browser = out.pop(cur) if cur is not None else None
+        out["Mod+B"] = {"action": "spawn %s floating toggle" % parallax, "repeat": False}
+        seen.add(sig)
+        moved = norm("Mod+Shift+B", mod_key)
+        if browser is not None and moved not in taken and moved not in seen and not any(norm(k, mod_key) == moved for k in out):
+            out["Mod+Shift+B"] = browser
+            seen.add(moved)
+    for chord in PAN_CHORDS:
+        sig = norm(chord, mod_key)
+        if sig is None or sig in taken or any(norm(k, mod_key) == sig for k in out):
+            continue
+        out[chord] = {"action": "spawn %s pan start" % parallax, "release": "spawn %s pan stop" % parallax, "repeat": False}
 
 
 if __name__ == "__main__":
