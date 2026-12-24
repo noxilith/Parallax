@@ -429,6 +429,7 @@ class FootLive(unittest.TestCase):
     def window(self, name="foot"):
         """a foot with one program under it on a pty; the pty's master end to read what is written to it"""
         import pty
+        before = len(self.m.foot_ttys(self.mine))
         master, slave = pty.openpty()
         d = os.path.join(self.tmp, name + str(len(self.procs)))
         os.makedirs(d)
@@ -441,10 +442,11 @@ class FootLive(unittest.TestCase):
         os.close(slave)
         self.procs.append(p)
         self.addCleanup(os.close, master)
-        # (until the child is there)
+        # (until this child is there: with windows already open, "any pty found" is true at once, so wait
+        # for one more than before, or a second window is raced and the count is 1)
         import time
-        for _ in range(100):
-            if self.m.foot_ttys(self.mine):
+        for _ in range(200):
+            if len(self.m.foot_ttys(self.mine)) > before:
                 break
             time.sleep(0.05)
         return master, None
