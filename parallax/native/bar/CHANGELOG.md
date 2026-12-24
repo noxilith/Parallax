@@ -5,7 +5,7 @@ Updates & about. Parallax is a modified version of Monolith by apolloKapa
 (https://github.com/apolloKapa/monolith), forked from Monolith 8.1.0: the entries from 8.1.0 down
 are Monolith's own, kept unchanged as the history of the code Parallax started from.
 
-## 0.1.2 (23 December 2026)
+## 0.2.0 (23 December 2026)
 ### Parallax
 - The default roundness is 5 px (it was 12): Settings → Appearance → Style & colours → Roundness, and so the corners of the bar, dock, cards and menus on a fresh install. The window corners Umbriel draws are 5 px too (Umbriel's own default is 10): `umbriel_conf.py` writes it into `~/.config/umbriel/config.toml` unless your own config or Settings says another. A value you saved stays.
 - Settings → Appearance → Other apps' colours: the terminal row now says foot (it said Terminal and, underneath, kitty). On by default; your old choice carries over (the setting `apps.kitty` is moved to `apps.foot` when the shell starts). foot's colours are written as foot.ini(5) has them: `[colors-dark]` and `[colors-light]` for foot 1.24 and newer (`[colors]` for older ones), RRGGBB without `#`, no alpha. foot doesn't read its config again while it runs (SIGUSR1 and SIGUSR2 only switch between the dark and light colours it already has), so a change reaches foot windows that are open as colour escape sequences written to their terminals; new windows read `~/.config/foot/colors.ini`. A `foot --server` reads it once at its start: restart it. `PARALLAX_FOOT_LIVE=0` leaves open windows alone.
@@ -19,6 +19,12 @@ are Monolith's own, kept unchanged as the history of the code Parallax started f
 - Fullscreen, maximised, pinned, scratchpad and minimised windows, and dialogs with a parent, stay out of the canvas; windows opened while panned open where you are looking; several screens each pan within their own.
 - **The web browser's key is now Super+Shift+B** (it was Super+B), in the shipped keymap, the installer's page about apps and the older keymaps Settings made. A Super+B of your own stays as it is. Super+Alt is listed in Settings → Keyboard shortcuts and in the keys cheatsheet.
 - Known: a change that makes Umbriel reload its configuration with layout changes (a gap, a title bar) makes it forget runtime layouts, so floating workspaces tile again; Super+B floats them again with every window in its place.
+### The Parallax Store
+- New: the Parallax Store, the shell's own app installer (launcher, dock, `parallax store`, Settings → Software). Debian packages are installed with forge through a small polkit-authorised helper; Flatpaks come from Flathub, installed for you alone, no password.
+- Home with featured apps, collections and categories, search, an app page (description, screenshots, sizes, version, what a Flatpak may do), Installed with Remove, Updates with Update all, and its own settings.
+- When an app is in both sources the Store picks one (already installed, your choice, the owner's, then Debian) and says why; the app page switches.
+- It keeps a cache on disk, works offline, and asks the internet nothing while Settings → General → Internet lookups is off.
+- The featured list is signed with the release key and checked before it is read.
 
 ## 0.1.0 (22 December 2026)
 ### Parallax

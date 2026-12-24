@@ -1,0 +1,7 @@
+base-files 13.8+deb13u1
+gimp 3.0.4-3
+gimp-data 3.0.4-3
+libgimp-3.0-0 3.0.4-3
+linux-image-amd64 6.12.57-1 [held]
+vlc 3.0.21-2
+wine32:i386 9.0~repack-4

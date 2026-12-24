@@ -3,6 +3,7 @@
 #   parallax start [--login] | restart | stop     the shell (--login: also the startup apps)
 #   parallax msg toggle|open <page>               what the keybinds call
 #   parallax hub <page> | search <text> | settings <section> | appimages | lock
+#   parallax store [updates | installed | settings | app <id>]   the Parallax Store (docs/STORE.md): Debian packages and Flatpaks
 #   parallax screenshot [--full] [--edit]     the capture overlay (--full alone: whole screen now)
 #   parallax record-menu                      the capture overlay, set to video
 #   parallax wallpaper [next]                 the next wallpaper (the playlist's, else a random one)
@@ -156,6 +157,8 @@ native_ipc() {
         # (the text typed into it: it was dropped, and the launcher opened empty)
         "hub search") if [ -n "${3:-}" ]; then "$(native_bin)" msg "search $3"; else "$(native_bin)" msg launcher; fi ;;
         "hub close") ;;
+        # (the Parallax Store; not "store set/get" below, which are the settings)
+        "appstore open") if [ -n "${3:-}" ]; then "$(native_bin)" msg "store $3"; else "$(native_bin)" msg store; fi ;;
         "store set") "$(native_bin)" set "$3" "$4" ;;
         "store get") "$(native_bin)" get "$3" ;;
         "lock lock") "$(native_bin)" msg lock ;;
@@ -577,6 +580,7 @@ case "$1" in
         exit 0 ;;
     settings) ipc settings open "${2:-}" ;;
     appimages) ipc appimages open ;;
+    store) shift; ipc appstore open "$*" ;;
     # the file manager (Mod+E): the one folders open in (Settings → Default apps), else the first
     # one here. Strata by its full path too: a key's spawn may not have ~/.local/bin in its PATH
     files)

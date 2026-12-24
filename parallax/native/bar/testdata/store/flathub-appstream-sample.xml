@@ -1,0 +1,381 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<components version="0.8" origin="flatpak">
+  <component type="desktop-application">
+    <id>ai.jan.Jan</id>
+    <name>Jan</name>
+    <summary>Private offline AI assistant</summary>
+    <summary xml:lang="pl">Prywatny asystent SI działający bez dostępu do sieci</summary>
+    <project_license>Apache-2.0</project_license>
+    <description>
+      <p>Jan is an open source alternative to ChatGPT that runs 100% offline on your computer.</p>
+      <p>Features</p>
+      <ul>
+        <li>Local AI models: Run LLMs such as Llama, Gemma, Qwen and others on your device</li>
+        <li>Optional cloud access: Connect to services like OpenAI, Anthropic, Gemini and Groq when internet-based
+        models are required</li>
+        <li>Custom assistants: Create tailored assistants for writing, coding, summarizing and more</li>
+        <li>OpenAI-compatible API: Includes a local API server at localhost:1337 for tools expecting
+        the OpenAI format</li>
+        <li>MCP support: Integrates the Model Context Protocol for enhanced workflows and tooling</li>
+        <li>Privacy-aware design: Jan works offline by default. Cloud access is optional and user-controlled</li>
+      </ul>
+      <p>Jan is actively maintained by Menlo Research. Feedback, bug reports and feature requests are
+      welcomed through GitHub.</p>
+    </description>
+    <description xml:lang="pl">
+      <p>Jan to otwartoźródłowa alternatywa dla ChatGPT, która działa w 100% bez dostępu do sieci na
+      Twoim komputerze.</p>
+      <ul>
+        <li>Lokalne modele SI: Uruchamiaj duże modele językowe, takie jak Llama, Gemma i Qwen, na swoim
+        urządzeniu.</li>
+        <li>Opcjonalny dostęp do chmury: Łącz się z usługami, takimi jak OpenAI, Anthropic, Gemini i
+        Groq, gdy wymagane są modele dostępne przez Internet.</li>
+        <li>Własne asystenty: Twórz asystenty wyspecjalizowane do pisania, kodowania, podsumowywania
+        itd.</li>
+        <li>Interfejs API kompatybilny z OpenAI: Jan posiada lokalny serwer API, dostępny pod adresem
+        localhost:1337, dla narzędzi zgodnych z formatem OpenAI.</li>
+        <li>Obsługa MCP: Jan obsługuje Model Context Protocol dla lepszego przepływu pracy i obsługi
+        narzędzi.</li>
+        <li>Projekt uwzględniający prywatność: Jan domyślnie działa w trybie bez dostępu do sieci. Dostęp
+        do chmury jest opcjonalny i pozostaje pod kontrolą użytkownika.</li>
+      </ul>
+      <p>Aplikacja Jan jest aktywnie utrzymywana przez Menlo Research. Informacje zwrotne, zgłoszenia
+      błędów i prośby o nowe funkcje są mile widziane za pośrednictwem platformy GitHub.</p>
+    </description>
+    <developer>
+      <name>Menlo Research Pte. Ltd.</name>
+    </developer>
+    <launchable type="desktop-id">ai.jan.Jan.desktop</launchable>
+    <icon height="48" type="cached" width="48">ai.jan.Jan.png</icon>
+    <icon height="64" type="cached" width="64">ai.jan.Jan.png</icon>
+    <icon height="64" scale="2" type="cached" width="64">ai.jan.Jan.png</icon>
+    <icon height="128" type="remote" width="128">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/icons/128x128/ai.jan.Jan.png</icon>
+    <icon height="128" type="cached" width="128">ai.jan.Jan.png</icon>
+    <icon height="128" scale="2" type="remote" width="128">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/icons/128x128@2/ai.jan.Jan.png</icon>
+    <icon height="128" scale="2" type="cached" width="128">ai.jan.Jan.png</icon>
+    <icon type="stock">ai.jan.Jan</icon>
+    <url type="homepage">https://jan.ai/</url>
+    <url type="bugtracker">https://github.com/janhq/jan/issues</url>
+    <url type="vcs-browser">https://github.com/janhq/jan</url>
+    <categories>
+      <category>Utility</category>
+      <category>Education</category>
+      <category>Chat</category>
+      <category>Dictionary</category>
+    </categories>
+    <screenshots>
+      <screenshot>
+        <caption>Blank Jan page with 0 threads</caption>
+        <caption xml:lang="pl">Pusta strona Jan bez żadnych wątków</caption>
+        <image height="743" type="source" width="960">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-1_orig.png</image>
+        <image height="582" type="thumbnail" width="752">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-1_752x582@1.png</image>
+        <image height="482" type="thumbnail" width="624">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-1_624x482@1.png</image>
+        <image height="173" type="thumbnail" width="224">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-1_224x173@1.png</image>
+      </screenshot>
+      <screenshot type="default">
+        <caption>Jan using a search MCP to gather information</caption>
+        <caption xml:lang="pl">Aplikacja Jan używająca wyszukiwania MCP celem zgromadzenia informacji</caption>
+        <image height="737" type="source" width="960">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-2_orig.png</image>
+        <image height="577" type="thumbnail" width="752">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-2_752x577@1.png</image>
+        <image height="479" type="thumbnail" width="624">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-2_624x479@1.png</image>
+        <image height="171" type="thumbnail" width="224">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-2_224x171@1.png</image>
+      </screenshot>
+      <screenshot>
+        <caption>Assistant creation screen</caption>
+        <caption xml:lang="pl">Ekran tworzenia asystenta</caption>
+        <image height="739" type="source" width="958">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-3_orig.png</image>
+        <image height="580" type="thumbnail" width="752">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-3_752x580@1.png</image>
+        <image height="481" type="thumbnail" width="624">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-3_624x481@1.png</image>
+        <image height="172" type="thumbnail" width="224">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-3_224x172@1.png</image>
+      </screenshot>
+      <screenshot>
+        <caption>Jan Hub</caption>
+        <caption xml:lang="pl">Centrum modeli Jan</caption>
+        <image height="744" type="source" width="953">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-4_orig.png</image>
+        <image height="587" type="thumbnail" width="752">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-4_752x587@1.png</image>
+        <image height="487" type="thumbnail" width="624">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-4_624x487@1.png</image>
+        <image height="174" type="thumbnail" width="224">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-4_224x174@1.png</image>
+      </screenshot>
+      <screenshot>
+        <caption>Llama.cpp screen showcasing the models</caption>
+        <caption xml:lang="pl">Ekran Llama.cpp z listą modeli</caption>
+        <image height="768" type="source" width="1028">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-5_orig.png</image>
+        <image height="561" type="thumbnail" width="752">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-5_752x561@1.png</image>
+        <image height="466" type="thumbnail" width="624">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-5_624x466@1.png</image>
+        <image height="167" type="thumbnail" width="224">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-5_224x167@1.png</image>
+      </screenshot>
+      <screenshot>
+        <caption>MCP Settings</caption>
+        <caption xml:lang="pl">Ustawienia MCP</caption>
+        <image height="746" type="source" width="951">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-6_orig.png</image>
+        <image height="589" type="thumbnail" width="752">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-6_752x589@1.png</image>
+        <image height="489" type="thumbnail" width="624">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-6_624x489@1.png</image>
+        <image height="175" type="thumbnail" width="224">https://dl.flathub.org/media/ai/jan/Jan/8fa7cf9d2f60b7e70970d75ea43d2348/screenshots/image-6_224x175@1.png</image>
+      </screenshot>
+    </screenshots>
+    <keywords>
+      <keyword>chatbot</keyword>
+      <keyword>ai assistant</keyword>
+      <keyword>offline ai</keyword>
+    </keywords>
+    <releases>
+      <release timestamp="1793145600" type="stable" version="0.8.8">
+        <description>
+          <p>A security update to 0.8.7: links in chat open in your browser, the local API checks where
+          browser requests come from (Trusted Hosts), and several file, path and shell-profile checks
+          are tightened; updates the llama.cpp engine to 0.7.0 and fixes local models on Windows user
+          names with non-English characters</p>
+        </description>
+      </release>
+      <release timestamp="1792454400" type="stable" version="0.8.7">
+        <description>
+          <p>Adds a Shell switch to turn the shell tool off in chat, a separate image size limit, and
+          built-in subagents for the Jan agent; keeps project threads in their project when a document
+          is attached, sends pasted @decorators as typed, makes Stop end the whole turn, and stops local
+          chat failing behind a proxy</p>
+        </description>
+      </release>
+      <release timestamp="1791504000" type="stable" version="0.8.6">
+        <description>
+          <p>A hotfix for 0.8.5: NVIDIA Turing GPUs (GTX 16xx, RTX 20xx) run the CUDA engine again on
+          older drivers, Qwen3.8 with MTP is fast again when Parallel Sequences is auto, and images returned
+          by MCP tools reach the model as images</p>
+        </description>
+      </release>
+      <release timestamp="1791417600" type="stable" version="0.8.5">
+        <description>
+          <p>A fixes release: the llama.cpp engine (0.5.0) now ships inside the app and runs in its own
+          worker process with CUDA and Vulkan, the jan command-line agent is no longer bundled, the Local
+          API Server enforces Trusted Hosts when bound to 0.0.0.0, and a batch of llama.cpp, MCP, platform
+          and agent fixes</p>
+        </description>
+      </release>
+    </releases>
+    <content_rating type="oars-1.1"/>
+  <custom><value key="flathub::verification::verified">true</value>
+  <value key="flathub::verification::timestamp">1764081595</value>
+  <value key="flathub::verification::method">website</value>
+  <value key="flathub::verification::website">jan.ai</value>
+  <value key="flathub::verification::login_is_organization">false</value>
+  <value key="flathub::build::build_log_url">https://builds.flathub.org/api/pipelines/ba478a54-4ffc-4e87-83bd-15bbfff7bcae/log_url</value>
+  </custom>
+    <bundle type="flatpak" runtime="org.gnome.Platform/x86_64/51" sdk="org.gnome.Sdk/x86_64/51">app/ai.jan.Jan/x86_64/stable</bundle>
+  </component>
+  <component type="desktop-application">
+    <id>ai.lmstudio.lm-studio</id>
+    <name>LM Studio</name>
+    <summary>Run AI models, locally and privately</summary>
+    <project_license>LicenseRef-proprietary=https://lmstudio.ai/app-terms</project_license>
+    <description>
+      <p>LM Studio is a desktop app for running large language models (LLMs) locally on your own computer.</p>
+      <p>features</p>
+      <ul>
+        <li>Run Local LLMs Offline — Execute open-weight models entirely on your own device without cloud
+        dependency.</li>
+        <li>Cross-Platform Support — Available on Windows, macOS, and Linux.</li>
+        <li>Model Discovery &amp; Download — Browse and download GGUF/MLX models directly from Hugging
+        Face.</li>
+        <li>Built-in Chat Interface — Interact with local models through a clean ChatGPT-like UI.</li>
+        <li>OpenAI-Compatible API Server — Serve local models via OpenAI-style REST endpoints for app
+        integration.</li>
+        <li>Document Chat (RAG) — Chat with local documents privately and offline.</li>
+        <li>Model Management — Organize models, prompts, presets, and configurations in one place.</li>
+        <li>Developer Tooling — Includes CLI, Python SDK, TypeScript SDK, and REST</li>
+        <li>Headless Mode — Run LM Studio without GUI for servers or CI environments.</li>
+        <li>MCP Integration — Connect MCP servers and external AI workflows.</li>
+        <li>Privacy-First Design — Prompts and conversations stay on the local machine.</li>
+        <li>Hardware-Aware Optimization — GPU offloading and memory controls for better performance on
+        limited hardware.</li>
+        <li>Multi-Model Support — Supports Llama, Qwen, Mistral, Gemma, Phi, DeepSeek, and more.</li>
+        <li>Local Network Serving — Expose local models across devices on the same network.</li>
+      </ul>
+    </description>
+    <developer id="ai.lmstudio">
+      <name>Element Labs, Inc.</name>
+    </developer>
+    <launchable type="desktop-id">ai.lmstudio.lm-studio.desktop</launchable>
+    <icon height="64" type="cached" width="64">ai.lmstudio.lm-studio.png</icon>
+    <icon height="128" type="remote" width="128">https://dl.flathub.org/media/ai/lmstudio/lm-studio/a05b9871ce97d02571ac697a4932e46e/icons/128x128/ai.lmstudio.lm-studio.png</icon>
+    <icon height="128" type="cached" width="128">ai.lmstudio.lm-studio.png</icon>
+    <icon type="stock">ai.lmstudio.lm-studio</icon>
+    <url type="homepage">https://lmstudio.ai</url>
+    <url type="help">https://lmstudio.ai/docs/app</url>
+    <categories>
+      <category>Utility</category>
+      <category>Development</category>
+      <category>Chat</category>
+    </categories>
+    <provides>
+      <mediatype>x-scheme-handler/lmstudio</mediatype>
+    </provides>
+    <screenshots>
+      <screenshot type="default">
+        <caption>Main window</caption>
+        <image height="1790" type="source" width="2945">https://dl.flathub.org/media/ai/lmstudio/lm-studio/a05b9871ce97d02571ac697a4932e46e/screenshots/image-1_orig.png</image>
+        <image height="758" type="thumbnail" width="1248">https://dl.flathub.org/media/ai/lmstudio/lm-studio/a05b9871ce97d02571ac697a4932e46e/screenshots/image-1_1248x758@1.png</image>
+        <image height="457" type="thumbnail" width="752">https://dl.flathub.org/media/ai/lmstudio/lm-studio/a05b9871ce97d02571ac697a4932e46e/screenshots/image-1_752x457@1.png</image>
+        <image height="379" type="thumbnail" width="624">https://dl.flathub.org/media/ai/lmstudio/lm-studio/a05b9871ce97d02571ac697a4932e46e/screenshots/image-1_624x379@1.png</image>
+        <image height="136" type="thumbnail" width="224">https://dl.flathub.org/media/ai/lmstudio/lm-studio/a05b9871ce97d02571ac697a4932e46e/screenshots/image-1_224x136@1.png</image>
+      </screenshot>
+    </screenshots>
+    <keywords>
+      <keyword>developer</keyword>
+      <keyword>llm</keyword>
+    </keywords>
+    <releases>
+      <release timestamp="1797638400" type="stable" version="0.4.32-3"/>
+      <release timestamp="1796860800" type="stable" version="0.4.31-1"/>
+      <release timestamp="1796428800" type="stable" version="0.4.30-2"/>
+      <release timestamp="1795564800" type="stable" version="0.4.29-2"/>
+    </releases>
+    <content_rating type="oars-1.1"/>
+  <custom><value key="flathub::build::build_log_url">https://builds.flathub.org/api/pipelines/ea7d0489-53b4-4e3a-b500-73c58e2231bb/log_url</value>
+  </custom>
+  <url type="bugtracker">https://github.com/flathub/ai.lmstudio.lm-studio/issues</url>
+    <bundle type="flatpak" runtime="org.freedesktop.Platform/x86_64/25.08" sdk="org.freedesktop.Sdk/x86_64/25.08">app/ai.lmstudio.lm-studio/x86_64/stable</bundle>
+  </component>
+  <component type="desktop-application">
+    <id>app.drey.Biblioteca</id>
+    <name>Biblioteca</name>
+    <summary>Read GNOME documentation offline</summary>
+    <project_license>GPL-3.0</project_license>
+    <description>
+      <p>Biblioteca lets you browse and read GNOME documentation. Among other things, Biblioteca comes with</p>
+      <ul>
+        <li>Offline documentation</li>
+        <li>Web browsing</li>
+        <li>Tabs</li>
+        <li>Dark mode support</li>
+        <li>Fuzzy search</li>
+        <li>Mobile / adaptive</li>
+      </ul>
+    </description>
+    <developer id="com.github.akshaywarrier">
+      <name>Akshay Warrier</name>
+    </developer>
+    <developer_name>Akshay Warrier</developer_name>
+    <requires>
+      <display_length>360</display_length>
+    </requires>
+    <recommends>
+      <control>keyboard</control>
+      <control>pointing</control>
+      <control>touch</control>
+      <internet>always</internet>
+    </recommends>
+    <launchable type="desktop-id">app.drey.Biblioteca.desktop</launchable>
+    <icon height="48" type="cached" width="48">app.drey.Biblioteca.png</icon>
+    <icon height="64" type="cached" width="64">app.drey.Biblioteca.png</icon>
+    <icon height="64" scale="2" type="cached" width="64">app.drey.Biblioteca.png</icon>
+    <icon height="128" type="cached" width="128">app.drey.Biblioteca.png</icon>
+    <icon height="128" scale="2" type="cached" width="128">app.drey.Biblioteca.png</icon>
+    <icon type="stock">app.drey.Biblioteca</icon>
+    <icon height="128" type="remote" width="128">https://dl.flathub.org/media/app/drey/Biblioteca/e8a8832377dd0495abe32b3044e62ee3/icons/128x128/app.drey.Biblioteca.png</icon>
+    <icon height="128" scale="2" type="remote" width="128">https://dl.flathub.org/media/app/drey/Biblioteca/e8a8832377dd0495abe32b3044e62ee3/icons/128x128@2/app.drey.Biblioteca.png</icon>
+    <url type="homepage">https://biblioteca.sonny.re</url>
+    <url type="bugtracker">https://biblioteca.sonny.re/feedback</url>
+    <url type="donation">https://biblioteca.sonny.re/donate</url>
+    <url type="vcs-browser">https://biblioteca.sonny.re/source</url>
+    <categories>
+      <category>Development</category>
+    </categories>
+    <languages>
+      <lang percentage="100">en_US</lang>
+    </languages>
+    <screenshots>
+      <screenshot type="default">
+        <caption>Biblioteca main window with GTK 4 docs selected</caption>
+        <image height="890" type="source" width="1146">https://dl.flathub.org/media/app/drey/Biblioteca/e8a8832377dd0495abe32b3044e62ee3/screenshots/image-1_orig.png</image>
+        <image height="584" type="thumbnail" width="752">https://dl.flathub.org/media/app/drey/Biblioteca/e8a8832377dd0495abe32b3044e62ee3/screenshots/image-1_752x584@1.png</image>
+        <image height="484" type="thumbnail" width="624">https://dl.flathub.org/media/app/drey/Biblioteca/e8a8832377dd0495abe32b3044e62ee3/screenshots/image-1_624x484@1.png</image>
+        <image height="173" type="thumbnail" width="224">https://dl.flathub.org/media/app/drey/Biblioteca/e8a8832377dd0495abe32b3044e62ee3/screenshots/image-1_224x173@1.png</image>
+      </screenshot>
+    </screenshots>
+    <keywords>
+      <keyword>GTK</keyword>
+      <keyword>libadwaita</keyword>
+      <keyword>doc</keyword>
+      <keyword>documentation</keyword>
+      <keyword>api</keyword>
+      <keyword>manual</keyword>
+      <keyword>devhelp</keyword>
+    </keywords>
+    <branding>
+      <color scheme_preference="light" type="primary">#99c1f1</color>
+      <color scheme_preference="dark" type="primary">#1c71d8</color>
+    </branding>
+    <releases>
+      <release timestamp="1790294400" type="stable" version="1.8">
+        <description>
+          <ul>
+            <li>Update to GNOME 51</li>
+            <li>Update gom to 0.5.6</li>
+            <li>Update libshumate to 1.7.0</li>
+            <li>Update libspelling to 0.4.10</li>
+            <li>Update vte to 0.84.1</li>
+          </ul>
+        </description>
+      </release>
+      <release timestamp="1760400000" type="stable" version="1.7">
+        <description>
+          <ul>
+            <li>Update to GNOME 49</li>
+            <li>Add jsonrpc-glib</li>
+            <li>Update libshumate to 1.5.1</li>
+            <li>Update libspelling to 0.4.9</li>
+            <li>Update vte to 0.82.1</li>
+            <li>Update gom to 0.5.4</li>
+          </ul>
+        </description>
+      </release>
+      <release timestamp="1746489600" type="stable" version="1.6">
+        <description>
+          <ul>
+            <li>Add missing class method docs</li>
+            <li>Update to GNOME 48</li>
+            <li>Update vte to 0.80.1</li>
+            <li>Update libportal to 0.9.1</li>
+            <li>Update libshumate to 1.4.0</li>
+            <li>Update libspelling to 0.4.8</li>
+          </ul>
+        </description>
+      </release>
+      <release timestamp="1728259200" type="stable" version="1.5">
+        <description>
+          <ul>
+            <li>Update to GNOME 47</li>
+            <li>Add gom documentation</li>
+            <li>Remember window size</li>
+            <li>Update vte to 0.78</li>
+            <li>Update libportal to 0.8.1</li>
+            <li>Update libshumate to 1.3.0</li>
+            <li>Update libspelling to 0.4.2</li>
+            <li>Remove irrelevant context menu entries</li>
+          </ul>
+        </description>
+      </release>
+    </releases>
+    <content_rating type="oars-1.1"/>
+  <custom><value key="flathub::verification::verified">true</value>
+  <value key="flathub::verification::timestamp">1699899066</value>
+  <value key="flathub::verification::method">website</value>
+  <value key="flathub::verification::website">drey.app</value>
+  <value key="flathub::verification::login_is_organization">false</value>
+  <value key="flathub::build::build_log_url">https://builds.flathub.org/api/pipelines/c7dcc3f0-f2cd-4872-b3f9-6d0a54d321e7/log_url</value>
+  </custom>
+    <bundle type="flatpak" runtime="org.gnome.Platform/x86_64/51" sdk="org.gnome.Sdk/x86_64/51">app/app.drey.Biblioteca/x86_64/stable</bundle>
+  </component>
+  <component type="runtime">
+    <id>org.example.Platform</id>
+    <name>Example Platform</name>
+    <summary>A runtime, written by hand for this test file: not an app, never shown.</summary>
+    <bundle type="flatpak">runtime/org.example.Platform/x86_64/1</bundle>
+  </component>
+  <component type="console-application">
+    <id>org.example.Tool</id>
+    <name>Example Tool</name>
+    <summary>A command-line tool written by hand for this test file</summary>
+    <categories><category>Utility</category><category>ConsoleOnly</category></categories>
+    <bundle type="flatpak">app/org.example.Tool/x86_64/stable</bundle>
+  </component>
+</components>

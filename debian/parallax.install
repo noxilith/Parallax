@@ -13,6 +13,8 @@ parallax/native/bar/logos/parallax.svg       usr/share/icons/hicolor/scalable/ap
 # the login screen: the session entry (any greeter that lists Wayland sessions shows it) and SDDM's theme
 config/session/parallax.desktop              usr/share/wayland-sessions
 sddm/themes/parallax                         usr/share/sddm/themes
+# the Store: the polkit action for its root helper (the helper itself is installed by debian/rules)
+packaging/polkit/org.parallax.store.policy   usr/share/polkit-1/actions
 # the launcher's entries
 debian/desktop/*.desktop                     usr/share/applications
 # the terminal configs the installer deploys, for whoever wants them

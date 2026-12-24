@@ -1,0 +1,94 @@
+{
+  "schema": 1,
+  "product": "parallax-store",
+  "serial": 1,
+  "generated": "2026-12-23T00:00:00Z",
+  "featured": [
+    {
+      "app": "org.mozilla.firefox",
+      "blurb": "The web browser from Mozilla."
+    },
+    {
+      "app": "org.gimp.GIMP",
+      "blurb": "Edit photos and make images."
+    },
+    {
+      "app": "org.videolan.VLC",
+      "blurb": "Plays almost any video or music file."
+    },
+    {
+      "app": "org.libreoffice.LibreOffice",
+      "blurb": "Documents, spreadsheets and slides."
+    },
+    {
+      "app": "org.kde.krita",
+      "blurb": "Digital painting for artists."
+    },
+    {
+      "app": "org.blender.Blender",
+      "blurb": "3D modelling, animation and rendering."
+    }
+  ],
+  "collections": [
+    {
+      "id": "create",
+      "title": "Create",
+      "icon": "palette",
+      "apps": [
+        "org.gimp.GIMP",
+        "org.inkscape.Inkscape",
+        "org.kde.krita",
+        "org.blender.Blender"
+      ]
+    },
+    {
+      "id": "work",
+      "title": "Work",
+      "icon": "folder_open",
+      "apps": [
+        "org.libreoffice.LibreOffice",
+        "org.mozilla.Thunderbird",
+        "org.onlyoffice.desktopeditors"
+      ]
+    },
+    {
+      "id": "watch-and-listen",
+      "title": "Watch and listen",
+      "icon": "play_circle",
+      "apps": [
+        "org.videolan.VLC",
+        "com.obsproject.Studio",
+        "org.audacityteam.Audacity"
+      ]
+    },
+    {
+      "id": "play",
+      "title": "Play",
+      "icon": "sports_esports",
+      "apps": [
+        "com.valvesoftware.Steam",
+        "net.lutris.Lutris",
+        "com.heroicgameslauncher.hgl"
+      ]
+    }
+  ],
+  "categories": [
+    {
+      "id": "games",
+      "title": "Games",
+      "icon": "sports_esports",
+      "match": [
+        "Game"
+      ]
+    }
+  ],
+  "hide": [],
+  "prefer": {},
+  "links": [
+    {
+      "deb": "firefox-esr",
+      "flatpak": "org.mozilla.firefox"
+    }
+  ],
+  "notes": {}
+}

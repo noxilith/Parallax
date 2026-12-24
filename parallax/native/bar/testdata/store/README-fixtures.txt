@@ -1,0 +1,1 @@
+These forge and flatpak fixtures were written from forge's source (src/commands.rs print statements, 2026-12-23) and from flatpak's documented column output. They were NOT captured from a running forge or flatpak (see docs/STORE.md section 14). Replace them with captures when there is a real forge to run.

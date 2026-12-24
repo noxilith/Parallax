@@ -1,0 +1,20 @@
+-----BEGIN PGP SIGNED MESSAGE-----
+Hash: SHA256
+
+Origin: Debian
+Label: Debian
+Suite: stable
+Version: 13.8
+Codename: trixie
+Changelogs: https://metadata.ftp-master.debian.org/changelogs/@CHANGEPATH@_changelog
+Date: Sat, 21 Nov 2026 09:15:44 UTC
+Acquire-By-Hash: yes
+No-Support-for-Architecture-all: Packages
+Architectures: all amd64 arm64 armel armhf i386 ppc64el riscv64 s390x
+Components: main contrib non-free-firmware non-free
+SHA256:
+ 7ef613eb4f212cae2bc7593a194cc197b1144b958353bb845dd0598e97ea6061    48760 contrib/dep11/Components-amd64.yml.gz
+ be3d7d96a040eda0505c1808cccc67f183bbc05dff0842c50f88e6c396557412  9679304 main/binary-amd64/Packages.xz
+ 782b0a6b58526790764605aabf84356d1cfa7fda562d1b154ccb8998da73a9a2  8046370 main/dep11/Components-amd64.yml.gz
+ bf124dea4db6e237f123c4a65c3fb19c0e0d6742df480fd642e182a1d3b7f120    39448 non-free-firmware/dep11/Components-amd64.yml.gz
+ cd57893cf77938451022ee8fa7c1707c51408395ffcc617ec31ef77d92d0bdc1     3934 non-free/dep11/Components-amd64.yml.gz

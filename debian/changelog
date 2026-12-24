@@ -1,3 +1,14 @@
+parallax (0.2.0) trixie; urgency=medium
+
+  * The Parallax Store: the shell's own app installer for Debian packages (forge,
+    through a polkit-authorised helper) and Flatpaks.
+  * Super+B floats the workspace and back; Super+Alt pans all windows. The web
+    browser moves to Super+Shift+B.
+  * Default roundness is 5 px; the terminal colours row is foot (on by default);
+    new ShellTint row (off by default).
+
+ -- noxilith <noxilith@proton.me>  Wed, 23 Dec 2026 18:00:00 +0000
+
 parallax (0.1.1) trixie; urgency=medium
 
   * foot is the default terminal (settings, dock, Mod+Return, package dependency).

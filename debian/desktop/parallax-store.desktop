@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Parallax Store
+GenericName=App installer
+Comment=Install, update and remove apps: Debian packages and Flatpaks from Flathub
+Exec=parallax store
+Icon=system-software-install
+Categories=System;PackageManager;
+Keywords=store;apps;software;install;update;flatpak;flathub;forge;packages;

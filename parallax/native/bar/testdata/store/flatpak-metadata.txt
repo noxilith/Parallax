@@ -1,0 +1,20 @@
+[Application]
+name=org.gimp.GIMP
+runtime=org.gnome.Platform/x86_64/47
+sdk=org.gnome.Sdk/x86_64/47
+command=gimp
+
+[Context]
+shared=network;ipc;
+sockets=x11;wayland;pulseaudio;fallback-x11;ssh-auth;
+devices=dri;
+filesystems=xdg-pictures;xdg-documents:ro;~/.config/GIMP:create;/mnt;!home;host-etc;
+features=devel;
+
+[Session Bus Policy]
+org.freedesktop.Flatpak=talk
+org.gnome.SettingsDaemon.Color=talk
+org.gimp.GIMP.Own=own
+
+[Extension org.gimp.GIMP.Plugin]
+directory=extensions/Plugins

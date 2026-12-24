@@ -60,7 +60,7 @@ scripts/build-deb.sh                        # release build of the shell, then d
 sudo forge --yes install ./dist/parallax_0.1.0_amd64.deb
 ```
 
-The package `parallax` (`debian/`) installs the shell (`/usr/bin/parallax-bar`), the command
+The package `parallax` (`debian/`) installs the shell (`/usr/bin/parallax-bar`), the Store's root helper and its polkit action, the command
 (`/usr/bin/parallax`), the shell's data in `/usr/share/parallax`, the fonts and the icon pack, the
 Wayland session entry "Parallax", the lock screen's PAM service (`/etc/pam.d/parallax`) and the SDDM
 theme. **Umbriel is not part of it and not a dependency**: `parallax umbriel update` installs it for
@@ -91,6 +91,18 @@ ffmpeg needed; WebP, GIF and videos still go through ffmpeg): plainer, but the b
 terminal follow the wallpaper. Settings → Colours says when matugen is missing or no colours could be
 made, and `~/.local/state/parallax/shell.log` says why.
 
+## The Store
+
+`parallax store` (or "Parallax Store" in the launcher and the dock, or Settings → Software) opens the shell's own
+app installer: **Debian packages**, installed with forge through a small polkit-authorised helper
+(`/usr/libexec/parallax/parallax-store-helper`, run by `pkexec`; the password prompt is the shell's own), and
+**Flatpaks from Flathub**, installed for you alone without a password. Home with featured apps and categories,
+search, an app page (description, screenshots, sizes, what a Flatpak may do), Installed with removal, Updates with
+"Update all", and settings. It works from a cache when offline or when Settings → General → Internet lookups is
+off. What the owner features, hides or prefers comes from a signed list (`store/curated.json`). Design and
+decisions: [docs/STORE.md](docs/STORE.md). Part 1: not yet seen on a real screen or run against a real forge,
+Flathub or `pkexec` (the document lists what only this computer can tell).
+
 ## Build the shell only
 
 ```sh
@@ -119,6 +131,7 @@ nice -n 19 cargo test -j2
 | `parallax start` / `stop` / `restart` | run / stop / restart the shell (`start --login`: also the startup apps) |
 | `parallax msg toggle <menu>` | open or close a menu (what the keybinds call): `launcher`, `system`, `settings`, `network`, `volume`, `music`, `clipboard`, `wallpaper`, `calendar`, `switcher`, `cheatsheet`, `tools`, `wellbeing`, `emoji`, `power`, `autohide` |
 | `parallax settings [section]`, `search`, `lock` | open Settings, the launcher, lock the screen |
+| `parallax store [updates\|installed\|settings\|app <id>]` | the Parallax Store ([docs/STORE.md](docs/STORE.md)) |
 | `parallax screenshot`, `record-menu`, `capture-in`, `edit-image`, `pin-image` | the capture menu |
 | `parallax wallpaper [next]`, `profile [name]`, `widgets`, `dock`, `zoom`, `brightness`, `timer`, `whiteboard`, `phone` | the rest of the shell's verbs |
 | `parallax set <setting> <json>` / `get <setting>` | change or read a setting, e.g. `parallax set bar.position '"bottom"'` |
@@ -136,7 +149,10 @@ Umbriel's actions by `install/modules/umbriel_keys.py`); `Mod+P` lists them in t
 
 | Path | Contents |
 |---|---|
-| `parallax/native/bar/` | the shell: the Rust program `parallax-bar` (`src/`, `CHANGELOG.md`, Wayland protocol files, logos, icon fonts) |
+| `parallax/native/bar/` | the shell: the Rust program `parallax-bar` (`src/`, `CHANGELOG.md`, Wayland protocol files, logos, icon fonts); the Store is `src/store/` (backend), `src/storeui.rs` (window) and `src/storewin.rs` (panel and threads) |
+| `parallax/native/store-helper/` | the Store's root helper `parallax-store-helper` (no dependencies; tests with a fake forge) |
+| `store/` | the Store's curated list (`curated.json`, signed to `curated.json.sig` by `scripts/sign-store-curated.sh`) |
+| `packaging/polkit/` | the polkit action of the Store's helper |
 | `parallax/bin/parallax` | the command |
 | `parallax/shell/` | what the shell uses at run time: `scripts/` (helpers it runs), `themes/`, `core/`, `i18n/` (17 languages), `sounds/`, `fonts/`, `assets/` |
 | `parallax/fonts`, `parallax/tools`, `parallax/dev` | fonts for the font picker; generators (sounds, emoji list) and the translation checker; translating notes |

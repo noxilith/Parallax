@@ -23,6 +23,8 @@ REQUIRED_PKGS=(
     "qadwaitadecorations-qt6"   # Desktop mode: Adwaita-like title bars on Qt apps (Qt's own are plain blue)
     "xdg-utils"          # xdg-open / xdg-mime: links, folders and files opened, default apps
     "curl"               # the weather, lyrics, the GitHub widget, downloads (in Arch's base; not everywhere)
+    "gpgv"               # the Parallax Store checks its signed featured list, and Debian's app data, with it
+    "flatpak"            # the Parallax Store installs Flathub apps with it, for the user alone (the package only Recommends it)
 )
 
 # what the Parallax keybinds/autostart call ("a|b": use a from the repos, else b). The apps the
@@ -200,7 +202,7 @@ pkg_group_r() {
         ttf-* | fontconfig | noto-fonts* | adwaita-icon-theme | adw-gtk-theme | qt5ct | qt6ct | breeze \
             | matugen | qt5-* | qt6-*) REPLY=looks ;;
         jq | socat | inotify-tools | bc | fd | ripgrep | file | psmisc | procps-ng | wget | curl | git | python \
-            | python-* | imagemagick | ffmpeg | unzip | libnotify | xdg-utils | zenity | fastfetch | nano) REPLY=tools ;;
+            | python-* | imagemagick | ffmpeg | unzip | libnotify | xdg-utils | zenity | fastfetch | nano | gpgv | flatpak) REPLY=tools ;;
         *) REPLY=other ;;
     esac
 }

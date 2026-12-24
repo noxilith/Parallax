@@ -52,6 +52,20 @@ nice -n 19 cargo test  --locked -j1      # the unit tests, same profile
 (`--locked` is added to what the task asked for, so a stray `Cargo.lock` change cannot go unnoticed;
 `git status` shows `Cargo.lock` untouched after both runs.)
 
+## The Store's helper (`parallax/native/store-helper`)
+
+A separate crate with no dependencies (it runs as root), its own `Cargo.lock`. Built and tested the same way:
+
+```sh
+cd parallax/native/store-helper
+nice -n 19 cargo build --locked -j1      # release: add --release (the package build does)
+nice -n 19 cargo test  --locked -j1      # unit tests, and tests/helper.rs against a fake forge and dpkg-query
+```
+
+The Store itself is in the shell crate: `cargo test --locked -j1 store` runs its parser, merge, cache, job and window
+tests (no network, no root, no compositor). `PARALLAX_STORE_DUMP=/some/folder cargo test dump_screens -- --ignored`
+paints every screen into pictures. `python3 scripts/check-deb-tree.py` checks the helper's packaging and polkit file.
+
 ## Result (2026-12-23, SingularitySYS host, 8 cores, 15 GB, rustc 1.100.1)
 
 | Step | Result | Time |

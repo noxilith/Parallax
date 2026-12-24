@@ -11,6 +11,11 @@
 #   PARALLAX_RELEASE_URL=https://github.com/noxilith/Parallax/releases/latest/download
 #                                where Parallax looks for its own releases (written into
 #                                /etc/parallax/update.conf of the package; empty: nothing is fetched)
+#   PARALLAX_STORE_HELPER_BIN=/path
+#                                the Store's root helper built elsewhere (default: built here with the shell)
+#   PARALLAX_STORE_URL=https://github.com/noxilith/Parallax/releases/download/store-data
+#                                where the Store fetches its curated list (written into /etc/parallax/update.conf;
+#                                empty: nothing is fetched, the list in the package is used; docs/STORE.md)
 #   CARGO_TARGET_DIR             default ~/.cache/parallax_target_release
 #   PARALLAX_ALLOW_ROOT=1        let the build run as root. Only for a throw-away container such as the
 #                                release workflow's (.github/workflows/parallax-release.yml), where there is
@@ -81,6 +86,9 @@ if [ -z "$BIN" ]; then
     if [ "$mode" = build ]; then
         say "building the shell: release, --locked, default features, -j${JOBS:-1}, lowest priority (see the header of this script for the time)"
         (cd parallax/native/bar && nice -n 19 cargo build --release --locked -j"${JOBS:-1}") || die "the build failed"
+        say "building the Store's root helper (no dependencies: a few seconds)"
+        (cd parallax/native/store-helper && nice -n 19 cargo build --release --locked -j"${JOBS:-1}") || die "the helper's build failed"
+        export PARALLAX_STORE_HELPER_BIN="$CARGO_TARGET_DIR/release/parallax-store-helper"
     else
         say "using the build there is: $BIN"
     fi
@@ -101,6 +109,8 @@ version="$(tr -d '[:space:]' < parallax/version.txt)"
 say "the package: parallax $version"
 export PARALLAX_NATIVE_BIN="$BIN"
 export PARALLAX_RELEASE_URL="${PARALLAX_RELEASE_URL:-https://github.com/noxilith/Parallax/releases/latest/download}"
+# (the Store's curated list: empty unless the packager says; docs/STORE.md section 6.3)
+export PARALLAX_STORE_URL="${PARALLAX_STORE_URL:-}"
 [ -n "$PARALLAX_RELEASE_URL" ] || say "PARALLAX_RELEASE_URL is not set: the package will not know where its own updates are"
 # (-d: the build dependencies are for building the shell, which was done above; -b: the binary package only)
 dpkg-buildpackage -b -us -uc -d >/dev/null || die "dpkg-buildpackage failed (run it without >/dev/null to see why)"

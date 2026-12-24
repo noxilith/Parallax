@@ -49,6 +49,22 @@ KEY_NAMES = [
 ]
 
 
+# words the Store's parsers compare file contents against (AppStream and Debian field names, XDG category names): they
+# read like something shown, but are never shown
+PARSER_WORDS = {
+    "2DGraphics", "3DGraphics", "Archiving", "Astronomy", "Biology", "Building", "Chemistry", "Compression", "Context", "Debugger", "Developer", "Dictionary",
+    "Download-Size", "Downloaded", "Downloaded ", "Downloading ", "Electronics", "Emulator", "Enabled", "Engineering", "Essential", "Feed", "File: DEP-11", "Filesystem",
+    "Finance", "GUIDesigner", "Geography", "Get: ", "Homepage", "Installed-Size", "Languages", "MB/s", "Maps", "Midi", "Mixer", "Origin", "Physics", "Presentation",
+    "Profiling", "Publishing", "Recorder", "Release.verified", "Releases", "Scanning", "Science", "Section", "Security", "Sequencer", "Session Bus Policy", "Simulation",
+    "Spreadsheet", "Suites", "Summary", "System Bus Policy", "Tuner", "Type: ", "Types", "URIs", "URIs:", "Url", "{} is not there",
+}
+
+
+def sources():
+    """the shell's own source files: src/*.rs and the Store's backend in src/store/*.rs"""
+    return sorted(glob.glob(os.path.join(SRC, "*.rs")) + glob.glob(os.path.join(SRC, "store", "*.rs")))
+
+
 def load(code):
     with open(os.path.join(CAT, f"{code}.json"), encoding="utf-8") as f:
         return json.load(f)
@@ -61,12 +77,18 @@ def extract():
     lit = re.compile(r'(?<![A-Za-z0-9_#])"((?:[^"\\\n]|\\.)*)"')
     skip = re.compile(r'eprintln!|println!|panic!|assert|\.expect\(|Command::new|\.arg\(|\.args\(|font_note|note\(|log\(|#\[|unreachable!|env::var|include_|writeln!|write!\(|prof::|//')
     out = {}
-    for f in sorted(glob.glob(os.path.join(SRC, "*.rs"))):
+    for f in sources():
         # (what `#[cfg(test)]` marks is skipped: the item after it alone, to the brace that closes
         # it. Everything after the first one was skipped: main.rs has one near its top, and none
         # of the 16 000 lines after it were read)
         intest, depth, opened = False, 0, False
-        for ln in open(f, encoding="utf-8"):
+        # (the Store's files end with their tests: from `#[cfg(test)] mod tests {` on, nothing is read. Their
+        # raw strings (JSON written out in a test) would upset the brace count below)
+        store_file = os.path.basename(f) in ("storeui.rs", "storewin.rs") or os.sep + "store" + os.sep in f
+        lines = open(f, encoding="utf-8").read().split("\n")
+        for n, ln in enumerate(lines):
+            if store_file and ln.strip().startswith("#[cfg(test)]") and n + 1 < len(lines) and lines[n + 1].startswith("mod "):
+                break
             if not intest and ln.strip().startswith("#[cfg(test)]"):
                 intest, depth, opened = True, 0, False
                 continue
@@ -102,6 +124,8 @@ def extract():
                 # (a colour's number)
                 if re.match(r"0x[0-9a-fA-F]+$", s):
                     continue
+                if s in PARSER_WORDS:
+                    continue
                 out[s] = s
     styles = open(os.path.join(ROOT, "shell", "core", "styles.js"), encoding="utf-8").read()
     for m in re.finditer(r'"(name|desc)":\s*"([^"]+)"', styles):
@@ -131,7 +155,7 @@ def main():
         new = [k for k in now if k not in en]
         # (only what the code doesn't hold in any form: a short word ("top", "CPU"), or one that's
         # put together, isn't found as a text of its own but is asked for all the same)
-        src = "".join(open(f, encoding="utf-8").read() for f in glob.glob(os.path.join(SRC, "*.rs")))
+        src = "".join(open(f, encoding="utf-8").read() for f in sources())
         held = [k for k in en if k not in now and json.dumps(k, ensure_ascii=False)[1:-1] in src]
         now.update((k, k) for k in held)
         old = [k for k in en if k not in now]

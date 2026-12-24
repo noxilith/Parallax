@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN"
+ "http://www.freedesktop.org/standards/PolicyKit/1.0/policyconfig.dtd">
+<!--
+  The Parallax Store's root helper (docs/STORE.md section 8). pkexec finds this action by the program's
+  path (the exec.path annotation). The helper takes four verbs (install, remove, upgrade, update), plain
+  package names and no options; it refuses what would take essential packages out.
+
+  An administrator's password is needed; once given it holds for a few minutes in the active session
+  (auth_admin_keep), so an install followed by an update does not ask twice.
+-->
+<policyconfig>
+  <vendor>Parallax</vendor>
+  <vendor_url>https://github.com/noxilith/Parallax</vendor_url>
+  <icon_name>system-software-install</icon_name>
+
+  <action id="org.parallax.store.run">
+    <description>Install, remove and update software with the Parallax Store</description>
+    <message>Authentication is required to change the software installed on this computer</message>
+    <defaults>
+      <allow_any>auth_admin</allow_any>
+      <allow_inactive>auth_admin</allow_inactive>
+      <allow_active>auth_admin_keep</allow_active>
+    </defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/parallax/parallax-store-helper</annotate>
+    <annotate key="org.freedesktop.policykit.exec.allow_gui">true</annotate>
+  </action>
+</policyconfig>

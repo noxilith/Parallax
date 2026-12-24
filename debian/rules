@@ -15,6 +15,11 @@ CARGO ?= cargo
 # the shell's program: handed in, or built here
 SHELL_BIN = $(if $(PARALLAX_NATIVE_BIN),$(PARALLAX_NATIVE_BIN),$(CARGO_TARGET_DIR)/release/parallax-bar)
 
+# the Store's root helper (a separate crate with no dependencies; docs/STORE.md section 8): handed in, or built here
+STORE_HELPER_BIN = $(if $(PARALLAX_STORE_HELPER_BIN),$(PARALLAX_STORE_HELPER_BIN),$(CARGO_TARGET_DIR)/release/parallax-store-helper)
+# where the curated list of the Store is fetched from (docs/STORE.md section 6.3); empty: nothing is fetched
+PARALLAX_STORE_URL ?=
+
 # the address Parallax looks for its own releases at (docs/RELEASING.md); empty: nothing is fetched
 PARALLAX_RELEASE_URL ?=
 
@@ -30,6 +35,9 @@ ifeq ($(PARALLAX_NATIVE_BIN),)
 else
 	@echo "using the shell built before: $(PARALLAX_NATIVE_BIN)"
 endif
+ifeq ($(PARALLAX_STORE_HELPER_BIN),)
+	cd parallax/native/store-helper && nice -n 19 $(CARGO) build --release --locked
+endif
 
 # the shell's unit tests are not run in a package build: 6 of them fail on any machine without a
 # given ffmpeg or at the speed of a quiet one (docs/BUILD.md)
@@ -41,12 +49,20 @@ override_dh_auto_clean:
 override_dh_auto_install:
 	test -x "$(SHELL_BIN)" || { echo "the shell isn't built: $(SHELL_BIN)" >&2; exit 1; }
 	install -Dm755 "$(SHELL_BIN)" $(D)/usr/bin/parallax-bar
+	# the Store's root helper, run by pkexec under the polkit action in packaging/polkit (the action names this path)
+	test -x "$(STORE_HELPER_BIN)" || { echo "the Store's helper isn't built: $(STORE_HELPER_BIN)" >&2; exit 1; }
+	install -Dm755 "$(STORE_HELPER_BIN)" $(D)/usr/libexec/parallax/parallax-store-helper
+	# the Store's curated list, the baseline a first start (offline, or with lookups off) shows; it is only
+	# shipped when it is signed (store/curated.json.sig), and then only together with its signature
+	if [ -f store/curated.json ] && [ -f store/curated.json.sig ]; then \
+	  install -Dm644 store/curated.json $(SHARE)/store/curated.json; \
+	  install -Dm644 store/curated.json.sig $(SHARE)/store/curated.json.sig; fi
 	# Parallax's key map, which Umbriel's key layout is made from (shell/scripts/umbriel_conf.py reads
 	# it from the installer's folder)
 	install -Dm644 config/niri/config/keybinds.kdl $(SHARE)/install/niri-keybinds.kdl
 	# /etc/parallax: where releases come from (the address is the packager's, given at build time)
 	install -d $(D)/etc/parallax
-	sed 's|@RELEASE_URL@|$(PARALLAX_RELEASE_URL)|' debian/conf/update.conf.in > $(D)/etc/parallax/update.conf
+	sed -e 's|@RELEASE_URL@|$(PARALLAX_RELEASE_URL)|' -e 's|@STORE_URL@|$(PARALLAX_STORE_URL)|' debian/conf/update.conf.in > $(D)/etc/parallax/update.conf
 	chmod 644 $(D)/etc/parallax/update.conf
 	install -Dm644 debian/conf/umbriel.conf $(D)/etc/parallax/umbriel.conf
 	# the pinned keys the manifests are checked with (docs/UMBRIEL_UPDATER.md 4.1, docs/RELEASING.md): only
