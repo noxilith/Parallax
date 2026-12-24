@@ -5,7 +5,7 @@ Updates & about. Parallax is a modified version of Monolith by apolloKapa
 (https://github.com/apolloKapa/monolith), forked from Monolith 8.1.0: the entries from 8.1.0 down
 are Monolith's own, kept unchanged as the history of the code Parallax started from.
 
-## 0.2.1
+## 0.2.1 (24 December 2026)
 ### Parallax
 - foot's (and kitty's) 16 colours follow Vesper's matugen foot layout instead of a mix of One Dark colours and the accent. Slot by slot: black `surface_container_highest`, red `error`, green `secondary`, yellow `tertiary`, blue `primary`, magenta `tertiary_container`, cyan `secondary_container`, white `on_surface_variant`; bright black `outline`, bright red/green/yellow/blue those four roles lightened by 12 (matugen's `lighten: 12`: the lightness in HSL plus 12 points), bright magenta `on_tertiary_container`, bright cyan `on_secondary_container`, bright white `on_surface`. Text is `on_surface` on `surface`, and selections `on_primary_container` on `primary_container`. In light mode the roles are the same, the bright ones are darkened by 12 instead, and colours 1-6 are darkened only as far as they need to read on the background. Open foot windows get the same values.
 - "foot client" and "foot server" (footclient.desktop, foot-server.desktop) are hidden from the launcher, the start menu, the dock's app picker and the Settings app list until you choose otherwise: Settings → Apps lists them with their switch off, and switching one on shows it (the setting `search.hidden` is yours once you change it; "Show all" shows everything). The plain foot entry stays.
@@ -119,14 +119,3 @@ are Monolith's own, kept unchanged as the history of the code Parallax started f
 - Community themes remember widgets you add or remove, even if the author shared no layout. Installing the same theme again through Direct or importing the same file again brings back your local arrangement.
 - Applying a widget preset now replaces the widgets visible on the selected screen, including ones moved there from a disconnected monitor.
 - If a community theme comes without a wallpaper, Monolith keeps your current background. Pick an image in Wallpapers to save it for that theme. Monolith restores it the next time you switch back, including any separate choices for each monitor.
-
-## 8.0.12 (20 December 2026)
-- Community themes are in Settings → General → Community. Browse the gallery or save a local preview with your desktop, lock screen and optional wallpaper. Review the images before publishing.
-- Choose Direct in the gallery and confirm Switch theme, or import a downloaded .monolith.json through Profiles & backup. Monolith saves your previous look before switching.
-- Shared widget layouts carry positions, sizes, supported fonts and colours. Moving a widget in an imported layout saves its position locally. Themes with missing or empty layouts keep your existing widgets.
-- On Hyprland, the touchpad tap-to-click setting now uses tap_to_click in Lua and keeps its original spelling in hyprland.conf.
-
-## 8.0.11 (19 December 2026)
-- Bedrock: changing a shortcut in Settings to keys Bedrock already had a shortcut on didn't work: Bedrock ran that shortcut instead. It now lets Monolith's menus hold the keys while Settings records them.
-- Bedrock: minimising a window animates: it shrinks and fades into the bar (towards its spot on the taskbar), and brought back (taskbar, Alt+Tab, Show Desktop) it grows out of the same spot to its place. Fullscreen and maximised windows too; follows Settings → Animations (closing's time and curve to put away, opening's to bring back; animations off: at once as before).
-- Notifications: one that went by itself (or was closed) just as the others' surface was changing size vanished at once, the cards under it jumping up, instead of sliding off.
