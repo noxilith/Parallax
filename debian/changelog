@@ -1,3 +1,10 @@
+parallax (0.2.1) trixie; urgency=medium
+
+  * foot and kitty colours follow the layout of the Vesper matugen template.
+  * Foot Client and Foot Server are hidden from the launcher by default.
+
+ -- noxilith <noxilith@proton.me>  Thu, 24 Dec 2026 12:00:00 +0000
+
 parallax (0.2.0) trixie; urgency=medium
 
   * The Parallax Store: the shell's own app installer for Debian packages (forge,
