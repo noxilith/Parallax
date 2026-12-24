@@ -989,7 +989,7 @@ fn dyn_rows(page: &str) -> Vec<&'static Row> {
         return out;
     }
     if page == "Apps" {
-        let n = load()["search"]["hidden"].as_array().map_or(0, |a| a.len());
+        let n = crate::settings::hidden_apps(&load()).len();
         let part = |k: &'static str| intern_row(Row { page: "Apps", key: "", def: Lit::Null, icon: "", title: "", desc: "", ctl: Ctl::Custom(k), show: Show::Always });
         return vec![
             intern_row(Row { page: "Apps", key: "", def: Lit::Null, icon: "visibility_off", title: "Apps in the launcher", desc: "", ctl: Ctl::Buttons(if n > 0 { &[Btn { label: "Show all", icon: "", act: "search.hidden.reset", primary: false, danger: false }] } else { &[] }), show: Show::Always }),

@@ -774,7 +774,7 @@ fn cat_tabs(apps: &[Entry]) -> Vec<(usize, Vec<usize>)> {
 /// the apps in their order (the ones you open most first, unless ranking is off), the hidden ones left out
 pub fn rank_apps(apps: &mut Vec<Entry>) {
     let v = crate::prefs::load();
-    let hidden: HashSet<String> = v["search"]["hidden"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(|s| s.trim_end_matches(".desktop").to_string())).collect();
+    let hidden: HashSet<String> = crate::settings::hidden_apps(&v).into_iter().collect();
     apps.retain(|a| !hidden.contains(&a.id));
     if v["search"]["ranking"].as_bool() == Some(false) { return; }
     let uses = |a: &Entry| v["launches"][a.id.replace('.', "_")].as_f64().unwrap_or(0.0) as i64;

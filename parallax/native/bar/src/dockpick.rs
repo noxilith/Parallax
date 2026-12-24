@@ -38,6 +38,8 @@ pub struct State {
 impl State {
     pub fn new(text_hex: &str) -> State {
         let mut apps: Vec<Entry> = crate::launcher::load(crate::launcher::Kind::Apps).into_iter().filter(|e| !e.id.is_empty()).collect();
+        let hidden = crate::settings::hidden_apps(&crate::prefs::load());
+        apps.retain(|e| !hidden.contains(&e.id));
         apps.sort_by_key(|e| e.name.to_lowercase());
         apps.dedup_by(|a, b| a.id == b.id);
         State { query: String::new(), apps, icons: crate::icons::Icons::new(text_hex), hover: None, scroll: 0.0, opened: std::time::Instant::now(), mo: Motion::default(), max_scroll: 0.0, glide: Default::default(), sel: 0, keyed: false }

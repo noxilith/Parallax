@@ -154,6 +154,21 @@ pub fn unset(path: &str) -> bool {
     crate::secure::write_private(&f, (text + "\n").as_bytes())
 }
 
+/// apps hidden from the launcher until the user says otherwise (`search.hidden` unset): foot's
+/// client and server entries are launchers for a daemon, not apps to open (plain "foot" stays)
+pub const DEFAULT_HIDDEN_APPS: &[&str] = &["footclient", "foot-server"];
+
+/// the desktop ids hidden from the launcher, the dock's picker and the Settings list: what
+/// `search.hidden` says (ids without ".desktop"), or the defaults while it was never set. Once
+/// the user hides or shows anything the list is theirs, written whole, so an app they un-hide
+/// stays shown; "Show all" writes an empty list
+pub fn hidden_apps(v: &serde_json::Value) -> Vec<String> {
+    match v["search"]["hidden"].as_array() {
+        Some(a) => a.iter().filter_map(|x| x.as_str().map(|s| s.trim_end_matches(".desktop").to_string())).collect(),
+        None => DEFAULT_HIDDEN_APPS.iter().map(|s| s.to_string()).collect(),
+    }
+}
+
 /// one setting as JSON (`parallax-bar get idle.lockAfter`), null when it isn't set
 pub fn get(path: &str) -> serde_json::Value {
     let v = current();
@@ -228,6 +243,18 @@ fn write_in(f: &std::path::Path, list: &[(&str, serde_json::Value)]) -> bool {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+    #[test]
+    fn foot_client_and_server_are_hidden_until_the_user_decides() {
+        // (never set: foot's two helper entries are hidden, plain foot is not)
+        let d = super::hidden_apps(&json!({}));
+        assert_eq!(d, vec!["footclient", "foot-server"]);
+        assert!(!d.iter().any(|x| x == "foot"));
+        // (the user un-hid one: the list is theirs, and it shows again)
+        assert_eq!(super::hidden_apps(&json!({ "search": { "hidden": ["foot-server"] } })), vec!["foot-server"]);
+        // ("Show all": nothing hidden; ".desktop" is ignored)
+        assert!(super::hidden_apps(&json!({ "search": { "hidden": [] } })).is_empty());
+        assert_eq!(super::hidden_apps(&json!({ "search": { "hidden": ["a.desktop"] } })), vec!["a"]);
+    }
     #[test]
     fn the_old_terminal_colours_key_becomes_foots() {
         let go = |mut v: serde_json::Value| { let moved = super::moved_keys(&mut v); (moved, v) };

@@ -11548,7 +11548,7 @@ impl App {
             prefs::Do::Write("apps:find", value) => { if let Ok(mut f) = pages::APPS_FIND.lock() { *f = value.as_str().unwrap_or("").to_string(); } self.draw_settings(); return; }
             prefs::Do::Write("app:toggle", value) => {
                 let id = value.as_str().unwrap_or("").to_string();
-                let mut l: Vec<serde_json::Value> = settings::get("search.hidden").as_array().cloned().unwrap_or_default();
+                let mut l: Vec<serde_json::Value> = settings::hidden_apps(&prefs::load()).into_iter().map(Into::into).collect();
                 if let Some(k) = l.iter().position(|x| x.as_str() == Some(id.as_str())) { l.remove(k); } else if !id.is_empty() { l.push(id.into()); }
                 settings::write("search.hidden", serde_json::Value::Array(l));
                 if let Some(w) = &mut self.settings_win { w.st.refresh(); }
@@ -14456,7 +14456,7 @@ impl App {
                     return;
                 }
                 menu::A_HIDE => {
-                    let mut l: Vec<serde_json::Value> = settings::get("search.hidden").as_array().cloned().unwrap_or_default();
+                    let mut l: Vec<serde_json::Value> = settings::hidden_apps(&prefs::load()).into_iter().map(Into::into).collect();
                     if !l.iter().any(|x| x.as_str() == Some(entry.id.as_str())) { l.push(entry.id.clone().into()); }
                     settings::write("search.hidden", serde_json::Value::Array(l));
                     self.launcher_reload_apps();

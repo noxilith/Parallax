@@ -177,7 +177,7 @@ pub fn desc(page: &str, title: &str, v: &Value) -> Option<String> {
             else { crate::i18n::trf("Floats: {}", &[&(FLOAT_PLACES.iter().find(|p| p.0 == if f.is_empty() { word(v, "menus.position", "center") } else { f.clone() }).map_or("the default place", |p| p.1))]) }
         }
         ("Input", "Keyboard languages") => "The layouts you type in. Pick one to add it or take it out (up to four); the first is the one you start in. Switch language with (below) sets the keys that change it".into(),
-        ("Apps", "Apps in the launcher") => { let n = get(v, "search.hidden").as_array().map_or(0, |a| a.len()); if n == 0 { "All shown. Switch one off to hide it (it stays installed), or right-click it in the launcher → Hide".into() } else { if n == 1 { "1 app hidden: still installed, just not in the launcher".into() } else { crate::i18n::trf("{} apps hidden: still installed, just not in the launcher", &[&n]) } } }
+        ("Apps", "Apps in the launcher") => { let n = crate::settings::hidden_apps(v).len(); if n == 0 { "All shown. Switch one off to hide it (it stays installed), or right-click it in the launcher → Hide".into() } else { if n == 1 { "1 app hidden: still installed, just not in the launcher".into() } else { crate::i18n::trf("{} apps hidden: still installed, just not in the launcher", &[&n]) } } }
         ("Software", "Startup apps") => { let n = startup_count(); format!("{}. {}", match n { 0 => crate::i18n::tr("Nothing starts when you log in").to_string(), 1 => crate::i18n::tr("1 app starts when you log in").to_string(), n => crate::i18n::trf("{} apps start when you log in", &[&n]) }, crate::i18n::tr("Search for an app (or show them all) and switch it on")) }
         ("SoundEffects", "How they're played") => { let now = crate::i18n::trf("Now with {}", &[&which_player()]); if word(v, "sounds.player", "auto") == "auto" { format!("{now}. {}", crate::i18n::tr("Automatic: the first sound player found on this system")) } else { now } },
         ("SoundEffects", "Your sounds folder") => crate::i18n::trf("One .wav for each sound; missing ones are silent. Names: {}, notify", &[&(SOUND_EVENTS.iter().map(|e| e.0).collect::<Vec<_>>().join(", "))]),
@@ -224,7 +224,7 @@ pub fn desc(page: &str, title: &str, v: &Value) -> Option<String> {
             _ => "All day",
         }.into(),
         ("Search", "Height") => if num(v, "search.height", 0.0) > 0.0 { "The apps' part is always this tall (the whole launcher a little more)".into() } else { "Auto: as tall as the results shown (below), plus the favourites".into() },
-        ("Search", "Hide apps from the launcher") => { let n = get(v, "search.hidden").as_array().map_or(0, |a| a.len()); format!("{}. {}", if n == 0 { crate::i18n::tr("None hidden now").to_string() } else { crate::i18n::trf("{} hidden now", &[&n]) }, crate::i18n::tr("Pick which apps show in Apps in the launcher, the next tab (or right-click one in the launcher → Hide)")) }
+        ("Search", "Hide apps from the launcher") => { let n = crate::settings::hidden_apps(v).len(); format!("{}. {}", if n == 0 { crate::i18n::tr("None hidden now").to_string() } else { crate::i18n::trf("{} hidden now", &[&n]) }, crate::i18n::tr("Pick which apps show in Apps in the launcher, the next tab (or right-click one in the launcher → Hide)")) }
         ("Profiles", "Save these settings as a profile") => crate::i18n::trf("Everything: style, bar, dock, widgets, menus, sounds… {}", &[&(if on(v, "profiles.withWallpaper", true) { "and the wallpaper" } else { "but not the wallpaper (switching keeps yours)" })]),
         ("SysMon", "Clicking the bar's stats") => if on(v, "sysmon.dropdown", true) { "Drops down live graphs and the busiest apps (end one from there)".into() } else { "Opens the control center's Monitor".into() },
         // (the times in the boxes are 12-hour when the clock is; either way is understood (#72))
@@ -1650,7 +1650,7 @@ fn all_apps() -> Vec<crate::launcher::Entry> {
 }
 /// every app, each with its icon, what it is, a button to open it and its switch (on: in the launcher)
 fn apps_list(p: &mut Painter, pm: Option<&mut PixmapMut>, x: f32, y: f32, w: f32, s: f32, st: &Prefs, hits: &mut Vec<(f32, f32, f32, f32, Hit)>) -> f32 {
-    let hidden: Vec<String> = get(&st.v, "search.hidden").as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect();
+    let hidden: Vec<String> = crate::settings::hidden_apps(&st.v);
     let typed = st.rows.iter().position(|r| r.key == "apps:find").and_then(|i| st.editing.as_ref().filter(|e| e.0 == i).map(|e| e.1.clone()));
     let q = typed.unwrap_or_else(|| APPS_FIND.lock().map(|x| x.clone()).unwrap_or_default()).trim().to_lowercase();
     let only = APPS_HIDDEN.load(std::sync::atomic::Ordering::Relaxed);

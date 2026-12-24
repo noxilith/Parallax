@@ -49,7 +49,7 @@ impl Start {
     pub fn new(apps: &[Entry]) -> Start {
         let v = settings();
         let se = &v["search"];
-        let hidden: Vec<String> = se["hidden"].as_array().into_iter().flatten().filter_map(|x| x.as_str().map(|s| s.trim_end_matches(".desktop").to_string())).collect();
+        let hidden: Vec<String> = crate::settings::hidden_apps(&v);
         // (the counts as the launcher keeps them (5 or 5.0: read as none (#470)), and only with
         // Usage ranking on, as the launcher (#471))
         let ranked = se["ranking"].as_bool() != Some(false);
