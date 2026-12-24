@@ -5,6 +5,12 @@ Updates & about. Parallax is a modified version of Monolith by apolloKapa
 (https://github.com/apolloKapa/monolith), forked from Monolith 8.1.0: the entries from 8.1.0 down
 are Monolith's own, kept unchanged as the history of the code Parallax started from.
 
+## 0.2.1
+### Parallax
+- foot's (and kitty's) 16 colours follow Vesper's matugen foot layout instead of a mix of One Dark colours and the accent. Slot by slot: black `surface_container_highest`, red `error`, green `secondary`, yellow `tertiary`, blue `primary`, magenta `tertiary_container`, cyan `secondary_container`, white `on_surface_variant`; bright black `outline`, bright red/green/yellow/blue those four roles lightened by 12 (matugen's `lighten: 12`: the lightness in HSL plus 12 points), bright magenta `on_tertiary_container`, bright cyan `on_secondary_container`, bright white `on_surface`. Text is `on_surface` on `surface`, and selections `on_primary_container` on `primary_container`. In light mode the roles are the same, the bright ones are darkened by 12 instead, and colours 1-6 are darkened only as far as they need to read on the background. Open foot windows get the same values.
+- "foot client" and "foot server" (footclient.desktop, foot-server.desktop) are hidden from the launcher, the start menu, the dock's app picker and the Settings app list until you choose otherwise: Settings → Apps lists them with their switch off, and switching one on shows it (the setting `search.hidden` is yours once you change it; "Show all" shows everything). The plain foot entry stays.
+- Tests: `parallax/tools/test_terminal.py` (the exact colours matugen wrote for Vesper, each slot's role, the lighten maths), a unit test for the hidden default.
+
 ## 0.2.0 (23 December 2026)
 ### Parallax
 - The default roundness is 5 px (it was 12): Settings → Appearance → Style & colours → Roundness, and so the corners of the bar, dock, cards and menus on a fresh install. The window corners Umbriel draws are 5 px too (Umbriel's own default is 10): `umbriel_conf.py` writes it into `~/.config/umbriel/config.toml` unless your own config or Settings says another. A value you saved stays.

@@ -175,10 +175,72 @@ PALETTE = {"mode": "dark", "colors": {k: {"default": {"color": c}} for k, c in {
     "primary_container": "#443f77", "on_primary_container": "#e4dfff", "tertiary": "#eab9d3", "outline": "#928f99",
     "outline_variant": "#47464f", "surface_container": "#1f1f25", "surface_container_highest": "#35343a", "surface_container_low": "#1b1b20",
     "surface_container_lowest": "#0e0e13", "surface_container_high": "#292a2f", "secondary_container": "#474459", "on_secondary_container": "#e4dff9",
-    "error": "#ffb4ab", "on_error": "#690005", "secondary": "#c9c4dd", "tertiary_container": "#5d3c52"}.items()}}
+    "on_tertiary_container": "#ffd8ec", "error": "#ffb4ab", "on_error": "#690005", "secondary": "#c9c4dd", "tertiary_container": "#5d3c52"}.items()}}
 
 
 PALETTE_C = {k: v["default"]["color"] for k, v in PALETTE["colors"].items()}
+
+
+# Vesper's matugen foot template (foreground=on_surface ... bright7=on_surface), run by matugen 4.2.0
+# (scheme-neutral from #cc5233, dark) for the roles below: its output was ~/.config/foot/vesper-colors.ini
+VESPER = {"surface": "#161312", "on_surface": "#e9e1df", "on_surface_variant": "#ccc5c3", "surface_container_highest": "#383433",
+          "outline": "#968f8e", "error": "#ffb4ab", "secondary": "#d8c2bd", "tertiary": "#e7bdb3", "primary": "#e0bfb8",
+          "tertiary_container": "#5d4038", "secondary_container": "#534340", "on_tertiary_container": "#ffdad2",
+          "on_secondary_container": "#f5ddd8", "primary_container": "#58413c", "on_primary_container": "#fddbd3",
+          "on_primary": "#3f2a26", "outline_variant": "#534340", "surface_container": "#1f1b1a", "tertiary_fixed": "#ffdad2"}
+
+
+class VesperLayout(unittest.TestCase):
+    """the terminal's colours are Vesper's foot layout: the same role in every slot, matugen's lighten"""
+
+    m = load("app_colours_vesper", APP_COLOURS)
+
+    def test_dark_is_exactly_what_matugen_wrote_for_vesper(self):
+        bg, fg, norm, bright = self.m.terminal_colours(VESPER, "dark")
+        values = dict(self.m.foot_values(VESPER, bg, fg, norm, bright))
+        want = {"foreground": "e9e1df", "background": "161312",
+                "regular0": "383433", "regular1": "ffb4ab", "regular2": "d8c2bd", "regular3": "e7bdb3", "regular4": "e0bfb8",
+                "regular5": "5d4038", "regular6": "534340", "regular7": "ccc5c3",
+                "bright0": "968f8e", "bright1": "ffebe8", "bright2": "efe6e3", "bright3": "f6e5e2", "bright4": "f3e5e3",
+                "bright5": "ffdad2", "bright6": "f5ddd8", "bright7": "e9e1df",
+                "selection-foreground": "fddbd3", "selection-background": "58413c"}
+        for k, v in want.items():
+            self.assertEqual(values[k], v, k)
+
+    def test_every_slot_has_its_role(self):
+        # (each role a distinct colour, so a slot cannot be filled from the wrong one unnoticed)
+        c = {k: "#%02x%02x%02x" % (i * 7 + 20, i * 3 + 40, i * 5 + 60) for i, k in enumerate(VESPER)}
+        c["surface"] = "#101010"
+        _, _, norm, bright = self.m.terminal_colours(c, "dark")
+        self.assertEqual(norm, [c[k] for k in ("surface_container_highest", "error", "secondary", "tertiary", "primary",
+                                               "tertiary_container", "secondary_container", "on_surface_variant")])
+        self.assertEqual([bright[0], bright[5], bright[6], bright[7]], [c["outline"], c["on_tertiary_container"], c["on_secondary_container"], c["on_surface"]])
+        self.assertEqual(bright[1:5], [self.m.hsl_lighten(c[k], 12) for k in ("error", "secondary", "tertiary", "primary")])
+
+    def test_lighten_is_matugens_hsl_lightness_plus_12_points(self):
+        # (values matugen printed for `| lighten: 12`)
+        for a, b in (("#ffb4ab", "#ffebe8"), ("#d8c2bd", "#efe6e3"), ("#e7bdb3", "#f6e5e2"), ("#e0bfb8", "#f3e5e3"),
+                     ("#d4e6e6", "#fbfdfd"), ("#301400", "#6d2e00")):
+            self.assertEqual(self.m.hsl_lighten(a, 12), b)
+        self.assertEqual(self.m.hsl_lighten("#ffffff", 12), "#ffffff")
+        self.assertEqual(self.m.hsl_lighten("#808080", 12), "#9f9f9f")
+        # (grey stays grey, limited at white; darkening is the same maths the other way)
+        self.assertEqual(self.m.hsl_lighten("#f5f5f5", 12), "#ffffff")
+        self.assertEqual(self.m.hsl_lighten("#ffebe8", -12), "#ffb6ab")
+        self.assertEqual(self.m.hsl_lighten("#101010", -12), "#000000")
+
+    def test_light_keeps_the_roles_and_stays_readable(self):
+        light = {"surface": "#fff8f6", "on_surface": "#231918", "on_surface_variant": "#534340", "surface_container_highest": "#f1dfdb",
+                 "outline": "#857370", "error": "#ba1a1a", "secondary": "#77574f", "tertiary": "#6f5c2e", "primary": "#8c4a3f",
+                 "tertiary_container": "#fadfa6", "secondary_container": "#ffdad2", "on_tertiary_container": "#261900",
+                 "on_secondary_container": "#2c150f"}
+        bg, fg, norm, bright = self.m.terminal_colours(light, "light")
+        self.assertEqual((norm[0], norm[7], bright[0], bright[7]), (light["surface_container_highest"], light["on_surface_variant"], light["outline"], light["on_surface"]))
+        self.assertEqual((bright[5], bright[6]), (light["on_tertiary_container"], light["on_secondary_container"]))
+        for col in norm[1:7] + bright[1:7]:
+            self.assertGreaterEqual((self.m.luminance(bg) + 0.05) / (self.m.luminance(col) + 0.05), 4.5, col)
+        # (roles that read already are not changed)
+        self.assertEqual(norm[1], light["error"])
 
 
 class AppColours(unittest.TestCase):

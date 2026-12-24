@@ -75,7 +75,7 @@ colours into `~/.config/foot/colors.ini` (Settings → Appearance → Other apps
 default; a foot.ini of your own just gets one `include=` line at its top). foot never reads its config
 again while it runs, so new windows read the file and the windows already open are recoloured with the
 terminal's colour escape sequences (the way pywal does it). A `foot --server` reads its config once, when
-it starts: restart it for new windows to get new colours. kitty's colours are a separate row, off by
+it starts: restart it for new windows to get new colours. The 16 colours are Vesper's foot layout (matugen's roles: red is `error`, green `secondary`, yellow `tertiary`, blue `primary`, bright ones lightened 12 points in HSL, as matugen's `lighten: 12` does; light mode keeps the roles but darkens them until they read). kitty's colours are a separate row, off by
 default, shown where kitty is installed.
 
 The same page has **ShellTint**, off by default: it writes the palette that

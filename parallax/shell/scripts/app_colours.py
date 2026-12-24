@@ -98,24 +98,52 @@ def readable(col, bg, ratio=4.5):
     return out
 
 
-def terminal_colours(c, mode):
-    """the terminal's background, text and 16 colours, tinted towards the palette and readable on
-    its background: (bg, fg, the 8 normal, the 8 bright)"""
-    bg, fg = c["surface"], c["on_surface"]
-    base = ["#000000", "#e06c75", "#98c379", "#e5c07b", "#61afef", "#c678dd", "#56b6c2", "#dcdfe4"]
-    norm = [mix(b, c["primary"], 0.25) for b in base]
-    norm[0], norm[7] = c.get("surface_container_highest", bg), c.get("on_surface_variant", fg)
-    bright = [mix(x, "#ffffff" if mode == "dark" else "#000000", 0.2) for x in norm]
-    bright[0] = c.get("outline", bright[0])
-    # white and bright white: near the text colour, and the text colour itself (a muted role made
-    # them grey, so anything printed in white, like fastfetch in its own colours, came out grey).
-    # (a light theme keeps them grey: white text wouldn't show on its background)
-    if mode == "dark":
-        norm[7] = mix(c.get("on_surface_variant", fg), fg, 0.65)
-        bright[7] = fg
+def hsl_lighten(col, amount=12):
+    """matugen's `lighten: 12` filter, as matugen 4 does it: the colour in HSL, the lightness
+    raised by `amount` percentage points (limited to 100%), the hue and saturation as they were;
+    a negative amount darkens. Rounded half up to 8 bits. (Checked against matugen on thousands of
+    palette colours: equal but for a rounding tie now and then, one step in one channel.)"""
+    r, g, b = [int(col[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+    hi, lo = max(r, g, b), min(r, g, b)
+    d, l = hi - lo, (hi + lo) / 2
+    if d == 0:
+        h = s = 0.0
     else:
-        # (the colours are made for dark terminals: on a light one they came out pale, a green
-        # prompt at 2.3:1; each is darkened just until it reads)
+        s = d / (hi + lo if l <= 0.5 else 2 - hi - lo)
+        h = ((g - b) / d) % 6 if hi == r else (b - r) / d + 2 if hi == g else (r - g) / d + 4
+    l = min(1.0, max(0.0, l + amount / 100))
+    if s == 0:
+        out = [l, l, l]
+    else:
+        t2 = l * (1 + s) if l < 0.5 else l + s - l * s
+        t1 = 2 * l - t2
+
+        def chan(t):
+            t %= 1.0
+            if t * 6 < 1:
+                return t1 + (t2 - t1) * 6 * t
+            if t * 2 < 1:
+                return t2
+            if t * 3 < 2:
+                return t1 + (t2 - t1) * (2 / 3 - t) * 6
+            return t1
+        out = [chan(h / 6 + 1 / 3), chan(h / 6), chan(h / 6 - 1 / 3)]
+    return "#%02x%02x%02x" % tuple(min(255, max(0, int(x * 255 + 0.5 + 1e-9))) for x in out)
+
+
+def terminal_colours(c, mode):
+    """the terminal's background, text and 16 colours, from the palette's roles as Vesper's matugen
+    foot template had them (the same role in each slot): (bg, fg, the 8 normal, the 8 bright).
+    Dark: exactly that template, `lighten: 12` and all. Light: the same roles, the four bright
+    colours darkened by 12 instead (lightening would fade them into the paper) and the ANSI
+    colours 1-6 darkened just until they read on the background"""
+    bg, fg = c["surface"], c["on_surface"]
+    norm = [c["surface_container_highest"], c["error"], c["secondary"], c["tertiary"], c["primary"],
+            c["tertiary_container"], c["secondary_container"], c["on_surface_variant"]]
+    step = 12 if mode == "dark" else -12
+    bright = [c["outline"]] + [hsl_lighten(c[k], step) for k in ("error", "secondary", "tertiary", "primary")] \
+        + [c["on_tertiary_container"], c["on_secondary_container"], c["on_surface"]]
+    if mode != "dark":
         for i in range(1, 7):
             norm[i], bright[i] = readable(norm[i], bg), readable(bright[i], bg)
     return bg, fg, norm, bright
