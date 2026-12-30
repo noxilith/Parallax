@@ -77,7 +77,7 @@ jobs:
           set -x
           umbriel --version
           noctalia --version
-          for b in /opt/parallax/bin/umbriel /opt/parallax/bin/noctalia /opt/parallax/libexec/noctalia/noctalia-pam-helper; do
+          for b in /opt/parallax/bin/umbriel /opt/parallax/bin/noctalia /opt/parallax/libexec/noctalia/noctalia-pam-helper /opt/parallax/bin/noctalia-greeter /opt/parallax/bin/noctalia-greeter-compositor; do
             if ldd "$b" | grep 'not found'; then echo "missing libraries for $b"; exit 1; fi
           done
           ldd /opt/parallax/bin/umbriel | grep -E 'wlroots|libinput|xkbcommon|libwayland-server|libdrm|display-info'

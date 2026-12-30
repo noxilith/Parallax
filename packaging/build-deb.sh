@@ -94,6 +94,11 @@ meson setup "$WORK/build-noctalia" "$ROOT/noctalia" --prefix="$PREFIX" --libdir=
 ninja -C "$WORK/build-noctalia" -j"$JOBS"
 DESTDIR="$STAGE" meson install -C "$WORK/build-noctalia" --no-rebuild
 
+meson setup "$WORK/build-greeter" "$ROOT/noctalia-greeter" --prefix="$PREFIX" --libdir=lib --buildtype=release \
+    -Db_lto=false
+ninja -C "$WORK/build-greeter" -j"$JOBS"
+DESTDIR="$STAGE" meson install -C "$WORK/build-greeter" --no-rebuild
+
 # bundled runtime libraries (the dependencies above; development files stay out of the package)
 mkdir -p "$STAGE$PREFIX/lib"
 cp -a "$PREFIX"/lib/*.so* "$STAGE$PREFIX/lib/"
@@ -122,6 +127,7 @@ install -D -m 0644 "$ROOT/noctalia/lib/third_party/wuffs/LICENSE-APACHE" "$STAGE
 for f in "$ROOT"/noctalia/lib/assets/fonts/*-license.txt; do
     install -D -m 0644 "$f" "$STAGE/usr/share/doc/parallax/licenses/icons/$(basename "$f")"
 done
+install -D -m 0644 "$ROOT/noctalia-greeter/LICENSE" "$STAGE/usr/share/doc/parallax/licenses/noctalia-greeter/LICENSE"
 install -D -m 0644 "$ROOT/LICENSE" "$STAGE/usr/share/doc/parallax/licenses/parallax/LICENSE"
 install -D -m 0644 "$ROOT/KEYBINDS.md" "$STAGE/usr/share/doc/parallax/KEYBINDS.md"
 
@@ -129,6 +135,20 @@ install -D -m 0644 "$ROOT/KEYBINDS.md" "$STAGE/usr/share/doc/parallax/KEYBINDS.m
 mkdir -p "$STAGE/usr/bin"
 ln -s "$PREFIX/bin/umbriel" "$STAGE/usr/bin/umbriel"
 ln -s "$PREFIX/bin/noctalia" "$STAGE/usr/bin/noctalia"
+# login screen (greetd command: /usr/bin/noctalia-greeter-session) and the files the system looks up outside /opt
+for b in noctalia-greeter noctalia-greeter-session noctalia-greeter-apply-appearance noctalia-greeter-print-greetd-config; do
+    [ -e "$STAGE$PREFIX/bin/$b" ] && ln -s "$PREFIX/bin/$b" "$STAGE/usr/bin/$b"
+done
+for f in "$STAGE$PREFIX"/share/polkit-1/actions/*; do
+    [ -e "$f" ] || continue
+    mkdir -p "$STAGE/usr/share/polkit-1/actions"
+    ln -s "$PREFIX/share/polkit-1/actions/$(basename "$f")" "$STAGE/usr/share/polkit-1/actions/$(basename "$f")"
+done
+for f in "$STAGE$PREFIX"/lib/tmpfiles.d/*; do
+    [ -e "$f" ] || continue
+    mkdir -p "$STAGE/usr/lib/tmpfiles.d"
+    ln -s "$PREFIX/lib/tmpfiles.d/$(basename "$f")" "$STAGE/usr/lib/tmpfiles.d/$(basename "$f")"
+done
 if [ -f "$STAGE$PREFIX/share/applications/dev.noctalia.Noctalia.desktop" ]; then
     mkdir -p "$STAGE/usr/share/applications"
     for d in "$STAGE$PREFIX"/share/applications/*.desktop; do
@@ -177,7 +197,7 @@ cat "$WORK/shlibdeps.log" || true
 echo "shlibs: $shl"
 
 depends="$shl, xkb-data, fontconfig, default-dbus-session-bus | dbus-session-bus, libpam-runtime"
-recommends="xwayland, pipewire, pipewire-pulse, wireplumber, foot, polkitd, xdg-desktop-portal, xdg-desktop-portal-gtk, xdg-desktop-portal-wlr, fonts-dejavu-core, fonts-noto-color-emoji, adwaita-icon-theme, librsvg2-common, libgl1-mesa-dri, libheif1, git, upower, power-profiles-daemon, sound-theme-freedesktop, gnome-keyring, dbus-user-session, wl-clipboard"
+recommends="greetd, xwayland, pipewire, pipewire-pulse, wireplumber, foot, polkitd, xdg-desktop-portal, xdg-desktop-portal-gtk, xdg-desktop-portal-wlr, fonts-dejavu-core, fonts-noto-color-emoji, adwaita-icon-theme, librsvg2-common, libgl1-mesa-dri, libheif1, git, upower, power-profiles-daemon, sound-theme-freedesktop, gnome-keyring, dbus-user-session, wl-clipboard"
 
 mkdir -p "$STAGE/DEBIAN"
 isize=$(du -sk "$STAGE" | cut -f1)
@@ -196,7 +216,8 @@ Description: Parallax desktop: Umbriel Wayland compositor and Noctalia shell
  Parallax is the desktop of SingularitySYS: the Umbriel Wayland compositor
  (built on wlroots) and the Noctalia desktop shell (bar, launcher, control
  center, notifications, lock screen), with a floating window layout and
- compositor settings in the shell. Both are forks of work by the Noctalia
+ compositor settings in the shell, and the Noctalia Greeter login screen for
+ greetd (noctalia-greeter-session). All three are forks of work by the Noctalia
  project (MIT licence).
  .
  Installs to /opt/parallax together with the newer libraries it needs
