@@ -6,22 +6,24 @@ shell, both forks of the work of the Noctalia project.
 | Part | What it is | Upstream | Directory |
 | --- | --- | --- | --- |
 | **Umbriel** | Wayland compositor (C++23, wlroots) | [noctalia-dev/umbriel](https://github.com/noctalia-dev/umbriel) | [`umbriel/`](umbriel) |
+| **Noctalia Greeter** | greetd login screen, syncs wallpaper and palette from Noctalia | [noctalia-dev/noctalia-greeter](https://github.com/noctalia-dev/noctalia-greeter) | [`noctalia-greeter/`](noctalia-greeter) |
 | **Noctalia** | Desktop shell: bar, launcher, control center, settings | [noctalia-dev/noctalia](https://github.com/noctalia-dev/noctalia) | [`noctalia/`](noctalia) |
 
 ## Credit
 
-**Parallax would not exist without Noctalia and Umbriel.** Almost all of the code in this repository is theirs. They are
+**Parallax would not exist without Noctalia, Umbriel and Noctalia Greeter.** Almost all of the code in this repository is theirs. They are
 written and maintained by the [Noctalia](https://github.com/noctalia-dev) authors and contributors, and are released
 under the MIT licence. Thank you.
 
 - Noctalia: <https://github.com/noctalia-dev/noctalia> ·  docs: <https://docs.noctalia.dev>
 - Umbriel: <https://github.com/noctalia-dev/umbriel>
+- Noctalia Greeter: <https://github.com/noctalia-dev/noctalia-greeter>
 
 Parallax is maintained by [noxilith](https://github.com/noxilith), built with the help of Claude (Anthropic), an AI
 assistant that wrote and tested much of the SingularitySYS-specific work described below.
 
-This repository is a snapshot of local forks taken from upstream `umbriel` at `e1c3208e` and `noctalia` v5.8.0
-(`1da7c408f`), with the changes listed below. If you want the real thing, or the latest upstream fixes, go to the
+This repository is a snapshot of local forks taken from upstream `umbriel` at `e1c3208e`, `noctalia` v5.8.0
+(`1da7c408f`) and `noctalia-greeter` at `a04fae5` (unmodified), with the changes listed below. If you want the real thing, or the latest upstream fixes, go to the
 projects above. Each directory keeps its upstream `LICENSE`, `README.md`, `CREDITS.md` and docs.
 
 ## What differs from upstream
