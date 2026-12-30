@@ -297,7 +297,7 @@ numlock_toggle = true
 "Mod" = "spawn noctalia msg panel-toggle control-center"
 "Mod+Space" = { action = "spawn noctalia msg panel-toggle launcher", repeat = false }
 "Mod+Q" = { action = "window-close", repeat = false }
-"Mod+L" = { action = "session-lock", repeat = false }
+"Mod+L" = { action = "spawn noctalia msg session lock", repeat = false }
 "Mod+Escape" = "session-quit"
 "Mod+Shift+Escape" = { action = "shortcuts-inhibit-toggle", allow_when_inhibited = true, repeat = false }
 
