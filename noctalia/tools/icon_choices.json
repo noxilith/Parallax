@@ -1,0 +1,1948 @@
+{
+ "access-point": {
+  "set": "ic",
+  "icon": "outline-sensors"
+ },
+ "activity": {
+  "set": "ic",
+  "icon": "outline-show-chart"
+ },
+ "activity-heartbeat": {
+  "set": "ic",
+  "icon": "outline-monitor-heart"
+ },
+ "ad": {
+  "set": "tabler",
+  "icon": "ad",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "add": {
+  "set": "ic",
+  "icon": "outline-add",
+  "alias_of": "plus"
+ },
+ "adjustments": {
+  "set": "ic",
+  "icon": "outline-tune"
+ },
+ "adjustments-horizontal": {
+  "set": "ic",
+  "icon": "outline-tune"
+ },
+ "album": {
+  "set": "tabler",
+  "icon": "album",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "alert-triangle": {
+  "set": "ic",
+  "icon": "outline-warning-amber"
+ },
+ "alpha": {
+  "set": "tabler",
+  "icon": "alpha",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "alt": {
+  "set": "tabler",
+  "icon": "alt",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "anchor": {
+  "set": "ic",
+  "icon": "outline-anchor"
+ },
+ "antenna-bars-5": {
+  "set": "ic",
+  "icon": "outline-signal-cellular-alt"
+ },
+ "app-window": {
+  "set": "ic",
+  "icon": "outline-web-asset"
+ },
+ "apple": {
+  "set": "tabler",
+  "icon": "apple",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "apps": {
+  "set": "tabler",
+  "icon": "apps",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "arrow-back-up": {
+  "set": "ic",
+  "icon": "outline-undo"
+ },
+ "arrow-big-up": {
+  "set": "tabler",
+  "icon": "arrow-big-up",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "arrow-forward-up": {
+  "set": "ic",
+  "icon": "outline-redo"
+ },
+ "arrow-up-right": {
+  "set": "ic",
+  "icon": "outline-north-east"
+ },
+ "arrows-exchange": {
+  "set": "ic",
+  "icon": "outline-swap-horiz"
+ },
+ "arrows-horizontal": {
+  "set": "ic",
+  "icon": "outline-swap-horiz"
+ },
+ "arrows-move": {
+  "set": "ic",
+  "icon": "outline-open-with"
+ },
+ "arrows-random": {
+  "set": "ic",
+  "icon": "outline-shuffle"
+ },
+ "at": {
+  "set": "ic",
+  "icon": "outline-alternate-email"
+ },
+ "automation": {
+  "set": "tabler",
+  "icon": "automation",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "background": {
+  "set": "tabler",
+  "icon": "background",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "badge": {
+  "set": "tabler",
+  "icon": "badge",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "balanced": {
+  "set": "ic",
+  "icon": "outline-balance",
+  "alias_of": "scale"
+ },
+ "ball-football": {
+  "set": "ic",
+  "icon": "outline-sports-soccer"
+ },
+ "baseline": {
+  "set": "tabler",
+  "icon": "baseline",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "battery": {
+  "set": "ph",
+  "icon": "battery-empty",
+  "reason": "Material battery icons are vertical; Tabler/UI use horizontal batteries"
+ },
+ "battery-0": {
+  "set": "ph",
+  "icon": "battery-empty",
+  "reason": "Material battery icons are vertical; Tabler/UI use horizontal batteries",
+  "alias_of": "battery"
+ },
+ "battery-1": {
+  "set": "ph",
+  "icon": "battery-low",
+  "reason": "Material battery icons are vertical; Tabler/UI use horizontal batteries"
+ },
+ "battery-2": {
+  "set": "ph",
+  "icon": "battery-medium",
+  "reason": "Material battery icons are vertical; Tabler/UI use horizontal batteries"
+ },
+ "battery-3": {
+  "set": "ph",
+  "icon": "battery-high",
+  "reason": "Material battery icons are vertical; Tabler/UI use horizontal batteries"
+ },
+ "battery-4": {
+  "set": "ph",
+  "icon": "battery-full",
+  "reason": "Material battery icons are vertical; Tabler/UI use horizontal batteries"
+ },
+ "battery-charging": {
+  "set": "ph",
+  "icon": "battery-charging",
+  "reason": "Material battery icons are vertical; Tabler/UI use horizontal batteries"
+ },
+ "battery-charging-2": {
+  "set": "ph",
+  "icon": "battery-plus",
+  "reason": "Material battery icons are vertical; Tabler/UI use horizontal batteries"
+ },
+ "battery-exclamation": {
+  "set": "ph",
+  "icon": "battery-warning",
+  "reason": "Material battery icons are vertical; Tabler/UI use horizontal batteries"
+ },
+ "battery-plugged": {
+  "set": "ph",
+  "icon": "battery-plus",
+  "reason": "Material battery icons are vertical; Tabler/UI use horizontal batteries",
+  "alias_of": "battery-charging-2"
+ },
+ "bell": {
+  "set": "ic",
+  "icon": "outline-notifications"
+ },
+ "bell-off": {
+  "set": "ic",
+  "icon": "outline-notifications-off"
+ },
+ "binary": {
+  "set": "tabler",
+  "icon": "binary",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "blob-filled": {
+  "set": "tabler",
+  "icon": "blob-filled",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "bluetooth": {
+  "set": "ic",
+  "icon": "outline-bluetooth"
+ },
+ "bluetooth-connected": {
+  "set": "ic",
+  "icon": "outline-bluetooth-connected"
+ },
+ "bluetooth-device-earbuds": {
+  "set": "tabler",
+  "icon": "device-airpods",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler",
+  "alias_of": "device-airpods"
+ },
+ "bluetooth-device-gamepad": {
+  "set": "ic",
+  "icon": "outline-sports-esports",
+  "alias_of": "device-gamepad-2"
+ },
+ "bluetooth-device-generic": {
+  "set": "ic",
+  "icon": "outline-bluetooth",
+  "alias_of": "bluetooth"
+ },
+ "bluetooth-device-headphones": {
+  "set": "ic",
+  "icon": "outline-headphones",
+  "alias_of": "headphones"
+ },
+ "bluetooth-device-headset": {
+  "set": "ic",
+  "icon": "outline-headset",
+  "alias_of": "headset"
+ },
+ "bluetooth-device-keyboard": {
+  "set": "ic",
+  "icon": "outline-bluetooth",
+  "alias_of": "bluetooth"
+ },
+ "bluetooth-device-microphone": {
+  "set": "ic",
+  "icon": "outline-mic",
+  "alias_of": "microphone"
+ },
+ "bluetooth-device-mouse": {
+  "set": "ic",
+  "icon": "outline-mouse",
+  "alias_of": "mouse-2"
+ },
+ "bluetooth-device-phone": {
+  "set": "ic",
+  "icon": "outline-smartphone",
+  "alias_of": "device-mobile"
+ },
+ "bluetooth-device-speaker": {
+  "set": "ic",
+  "icon": "outline-speaker",
+  "alias_of": "device-speaker"
+ },
+ "bluetooth-device-tv": {
+  "set": "ic",
+  "icon": "outline-tv",
+  "alias_of": "device-tv"
+ },
+ "bluetooth-device-watch": {
+  "set": "ic",
+  "icon": "outline-watch",
+  "alias_of": "device-watch"
+ },
+ "bluetooth-off": {
+  "set": "ic",
+  "icon": "outline-bluetooth-disabled"
+ },
+ "blur": {
+  "set": "tabler",
+  "icon": "blur",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "bold": {
+  "set": "tabler",
+  "icon": "bold",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "bolt": {
+  "set": "ic",
+  "icon": "outline-bolt"
+ },
+ "bolt-filled": {
+  "set": "ic",
+  "icon": "baseline-bolt"
+ },
+ "border-corner-pill": {
+  "set": "tabler",
+  "icon": "border-corner-pill",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "box": {
+  "set": "tabler",
+  "icon": "box",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "brand-apple": {
+  "set": "tabler",
+  "icon": "brand-apple",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "brand-git": {
+  "set": "tabler",
+  "icon": "brand-git",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "brand-google": {
+  "set": "tabler",
+  "icon": "brand-google",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "briefcase": {
+  "set": "ic",
+  "icon": "outline-work"
+ },
+ "brightness": {
+  "set": "ic",
+  "icon": "outline-brightness-medium"
+ },
+ "brightness-down": {
+  "set": "ic",
+  "icon": "outline-brightness-low"
+ },
+ "brightness-high": {
+  "set": "ic",
+  "icon": "baseline-brightness-high",
+  "alias_of": "brightness-up-filled"
+ },
+ "brightness-low": {
+  "set": "ic",
+  "icon": "baseline-brightness-low",
+  "alias_of": "brightness-down-filled"
+ },
+ "brightness-up": {
+  "set": "ic",
+  "icon": "outline-brightness-high"
+ },
+ "brush": {
+  "set": "ic",
+  "icon": "outline-brush"
+ },
+ "bucket": {
+  "set": "tabler",
+  "icon": "bucket",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "bucket-droplet": {
+  "set": "tabler",
+  "icon": "bucket-droplet",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "bucket-off": {
+  "set": "tabler",
+  "icon": "bucket-off",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "bug": {
+  "set": "ic",
+  "icon": "outline-bug-report"
+ },
+ "busy": {
+  "set": "ic",
+  "icon": "outline-hourglass-empty",
+  "alias_of": "hourglass-empty"
+ },
+ "caffeine-off": {
+  "set": "ic",
+  "icon": "outline-coffee",
+  "alias_of": "mug"
+ },
+ "caffeine-on": {
+  "set": "ic",
+  "icon": "baseline-coffee",
+  "alias_of": "mug-filled"
+ },
+ "calculator": {
+  "set": "ic",
+  "icon": "outline-calculate"
+ },
+ "calendar": {
+  "set": "ic",
+  "icon": "outline-calendar-today"
+ },
+ "calendar-cog": {
+  "set": "tabler",
+  "icon": "calendar-cog",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "calendar-event": {
+  "set": "ic",
+  "icon": "outline-event"
+ },
+ "calendar-off": {
+  "set": "ic",
+  "icon": "outline-event-busy"
+ },
+ "camera": {
+  "set": "ic",
+  "icon": "outline-photo-camera"
+ },
+ "camera-off": {
+  "set": "ic",
+  "icon": "outline-no-photography"
+ },
+ "cancel": {
+  "set": "ic",
+  "icon": "outline-cancel"
+ },
+ "capslock": {
+  "set": "ic",
+  "icon": "outline-keyboard",
+  "alias_of": "keyboard"
+ },
+ "capsule": {
+  "set": "tabler",
+  "icon": "capsule",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "capture": {
+  "set": "tabler",
+  "icon": "capture",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "cast": {
+  "set": "ic",
+  "icon": "outline-cast"
+ },
+ "category": {
+  "set": "ic",
+  "icon": "outline-category"
+ },
+ "cell-signal-1": {
+  "set": "tabler",
+  "icon": "cell-signal-1",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "cell-signal-2": {
+  "set": "tabler",
+  "icon": "cell-signal-2",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "cell-signal-3": {
+  "set": "tabler",
+  "icon": "cell-signal-3",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "cell-signal-4": {
+  "set": "tabler",
+  "icon": "cell-signal-4",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "cell-signal-5": {
+  "set": "tabler",
+  "icon": "cell-signal-5",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "cell-signal-off": {
+  "set": "tabler",
+  "icon": "cell-signal-off",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "chart-bar": {
+  "set": "ic",
+  "icon": "outline-bar-chart"
+ },
+ "chart-bar-off": {
+  "set": "tabler",
+  "icon": "chart-bar-off",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "check": {
+  "set": "ic",
+  "icon": "outline-check"
+ },
+ "checkbox": {
+  "set": "ic",
+  "icon": "outline-check-box"
+ },
+ "chevron-down": {
+  "set": "ic",
+  "icon": "outline-expand-more"
+ },
+ "chevron-left": {
+  "set": "ic",
+  "icon": "outline-chevron-left"
+ },
+ "chevron-right": {
+  "set": "ic",
+  "icon": "outline-chevron-right"
+ },
+ "chevron-up": {
+  "set": "ic",
+  "icon": "outline-expand-less"
+ },
+ "circle": {
+  "set": "ic",
+  "icon": "outline-circle"
+ },
+ "circle-dot": {
+  "set": "tabler",
+  "icon": "circle-dot",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "circle-filled": {
+  "set": "ic",
+  "icon": "baseline-circle"
+ },
+ "circuit-pushbutton": {
+  "set": "tabler",
+  "icon": "circuit-pushbutton",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "clipboard": {
+  "set": "ic",
+  "icon": "outline-content-paste"
+ },
+ "clipboard-copy": {
+  "set": "ic",
+  "icon": "outline-content-paste-go"
+ },
+ "clipboard-text": {
+  "set": "ic",
+  "icon": "outline-assignment"
+ },
+ "clock": {
+  "set": "ic",
+  "icon": "outline-schedule"
+ },
+ "close": {
+  "set": "ic",
+  "icon": "outline-close",
+  "alias_of": "x"
+ },
+ "cloud": {
+  "set": "ic",
+  "icon": "outline-cloud"
+ },
+ "code": {
+  "set": "ic",
+  "icon": "outline-code"
+ },
+ "color-picker": {
+  "set": "ic",
+  "icon": "outline-colorize"
+ },
+ "color-swatch": {
+  "set": "ic",
+  "icon": "outline-color-lens"
+ },
+ "command": {
+  "set": "ic",
+  "icon": "outline-keyboard-command-key"
+ },
+ "container": {
+  "set": "tabler",
+  "icon": "container",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "cookie": {
+  "set": "ic",
+  "icon": "outline-cookie"
+ },
+ "copy": {
+  "set": "ic",
+  "icon": "outline-content-copy"
+ },
+ "copy-plus": {
+  "set": "ic",
+  "icon": "outline-library-add"
+ },
+ "cpu": {
+  "set": "ic",
+  "icon": "outline-memory"
+ },
+ "cpu-intensive": {
+  "set": "ic",
+  "icon": "outline-report",
+  "alias_of": "alert-octagon"
+ },
+ "cpu-temperature": {
+  "set": "ic",
+  "icon": "outline-local-fire-department",
+  "alias_of": "flame"
+ },
+ "cpu-usage": {
+  "set": "tabler",
+  "icon": "brand-speedtest",
+  "reason": "no clearly better open-licence equivalent; kept Tabler",
+  "alias_of": "brand-speedtest"
+ },
+ "crop": {
+  "set": "ic",
+  "icon": "outline-crop"
+ },
+ "crop-3-2": {
+  "set": "tabler",
+  "icon": "crop-3-2",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "device-desktop": {
+  "set": "ic",
+  "icon": "outline-desktop-windows"
+ },
+ "device-floppy": {
+  "set": "ic",
+  "icon": "outline-save"
+ },
+ "device-gamepad-2": {
+  "set": "ic",
+  "icon": "outline-sports-esports"
+ },
+ "device-laptop": {
+  "set": "ic",
+  "icon": "outline-laptop"
+ },
+ "device-mobile": {
+  "set": "ic",
+  "icon": "outline-smartphone"
+ },
+ "device-speaker": {
+  "set": "ic",
+  "icon": "outline-speaker"
+ },
+ "diamond": {
+  "set": "ic",
+  "icon": "outline-diamond"
+ },
+ "direction": {
+  "set": "tabler",
+  "icon": "direction",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "disabled": {
+  "set": "ic",
+  "icon": "outline-accessible"
+ },
+ "disc": {
+  "set": "ic",
+  "icon": "outline-album"
+ },
+ "dots": {
+  "set": "ic",
+  "icon": "outline-more-horiz"
+ },
+ "download": {
+  "set": "ic",
+  "icon": "outline-download"
+ },
+ "download-speed": {
+  "set": "ic",
+  "icon": "outline-download",
+  "alias_of": "download"
+ },
+ "edit": {
+  "set": "ic",
+  "icon": "outline-edit"
+ },
+ "eraser": {
+  "set": "tabler",
+  "icon": "eraser",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "ethernet": {
+  "set": "tabler",
+  "icon": "ethernet",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "ethernet-off": {
+  "set": "tabler",
+  "icon": "ethernet-off",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "external-link": {
+  "set": "ic",
+  "icon": "outline-open-in-new"
+ },
+ "eye": {
+  "set": "ic",
+  "icon": "outline-visibility"
+ },
+ "eye-off": {
+  "set": "ic",
+  "icon": "outline-visibility-off"
+ },
+ "file": {
+  "set": "ic",
+  "icon": "outline-insert-drive-file"
+ },
+ "file-text": {
+  "set": "ic",
+  "icon": "outline-description"
+ },
+ "files": {
+  "set": "ic",
+  "icon": "outline-file-copy"
+ },
+ "filter": {
+  "set": "ic",
+  "icon": "outline-filter-alt"
+ },
+ "fingerprint": {
+  "set": "ic",
+  "icon": "outline-fingerprint"
+ },
+ "fish": {
+  "set": "tabler",
+  "icon": "fish",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "flag": {
+  "set": "ic",
+  "icon": "outline-flag"
+ },
+ "flask": {
+  "set": "ic",
+  "icon": "outline-science"
+ },
+ "flip-horizontal": {
+  "set": "tabler",
+  "icon": "flip-horizontal",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "flip-vertical": {
+  "set": "tabler",
+  "icon": "flip-vertical",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "focus": {
+  "set": "tabler",
+  "icon": "focus",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "folder": {
+  "set": "ic",
+  "icon": "outline-folder"
+ },
+ "folder-open": {
+  "set": "ic",
+  "icon": "outline-folder-open"
+ },
+ "function": {
+  "set": "tabler",
+  "icon": "function",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "gauge": {
+  "set": "ic",
+  "icon": "outline-speed"
+ },
+ "ghost": {
+  "set": "tabler",
+  "icon": "ghost",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "glass": {
+  "set": "tabler",
+  "icon": "glass",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "gpu-usage": {
+  "set": "ic",
+  "icon": "outline-desktop-windows",
+  "alias_of": "device-desktop"
+ },
+ "graph": {
+  "set": "tabler",
+  "icon": "graph",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "grid-dots": {
+  "set": "ic",
+  "icon": "outline-apps"
+ },
+ "grip-vertical": {
+  "set": "ic",
+  "icon": "outline-drag-indicator"
+ },
+ "guitar-pick-filled": {
+  "set": "tabler",
+  "icon": "guitar-pick-filled",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "headphones": {
+  "set": "ic",
+  "icon": "outline-headphones"
+ },
+ "headset": {
+  "set": "ic",
+  "icon": "outline-headset"
+ },
+ "heart": {
+  "set": "ic",
+  "icon": "outline-favorite-border"
+ },
+ "help": {
+  "set": "ic",
+  "icon": "outline-help-outline"
+ },
+ "help-circle": {
+  "set": "ic",
+  "icon": "outline-help-outline"
+ },
+ "hibernate": {
+  "set": "ic",
+  "icon": "outline-bedtime",
+  "alias_of": "zzz"
+ },
+ "highlight": {
+  "set": "tabler",
+  "icon": "highlight",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "history": {
+  "set": "ic",
+  "icon": "outline-history"
+ },
+ "home": {
+  "set": "ic",
+  "icon": "outline-home"
+ },
+ "hourglass": {
+  "set": "ic",
+  "icon": "outline-hourglass-empty"
+ },
+ "hourglass-empty": {
+  "set": "ic",
+  "icon": "outline-hourglass-empty"
+ },
+ "hyprland": {
+  "set": "tabler",
+  "icon": "hyprland",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "icons": {
+  "set": "tabler",
+  "icon": "icons",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "id": {
+  "set": "tabler",
+  "icon": "id",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "image": {
+  "set": "ic",
+  "icon": "outline-image",
+  "alias_of": "photo"
+ },
+ "infinity": {
+  "set": "tabler",
+  "icon": "infinity",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "info": {
+  "set": "ic",
+  "icon": "outline-description",
+  "alias_of": "file-description"
+ },
+ "json": {
+  "set": "tabler",
+  "icon": "json",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "key": {
+  "set": "ic",
+  "icon": "outline-key"
+ },
+ "keyboard": {
+  "set": "ic",
+  "icon": "outline-keyboard"
+ },
+ "keyboard-off": {
+  "set": "tabler",
+  "icon": "keyboard-off",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "label": {
+  "set": "ic",
+  "icon": "outline-label"
+ },
+ "lane": {
+  "set": "tabler",
+  "icon": "lane",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "layers-intersect": {
+  "set": "tabler",
+  "icon": "layers-intersect",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "layout": {
+  "set": "tabler",
+  "icon": "layout",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "layout-board": {
+  "set": "tabler",
+  "icon": "layout-board",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "layout-bottombar": {
+  "set": "tabler",
+  "icon": "layout-bottombar",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "layout-bottombar-inactive": {
+  "set": "tabler",
+  "icon": "layout-bottombar-inactive",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "layout-grid": {
+  "set": "ic",
+  "icon": "outline-grid-view"
+ },
+ "leaf": {
+  "set": "ic",
+  "icon": "outline-eco"
+ },
+ "letter-t": {
+  "set": "tabler",
+  "icon": "letter-t",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "license": {
+  "set": "tabler",
+  "icon": "license",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "line": {
+  "set": "tabler",
+  "icon": "line",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "link": {
+  "set": "ic",
+  "icon": "outline-link"
+ },
+ "list": {
+  "set": "ic",
+  "icon": "outline-list"
+ },
+ "list-numbers": {
+  "set": "ic",
+  "icon": "outline-format-list-numbered"
+ },
+ "location": {
+  "set": "ic",
+  "icon": "outline-near-me"
+ },
+ "lock": {
+  "set": "ic",
+  "icon": "outline-lock"
+ },
+ "login": {
+  "set": "ic",
+  "icon": "outline-login"
+ },
+ "logout": {
+  "set": "ic",
+  "icon": "outline-logout"
+ },
+ "map": {
+  "set": "ic",
+  "icon": "outline-map"
+ },
+ "map-pin": {
+  "set": "ic",
+  "icon": "outline-place"
+ },
+ "map-pin-off": {
+  "set": "ic",
+  "icon": "outline-wrong-location"
+ },
+ "markdown": {
+  "set": "tabler",
+  "icon": "markdown",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "math": {
+  "set": "tabler",
+  "icon": "math",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "maximize": {
+  "set": "ic",
+  "icon": "outline-fullscreen"
+ },
+ "media-next": {
+  "set": "ic",
+  "icon": "baseline-skip-next",
+  "alias_of": "player-skip-forward-filled",
+  "scale": 1.15,
+  "reason": "Material media glyphs are smaller than Tabler; scaled 1.15"
+ },
+ "media-pause": {
+  "set": "ic",
+  "icon": "baseline-pause",
+  "alias_of": "player-pause-filled",
+  "scale": 1.15,
+  "reason": "Material media glyphs are smaller than Tabler; scaled 1.15"
+ },
+ "media-play": {
+  "set": "ic",
+  "icon": "baseline-play-arrow",
+  "alias_of": "player-play-filled",
+  "scale": 1.15,
+  "reason": "Material media glyphs are smaller than Tabler; scaled 1.15"
+ },
+ "media-prev": {
+  "set": "ic",
+  "icon": "baseline-skip-previous",
+  "alias_of": "player-skip-back-filled",
+  "scale": 1.15,
+  "reason": "Material media glyphs are smaller than Tabler; scaled 1.15"
+ },
+ "memory": {
+  "set": "ic",
+  "icon": "outline-memory",
+  "alias_of": "cpu"
+ },
+ "menu-2": {
+  "set": "ic",
+  "icon": "outline-menu"
+ },
+ "message": {
+  "set": "ic",
+  "icon": "outline-chat-bubble-outline"
+ },
+ "message-circle": {
+  "set": "ic",
+  "icon": "outline-chat-bubble-outline"
+ },
+ "michelin-star-filled": {
+  "set": "tabler",
+  "icon": "michelin-star-filled",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "microphone": {
+  "set": "ic",
+  "icon": "outline-mic"
+ },
+ "microphone-mute": {
+  "set": "ic",
+  "icon": "outline-mic-off",
+  "alias_of": "microphone-off"
+ },
+ "microphone-off": {
+  "set": "ic",
+  "icon": "outline-mic-off"
+ },
+ "minimize": {
+  "set": "ic",
+  "icon": "outline-fullscreen-exit"
+ },
+ "minus": {
+  "set": "ic",
+  "icon": "outline-remove"
+ },
+ "mood-smile": {
+  "set": "ic",
+  "icon": "outline-sentiment-satisfied"
+ },
+ "mood-smile-beam": {
+  "set": "ph",
+  "icon": "smiley-wink"
+ },
+ "moon": {
+  "set": "ic",
+  "icon": "outline-dark-mode"
+ },
+ "more-vertical": {
+  "set": "ic",
+  "icon": "outline-more-vert",
+  "alias_of": "dots-vertical"
+ },
+ "mountain": {
+  "set": "ic",
+  "icon": "outline-landscape"
+ },
+ "mouse-2": {
+  "set": "ic",
+  "icon": "outline-mouse"
+ },
+ "music-off": {
+  "set": "ic",
+  "icon": "outline-music-off"
+ },
+ "navigation": {
+  "set": "ic",
+  "icon": "outline-navigation"
+ },
+ "network": {
+  "set": "ic",
+  "icon": "outline-hub"
+ },
+ "nightlight-forced": {
+  "set": "ph",
+  "icon": "moon-stars",
+  "alias_of": "moon-stars"
+ },
+ "nightlight-off": {
+  "set": "ic",
+  "icon": "outline-bedtime-off",
+  "alias_of": "moon-off"
+ },
+ "nightlight-on": {
+  "set": "ic",
+  "icon": "outline-dark-mode",
+  "alias_of": "moon"
+ },
+ "niri": {
+  "set": "tabler",
+  "icon": "niri",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "noctalia": {
+  "set": "tabler",
+  "icon": "noctalia",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "notification": {
+  "set": "ic",
+  "icon": "outline-notifications"
+ },
+ "number": {
+  "set": "tabler",
+  "icon": "number",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "numlock": {
+  "set": "ic",
+  "icon": "outline-keyboard",
+  "alias_of": "keyboard"
+ },
+ "official-plugin": {
+  "set": "ic",
+  "icon": "baseline-shield",
+  "alias_of": "shield-filled"
+ },
+ "omega": {
+  "set": "tabler",
+  "icon": "omega",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "package": {
+  "set": "tabler",
+  "icon": "box",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler",
+  "alias_of": "box"
+ },
+ "paint": {
+  "set": "tabler",
+  "icon": "paint",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "palette": {
+  "set": "ic",
+  "icon": "outline-palette"
+ },
+ "password": {
+  "set": "ic",
+  "icon": "outline-password"
+ },
+ "paw": {
+  "set": "tabler",
+  "icon": "paw",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "pencil": {
+  "set": "ic",
+  "icon": "outline-edit"
+ },
+ "pentagon-filled": {
+  "set": "tabler",
+  "icon": "pentagon-filled",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "performance": {
+  "set": "ic",
+  "icon": "outline-speed",
+  "alias_of": "gauge"
+ },
+ "person": {
+  "set": "ic",
+  "icon": "outline-person",
+  "alias_of": "user"
+ },
+ "phone": {
+  "set": "ic",
+  "icon": "outline-phone"
+ },
+ "photo": {
+  "set": "ic",
+  "icon": "outline-image"
+ },
+ "photo-edit": {
+  "set": "ic",
+  "icon": "outline-photo-filter"
+ },
+ "photo-off": {
+  "set": "ic",
+  "icon": "outline-hide-image"
+ },
+ "pick": {
+  "set": "tabler",
+  "icon": "pick",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "pill": {
+  "set": "ic",
+  "icon": "outline-medication"
+ },
+ "pin": {
+  "set": "ic",
+  "icon": "outline-push-pin"
+ },
+ "pin-filled": {
+  "set": "ic",
+  "icon": "baseline-push-pin"
+ },
+ "pinned": {
+  "set": "ic",
+  "icon": "outline-push-pin"
+ },
+ "placeholder": {
+  "set": "tabler",
+  "icon": "placeholder",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "player-play": {
+  "set": "ic",
+  "icon": "outline-play-arrow"
+ },
+ "plug": {
+  "set": "ic",
+  "icon": "outline-power"
+ },
+ "plug-filled": {
+  "set": "ic",
+  "icon": "baseline-power"
+ },
+ "plug-off": {
+  "set": "ic",
+  "icon": "outline-power-off"
+ },
+ "plugin": {
+  "set": "ic",
+  "icon": "outline-power",
+  "alias_of": "plug-connected"
+ },
+ "plus": {
+  "set": "ic",
+  "icon": "outline-add"
+ },
+ "png": {
+  "set": "tabler",
+  "icon": "png",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "pointer": {
+  "set": "tabler",
+  "icon": "pointer",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "power": {
+  "set": "ic",
+  "icon": "outline-power-settings-new"
+ },
+ "powersaver": {
+  "set": "ic",
+  "icon": "outline-eco",
+  "alias_of": "leaf"
+ },
+ "presentation": {
+  "set": "ic",
+  "icon": "outline-slideshow"
+ },
+ "progress": {
+  "set": "tabler",
+  "icon": "progress",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "protocol": {
+  "set": "tabler",
+  "icon": "protocol",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "puzzle": {
+  "set": "ic",
+  "icon": "outline-extension"
+ },
+ "radio": {
+  "set": "ic",
+  "icon": "outline-radio"
+ },
+ "rainbow": {
+  "set": "ph",
+  "icon": "rainbow"
+ },
+ "reboot": {
+  "set": "ic",
+  "icon": "outline-refresh",
+  "alias_of": "refresh"
+ },
+ "reboot-uefi": {
+  "set": "tabler",
+  "icon": "device-desktop-cog",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler",
+  "alias_of": "device-desktop-cog"
+ },
+ "rectangle": {
+  "set": "tabler",
+  "icon": "rectangle",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "refresh": {
+  "set": "ic",
+  "icon": "outline-refresh"
+ },
+ "reload": {
+  "set": "ic",
+  "icon": "outline-sync"
+ },
+ "repeat": {
+  "set": "ic",
+  "icon": "outline-repeat"
+ },
+ "repeat-once": {
+  "set": "ic",
+  "icon": "outline-repeat-one"
+ },
+ "replace": {
+  "set": "tabler",
+  "icon": "replace",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "report": {
+  "set": "tabler",
+  "icon": "report",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "rings": {
+  "set": "tabler",
+  "icon": "rings",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "rocket": {
+  "set": "ic",
+  "icon": "outline-rocket-launch"
+ },
+ "run": {
+  "set": "tabler",
+  "icon": "run",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "scale": {
+  "set": "ic",
+  "icon": "outline-balance"
+ },
+ "schema": {
+  "set": "ic",
+  "icon": "outline-schema"
+ },
+ "school": {
+  "set": "ic",
+  "icon": "outline-school"
+ },
+ "screen-share": {
+  "set": "ic",
+  "icon": "outline-screen-share"
+ },
+ "screen-share-off": {
+  "set": "ic",
+  "icon": "outline-stop-screen-share"
+ },
+ "screenshot": {
+  "set": "tabler",
+  "icon": "screenshot",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "script": {
+  "set": "tabler",
+  "icon": "script",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "scrolllock": {
+  "set": "ic",
+  "icon": "outline-keyboard",
+  "alias_of": "keyboard"
+ },
+ "search": {
+  "set": "ic",
+  "icon": "outline-search"
+ },
+ "section": {
+  "set": "tabler",
+  "icon": "section",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "select": {
+  "set": "tabler",
+  "icon": "select",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "send": {
+  "set": "ic",
+  "icon": "outline-send"
+ },
+ "separator": {
+  "set": "tabler",
+  "icon": "separator",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "settings": {
+  "set": "ic",
+  "icon": "outline-settings"
+ },
+ "settings-automation": {
+  "set": "tabler",
+  "icon": "settings-automation",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "shadow": {
+  "set": "tabler",
+  "icon": "shadow",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "shape": {
+  "set": "tabler",
+  "icon": "shape",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "share": {
+  "set": "ic",
+  "icon": "outline-share"
+ },
+ "shield-check": {
+  "set": "ic",
+  "icon": "outline-verified-user"
+ },
+ "shield-lock": {
+  "set": "ic",
+  "icon": "outline-gpp-good"
+ },
+ "shuffle": {
+  "set": "ic",
+  "icon": "outline-shuffle",
+  "alias_of": "arrows-shuffle"
+ },
+ "shutdown": {
+  "set": "ic",
+  "icon": "outline-power-settings-new",
+  "alias_of": "power"
+ },
+ "snowflake": {
+  "set": "ic",
+  "icon": "outline-ac-unit"
+ },
+ "sort-a-z": {
+  "set": "ic",
+  "icon": "outline-sort-by-alpha"
+ },
+ "sort-ascending-2": {
+  "set": "tabler",
+  "icon": "sort-ascending-2",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "sort-ascending-2-filled": {
+  "set": "tabler",
+  "icon": "sort-ascending-2-filled",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "sort-ascending-letters": {
+  "set": "ic",
+  "icon": "outline-sort-by-alpha"
+ },
+ "sort-descending-2": {
+  "set": "tabler",
+  "icon": "sort-descending-2",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "sort-descending-2-filled": {
+  "set": "tabler",
+  "icon": "sort-descending-2-filled",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "sort-descending-small-big": {
+  "set": "tabler",
+  "icon": "sort-descending-small-big",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "sort-z-a": {
+  "set": "tabler",
+  "icon": "sort-z-a",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "space": {
+  "set": "tabler",
+  "icon": "space",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "sparkles": {
+  "set": "ic",
+  "icon": "outline-auto-awesome"
+ },
+ "square": {
+  "set": "ic",
+  "icon": "outline-check-box-outline-blank"
+ },
+ "square-rounded-filled": {
+  "set": "tabler",
+  "icon": "square-rounded-filled",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "stack-2": {
+  "set": "ic",
+  "icon": "outline-layers"
+ },
+ "stack-back": {
+  "set": "tabler",
+  "icon": "stack-back",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "stack-front": {
+  "set": "tabler",
+  "icon": "stack-front",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "stack-pop": {
+  "set": "tabler",
+  "icon": "stack-pop",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "star": {
+  "set": "ic",
+  "icon": "outline-star-outline"
+ },
+ "star-filled": {
+  "set": "ic",
+  "icon": "baseline-star"
+ },
+ "stars": {
+  "set": "tabler",
+  "icon": "stars",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "steam": {
+  "set": "tabler",
+  "icon": "steam",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "sticker": {
+  "set": "ic",
+  "icon": "outline-sticky-note-2"
+ },
+ "stop": {
+  "set": "ic",
+  "icon": "baseline-stop",
+  "alias_of": "player-stop-filled",
+  "scale": 1.15,
+  "reason": "Material media glyphs are smaller than Tabler; scaled 1.15"
+ },
+ "storage": {
+  "set": "ph",
+  "icon": "database",
+  "reason": "Material has no cylinder database icon",
+  "alias_of": "database"
+ },
+ "sun": {
+  "set": "ic",
+  "icon": "outline-light-mode"
+ },
+ "sun-off": {
+  "set": "tabler",
+  "icon": "sun-off",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "sunrise": {
+  "set": "tabler",
+  "icon": "sunrise",
+  "reason": "no distinct sunrise/sunset in Material/Phosphor; kept Tabler"
+ },
+ "sunset": {
+  "set": "tabler",
+  "icon": "sunset",
+  "reason": "no distinct sunrise/sunset in Material/Phosphor; kept Tabler"
+ },
+ "suspend": {
+  "set": "ic",
+  "icon": "outline-pause",
+  "alias_of": "player-pause"
+ },
+ "tag": {
+  "set": "ic",
+  "icon": "outline-sell"
+ },
+ "tags": {
+  "set": "ic",
+  "icon": "outline-sell"
+ },
+ "target": {
+  "set": "ic",
+  "icon": "outline-track-changes"
+ },
+ "temperature": {
+  "set": "ic",
+  "icon": "outline-device-thermostat"
+ },
+ "temperature-sun": {
+  "set": "tabler",
+  "icon": "temperature-sun",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "terminal": {
+  "set": "ic",
+  "icon": "outline-terminal"
+ },
+ "texture": {
+  "set": "ic",
+  "icon": "outline-texture"
+ },
+ "theme-mode": {
+  "set": "ic",
+  "icon": "baseline-contrast",
+  "alias_of": "contrast-filled"
+ },
+ "thermometer": {
+  "set": "ic",
+  "icon": "outline-device-thermostat"
+ },
+ "thumb-up": {
+  "set": "ic",
+  "icon": "outline-thumb-up"
+ },
+ "thumb-up-filled": {
+  "set": "ic",
+  "icon": "baseline-thumb-up"
+ },
+ "timezone": {
+  "set": "ic",
+  "icon": "outline-public"
+ },
+ "toast-error": {
+  "set": "ic",
+  "icon": "outline-cancel",
+  "alias_of": "circle-x"
+ },
+ "toast-notice": {
+  "set": "ic",
+  "icon": "outline-check-circle",
+  "alias_of": "circle-check"
+ },
+ "toast-warning": {
+  "set": "ic",
+  "icon": "outline-error-outline",
+  "alias_of": "alert-circle"
+ },
+ "tool": {
+  "set": "ic",
+  "icon": "outline-build"
+ },
+ "tooltip": {
+  "set": "tabler",
+  "icon": "tooltip",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "track": {
+  "set": "tabler",
+  "icon": "track",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "trash": {
+  "set": "ic",
+  "icon": "outline-delete"
+ },
+ "trending-up": {
+  "set": "ic",
+  "icon": "outline-trending-up"
+ },
+ "triangle-filled": {
+  "set": "tabler",
+  "icon": "triangle-filled",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "typeface": {
+  "set": "tabler",
+  "icon": "typeface",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "typography": {
+  "set": "tabler",
+  "icon": "typography",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "umbriel": {
+  "set": "tabler",
+  "icon": "umbriel",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "unpin": {
+  "set": "ph",
+  "icon": "push-pin-slash",
+  "alias_of": "pinned-off"
+ },
+ "upload": {
+  "set": "ic",
+  "icon": "outline-upload"
+ },
+ "upload-speed": {
+  "set": "ic",
+  "icon": "outline-upload",
+  "alias_of": "upload"
+ },
+ "urgent": {
+  "set": "tabler",
+  "icon": "urgent",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "user": {
+  "set": "ic",
+  "icon": "outline-person"
+ },
+ "user-circle": {
+  "set": "ic",
+  "icon": "outline-account-circle"
+ },
+ "video": {
+  "set": "ic",
+  "icon": "outline-videocam"
+ },
+ "volume": {
+  "set": "ic",
+  "icon": "outline-volume-up"
+ },
+ "volume-high": {
+  "set": "ic",
+  "icon": "outline-volume-up",
+  "alias_of": "volume"
+ },
+ "volume-low": {
+  "set": "ic",
+  "icon": "outline-volume-down",
+  "alias_of": "volume-2"
+ },
+ "volume-mute": {
+  "set": "ic",
+  "icon": "outline-volume-off",
+  "alias_of": "volume-off"
+ },
+ "volume-x": {
+  "set": "ic",
+  "icon": "outline-volume-mute",
+  "alias_of": "volume-3"
+ },
+ "volume-zero": {
+  "set": "ic",
+  "icon": "outline-volume-mute",
+  "alias_of": "volume-3"
+ },
+ "wall": {
+  "set": "tabler",
+  "icon": "wall",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "wallpaper": {
+  "set": "ic",
+  "icon": "outline-wallpaper"
+ },
+ "wallpaper-selector": {
+  "set": "ic",
+  "icon": "outline-collections",
+  "alias_of": "library-photo"
+ },
+ "wand": {
+  "set": "ic",
+  "icon": "outline-auto-fix-high"
+ },
+ "warning": {
+  "set": "ic",
+  "icon": "outline-error-outline",
+  "alias_of": "exclamation-circle"
+ },
+ "wave-sine": {
+  "set": "tabler",
+  "icon": "wave-sine",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "weather-cloud": {
+  "set": "ic",
+  "icon": "outline-cloud",
+  "alias_of": "cloud"
+ },
+ "weather-cloud-haze": {
+  "set": "ph",
+  "icon": "cloud-fog",
+  "alias_of": "cloud-fog"
+ },
+ "weather-cloud-lightning": {
+  "set": "ph",
+  "icon": "cloud-lightning",
+  "alias_of": "cloud-bolt"
+ },
+ "weather-cloud-off": {
+  "set": "ic",
+  "icon": "outline-cloud-off",
+  "alias_of": "cloud-off"
+ },
+ "weather-cloud-rain": {
+  "set": "ph",
+  "icon": "cloud-rain",
+  "alias_of": "cloud-rain"
+ },
+ "weather-cloud-snow": {
+  "set": "ph",
+  "icon": "cloud-snow",
+  "alias_of": "cloud-snow"
+ },
+ "weather-cloud-sun": {
+  "set": "ph",
+  "icon": "cloud-sun",
+  "alias_of": "cloud-sun"
+ },
+ "weather-moon": {
+  "set": "ic",
+  "icon": "outline-dark-mode",
+  "alias_of": "moon"
+ },
+ "weather-moon-stars": {
+  "set": "ph",
+  "icon": "moon-stars",
+  "alias_of": "moon-stars"
+ },
+ "weather-sun": {
+  "set": "ic",
+  "icon": "outline-light-mode",
+  "alias_of": "sun"
+ },
+ "weather-sunrise": {
+  "set": "tabler",
+  "icon": "sunrise",
+  "reason": "no distinct sunrise/sunset in Material/Phosphor; kept Tabler",
+  "alias_of": "sunrise"
+ },
+ "weather-sunset": {
+  "set": "tabler",
+  "icon": "sunset",
+  "reason": "no distinct sunrise/sunset in Material/Phosphor; kept Tabler",
+  "alias_of": "sunset"
+ },
+ "wheat": {
+  "set": "tabler",
+  "icon": "wheat",
+  "reason": "no clearly better open-licence equivalent; kept Tabler"
+ },
+ "wifi": {
+  "set": "ic",
+  "icon": "outline-wifi",
+  "reason": "explicit preference: Material wifi"
+ },
+ "wifi-0": {
+  "set": "ic",
+  "icon": "outline-wifi-1-bar",
+  "reason": "Material wifi signal levels (1-bar, 2-bar, full)"
+ },
+ "wifi-1": {
+  "set": "ic",
+  "icon": "outline-wifi-2-bar",
+  "reason": "Material wifi signal levels (1-bar, 2-bar, full)"
+ },
+ "wifi-2": {
+  "set": "ic",
+  "icon": "outline-wifi",
+  "reason": "Material wifi signal levels (1-bar, 2-bar, full)"
+ },
+ "wifi-3": {
+  "set": "ic",
+  "icon": "outline-wifi"
+ },
+ "wifi-exclamation": {
+  "set": "tabler",
+  "icon": "wifi-exclamation",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "wifi-off": {
+  "set": "ic",
+  "icon": "outline-wifi-off"
+ },
+ "wifi-question": {
+  "set": "tabler",
+  "icon": "wifi-question",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "wind": {
+  "set": "ph",
+  "icon": "wind"
+ },
+ "window": {
+  "set": "ic",
+  "icon": "outline-web-asset"
+ },
+ "window-minimize": {
+  "set": "tabler",
+  "icon": "window-minimize",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "world": {
+  "set": "ic",
+  "icon": "outline-language"
+ },
+ "x": {
+  "set": "ic",
+  "icon": "outline-close"
+ },
+ "zoom": {
+  "set": "ic",
+  "icon": "outline-zoom-in"
+ },
+ "zoom-in": {
+  "set": "ic",
+  "icon": "outline-zoom-in"
+ },
+ "zoom-out": {
+  "set": "ic",
+  "icon": "outline-zoom-out"
+ },
+ "zoom-reset": {
+  "set": "tabler",
+  "icon": "zoom-reset",
+  "reason": "Material/Phosphor equivalent is a different shape or loses meaning; kept Tabler"
+ },
+ "zzz": {
+  "set": "ic",
+  "icon": "outline-bedtime"
+ }
+}

@@ -1,0 +1,57 @@
+#pragma once
+
+#include "ui/controls/image.h"
+#include "ui/palette.h"
+#include "ui/style.h"
+
+#include <algorithm>
+#include <cmath>
+#include <optional>
+#include <string>
+
+class Renderer;
+
+struct WidgetCustomImage {
+  std::string path;
+  bool colorize = false;
+
+  bool enabled() const noexcept { return !path.empty(); }
+};
+
+namespace widget_custom_image {
+
+  // Builds the runtime value from the `custom_image` / `custom_image_colorize` widget settings,
+  // expanding a leading `~` in the configured path.
+  WidgetCustomImage fromConfig(const std::string& path, bool colorize);
+
+  inline float logicalSize(float contentScale) noexcept { return Style::baseGlyphSize * contentScale; }
+
+  inline int targetSize(float contentScale) noexcept {
+    return std::max(1, static_cast<int>(std::round(logicalSize(contentScale))));
+  }
+
+  inline void syncTint(Image& image, const WidgetCustomImage& customImage, ColorSpec tint) {
+    image.setForegroundTint(customImage.colorize ? std::optional<ColorSpec>{tint} : std::nullopt);
+  }
+
+  // Intrinsic width / height of an SVG (viewBox or width/height) or PNG file; 1.0 when unknown.
+  float intrinsicAspect(const std::string& path);
+
+  // Like sync(), but with an explicit logical frame (non-square allowed; the image is fit-contained into it).
+  inline void syncFrame(
+      Image& image, Renderer& renderer, const WidgetCustomImage& customImage, float width, float height, ColorSpec tint
+  ) {
+    syncTint(image, customImage, tint);
+    image.setSize(width, height);
+    image.setSourceFile(renderer, customImage.path, {.targetSize = std::max(1, static_cast<int>(std::round(std::max(width, height))))});
+  }
+
+  inline void
+  sync(Image& image, Renderer& renderer, const WidgetCustomImage& customImage, float contentScale, ColorSpec tint) {
+    syncTint(image, customImage, tint);
+    const float size = logicalSize(contentScale);
+    image.setSize(size, size);
+    image.setSourceFile(renderer, customImage.path, {.targetSize = targetSize(contentScale)});
+  }
+
+} // namespace widget_custom_image

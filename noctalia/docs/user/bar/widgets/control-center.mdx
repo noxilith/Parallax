@@ -1,0 +1,24 @@
+---
+title: control-center
+description: Opens the control center panel from the bar.
+sidebar:
+  order: 9
+---
+
+Opens the control center panel on click.
+
+| Setting                 | Type   | Default            | Description                                                                                                                                      |
+| ----------------------- | ------ | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `glyph`                 | string | `"noctalia"`       | Bar glyph name: Noctalia alias, Tabler icon name, or `U+` / `0x` codepoint. Shown when `custom_image` is empty, or when set to a non-default glyph while `custom_image` is left at its default |
+| `custom_image`          | string | `"singularity.svg"` | Image shown instead of the glyph. A bare `singularity.svg` is the Singularity logo installed in the shell assets directory. Set an absolute or `~/` path (SVG or PNG) for your own logo, or `""` to use the glyph |
+| `custom_image_colorize` | bool   | `true`             | Tint the image with the widget **Color** setting; unset, it uses the theme primary colour. Set `false` to keep the image's own colours           |
+| `custom_image_scale`    | float  | `1.0`              | Size multiplier for the custom image, `0.5`-`3.0`. At `1.0` the image is about 85% of the bar thickness tall and as wide as its aspect ratio asks, so a wide logo is not squeezed into a square. Values above about `1.15` overflow the bar |
+
+The default image `assets/singularity.svg` is the Singularity logo (a white single-path SVG, so it tints cleanly and is scaled to fit the square icon area, aspect ratio preserved). A distribution can replace that file in the installed assets directory, and users can point the widget at their own file:
+
+```toml
+[widget.control-center]
+custom_image = "~/Pictures/my-logo.svg"
+custom_image_scale = 1.0       # 0.5-3.0, 1.0 = default size
+custom_image_colorize = true   # false keeps the image's own colours (use for multi-colour logos)
+```

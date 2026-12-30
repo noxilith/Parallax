@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=Parallax
+Comment=Umbriel compositor with the Noctalia shell
+Exec=/usr/bin/parallax-session
+TryExec=/usr/bin/parallax-session
+Type=Application
+DesktopNames=Parallax

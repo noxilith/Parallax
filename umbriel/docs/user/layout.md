@@ -1,0 +1,100 @@
+# Layouts
+
+A layout decides how windows share a workspace. Umbriel has four; each workspace uses one, and most people pick one and keep it. The default is [scrolling](layout-scrolling.md), so you only need to set a layout if you want something else.
+
+## Choose a layout
+
+Set the default for every workspace:
+
+```toml
+[layout]
+mode = "scrolling"  # "scrolling", "dwindle", "master", or "floating"
+```
+
+Set a different default for every workspace on one output, including dynamic workspaces:
+
+```toml
+[output.DP-1.layout]
+mode = "master"
+```
+
+See [Outputs](outputs.md#layout-mode). Change the current workspace at runtime with `workspace-set-layout <mode>`. See [Actions](actions.md#argument-forms) and [Per-workspace layout](workspaces-configuration.md#per-workspace-layout).
+
+## The four layouts
+
+| Layout                                     | Best for                                      | How windows are arranged                                                                     |
+| ------------------------------------------ | --------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| [Scrolling](layout-scrolling.md) (default) | Readable widths however many windows are open | Columns in a strip that scrolls through the output; a column can stack several windows.      |
+| [Dwindle](layout-dwindle.md)               | Filling the screen automatically              | Each new window splits the focused tile in two, giving ever smaller tiles.                   |
+| [Master](layout-master.md)                 | One main window with a side stack             | Main windows in a master area, the rest sharing one stack beside it or two stacks around it. |
+| [Floating](layout-floating.md)             | Freeform, overlapping windows                 | Windows float at their own size and position, with optional title bars and edge snapping.    |
+
+### Scrolling
+
+![A centered column in a scrolling strip, its neighbors cut off at both edges of the output](assets/layout-scrolling.webp)
+
+### Dwindle
+
+![Four windows splitting the output in the dwindle layout](assets/layout-dwindle.webp)
+
+### Master
+
+![A master window beside a stack of three in the master layout](assets/layout-master.webp)
+
+### Floating
+
+![Three windows with title bars overlapping in the floating layout](assets/layout-stacking.webp)
+
+## Settings for every layout
+
+```toml
+[layout]
+gap = 8
+extent_presets = [0.333, 0.5, 0.667]
+new_exits_fullscreen = []  # "tiled", "floating", "pinned", "all", or an array such as ["tiled", "floating"]
+client_maximize = "column"  # or "edges"
+```
+
+| Key                    | Default               | Description                                                                                                                                                                                                                                                                                                         |
+| ---------------------- | --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `gap`                  | `8`                   | Gap between windows in logical pixels.                                                                                                                                                                                                                                                                              |
+| `extent_presets`       | `[0.333, 0.5, 0.667]` | Fractions used by primary and secondary extent cycle actions, in any order; cycling steps by size. Values run `0.1` to `4.0`; above `1.0` they apply only to scrolling columns (see [Wide columns](window-states.md#wide-columns)).                                                                                 |
+| `new_exits_fullscreen` | `[]`                  | Kinds of arriving window that make a fullscreen window on the workspace leave fullscreen. See [Leaving fullscreen](#leaving-fullscreen).                                                                                                                                                                            |
+| `client_maximize`      | `"column"`            | What a tiled or floating window's own maximize button does: `"column"` uses normal layout maximize like `window-toggle-maximize`, `"edges"` fills the usable area without struts, gaps, or borders like `window-toggle-maximize-to-edges`. See [Maximize and fullscreen](window-states.md#maximize-and-fullscreen). |
+
+Two more keys, global only, configure [workspace zoom-out](actions.md#workspace-zoom-out): `zoom_out_min_scale` (default `0.25`, from `0.05` to `0.9`) is the smallest scale `workspace-zoom-out` reaches, and `zoom_modifiers` (default `"Mod+Alt"`, `""` disables) is the modifier chord that turns the vertical wheel into workspace zoom: wheel down zooms out, wheel up zooms back in, never past 1.0. The chord uses keybind modifier words (`Mod`, `Shift`, `Ctrl`, `Alt`, `Super`). It is a chord of its own rather than a keybind because `Mod+Alt+Wheel` would equal `Mod+Wheel` (focus left and right) whenever Mod is Alt, as it is when Umbriel runs nested; in that case the chord takes the Alt wheel from those binds.
+
+### Leaving fullscreen
+
+`new_exits_fullscreen` selects which kinds of window make a fullscreen window leave fullscreen when they arrive on its workspace. A window arrives when it opens there, is moved there from another workspace or output, is dropped there by drag-and-drop, or returns there from a scratchpad.
+
+| Value        | Arriving window                                 |
+| ------------ | ----------------------------------------------- |
+| `"tiled"`    | A tiled window in the Dwindle or Master layout. |
+| `"floating"` | A floating window that is not pinned.           |
+| `"pinned"`   | A pinned window.                                |
+| `"all"`      | Any window.                                     |
+
+A string selects one kind and an array selects several. The empty array, the default, disables the behavior. In the scrolling layout a tiled window opens as a column beside the fullscreen one and the strip scrolls to it, so it never exits fullscreen.
+
+### Struts
+
+```toml
+[layout.struts]
+left = 0
+right = 0
+top = 0
+bottom = 0
+```
+
+Positive struts reserve extra space inside layer-shell exclusive zones. Negative values let tiled windows extend beneath panels or beyond an output edge. Floating windows and popups ignore struts.
+
+All layouts support `Mod+Right-drag` resizing. Drag from an edge to resize one axis or from a corner to resize both.
+
+## Tab groups
+
+Windows in a scrolling column or a master area can be grouped into tabs. See [Tab groups](tab-groups.md).
+
+## Sizing and window states
+
+How extent actions resize each layout, wide columns, floating windows, dialogs, minimize, maximize, and fullscreen are described in [Window sizing and states](window-states.md).

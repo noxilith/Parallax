@@ -1,0 +1,21 @@
+---
+title: divider
+description: A thin line between widgets.
+sidebar:
+  order: 22
+---
+
+A thin rule between widgets: vertical on a horizontal bar, horizontal on a vertical one. Dividers are click-through.
+
+| Setting      | Type   | Default            | Description                                                      |
+| ------------ | ------ | ------------------ | ---------------------------------------------------------------- |
+| `thickness`  | number | `1`                | Line width in logical pixels (1 to 8)                            |
+| `length`     | number | `0.5`              | Fraction of the bar thickness the line spans (0.1 to 1.0)        |
+| `line_color` | string | `outline_variant`  | Color role or hex color of the line                              |
+| `opacity`    | number | `1.0`              | Line opacity (0.0 to 1.0)                                        |
+| `interactive`| bool   | `false`            | Dividers are click-through by default                            |
+
+```toml
+[bar.default]
+end = ["tray", "divider", "network", "volume", "battery", "clock"]
+```

@@ -1,0 +1,93 @@
+Format: https://www.debian.org/doc/packaging-manuals/copyright-format/1.0/
+Upstream-Name: Parallax
+Upstream-Contact: noxilith <https://github.com/noxilith/Parallax>
+Source: https://github.com/noxilith/Parallax
+
+Parallax is built on the work of the Noctalia project. Umbriel (the compositor) and
+Noctalia (the shell) are written and maintained by the Noctalia authors and contributors:
+  https://github.com/noctalia-dev/umbriel
+  https://github.com/noctalia-dev/noctalia
+Parallax carries a few changes on top of them (see the README of the source repository).
+The full licence texts are in /usr/share/doc/parallax/licenses/.
+
+Files: opt/parallax/bin/umbriel opt/parallax/share/umbriel/*
+Copyright: 2026 Umbriel Authors
+           2026 Parallax contributors
+License: MIT
+ Licence text: /usr/share/doc/parallax/licenses/umbriel/LICENSE
+
+Files: opt/parallax/bin/noctalia opt/parallax/libexec/noctalia/* opt/parallax/share/noctalia/*
+Copyright: 2026 Noctalia Authors
+           2026 Parallax contributors
+License: MIT
+ Licence text: /usr/share/doc/parallax/licenses/noctalia/LICENSE
+ Credits: /usr/share/doc/parallax/licenses/noctalia/CREDITS.md
+
+Files: opt/parallax/bin/umbriel
+Copyright: SceneFX contributors (umbrielfx, a hard fork of SceneFX, linked into umbriel)
+License: MIT
+ Licence text: /usr/share/doc/parallax/licenses/umbrielfx/LICENSE
+
+Files: opt/parallax/bin/noctalia
+Copyright: Roblox Corporation and Luau contributors (Luau, vendored); Lua.org, PUC-Rio (Lua)
+License: MIT
+ Licence texts: /usr/share/doc/parallax/licenses/luau/
+
+Files: opt/parallax/bin/noctalia
+Copyright: The Wuffs Authors (Wuffs, vendored)
+License: Apache-2.0 or MIT
+ Licence texts: /usr/share/doc/parallax/licenses/wuffs/LICENSE-APACHE and LICENSE-MIT
+
+Files: opt/parallax/share/noctalia/assets/fonts/*
+Copyright: Tabler Icons (MIT), Phosphor Icons (MIT), Google Material Icons (Apache-2.0)
+License: MIT and Apache-2.0
+ Licence texts: /usr/share/doc/parallax/licenses/icons/
+
+Files: opt/parallax/lib/libwayland-*
+Copyright: Wayland contributors (wayland 1.24.0)
+License: MIT
+ Licence text: /usr/share/doc/parallax/licenses/wayland-1.24.0/
+
+Files: opt/parallax/share/wayland-protocols/*
+Copyright: Wayland protocol authors (wayland-protocols 1.47)
+License: MIT
+ Licence text: /usr/share/doc/parallax/licenses/wayland-protocols-1.47/
+
+Files: opt/parallax/lib/libdrm.so*
+Copyright: libdrm contributors (libdrm 2.4.129)
+License: MIT
+ Licence text: /usr/share/doc/parallax/licenses/libdrm-2.4.129/
+
+Files: opt/parallax/lib/libxkbcommon.so*
+Copyright: libxkbcommon contributors (libxkbcommon 1.10.0)
+License: MIT
+ Licence text: /usr/share/doc/parallax/licenses/libxkbcommon-1.10.0/
+
+Files: opt/parallax/lib/libinput.so*
+Copyright: libinput contributors (libinput 1.29.0)
+License: MIT
+ Licence text: /usr/share/doc/parallax/licenses/libinput-1.29.0/
+
+Files: opt/parallax/lib/libdisplay-info.so*
+Copyright: libdisplay-info contributors (libdisplay-info 0.3.0)
+License: MIT
+ Licence text: /usr/share/doc/parallax/licenses/libdisplay-info-0.3.0/
+
+Files: opt/parallax/lib/libwlroots*
+Copyright: wlroots contributors (wlroots 0.20.1)
+License: MIT
+ Licence text: /usr/share/doc/parallax/licenses/wlroots-0.20.1/
+
+Files: *
+Copyright: 2026 Parallax contributors
+License: MIT
+ The packaging files (packaging/ in the source repository) are under the licence in
+ /usr/share/doc/parallax/licenses/parallax/LICENSE.
+ .
+ Noctalia links the system library libqalculate (GPL-2.0-or-later) for its launcher
+ calculator; it is a dependency of this package, not part of it.
+
+Files: opt/parallax/lib/libpixman-1.so*
+Copyright: pixman contributors (pixman 0.46.4)
+License: MIT
+ Licence text: /usr/share/doc/parallax/licenses/pixman-0.46.4/

@@ -1,0 +1,152 @@
+name: release-deb
+
+# Builds parallax_<version>_amd64.deb for Debian 13 (trixie) in a debian:trixie container, smoke-tests it in a clean
+# container, and (tag push, or dispatch with release=true) publishes the GitHub release.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Package version (without the leading v)"
+        required: true
+        default: "0.4.0"
+      release:
+        description: "Create the GitHub release v<version> (needs the tag not to exist)"
+        type: boolean
+        default: false
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - name: Version
+        id: v
+        run: |
+          if [ "${{ github.event_name }}" = push ]; then v="${GITHUB_REF_NAME#v}"; else v="${{ inputs.version }}"; fi
+          case "$v" in ''|*[!0-9A-Za-z.+~-]*) echo "bad version: $v"; exit 1;; esac
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+      - name: Build dependencies
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+            ca-certificates curl git file xz-utils xwayland \
+            build-essential meson ninja-build pkgconf cmake bison flex hwdata python3 dpkg-dev binutils \
+            libexpat1-dev libffi-dev libxml2-dev \
+            libevdev-dev libmtdev-dev libudev-dev libwacom-dev libseat-dev libliftoff-dev libpixman-1-dev \
+            libgbm-dev libegl-dev libgles-dev \
+            libxcb1-dev libxcb-icccm4-dev libxcb-ewmh-dev libxcb-shape0-dev libxcb-randr0-dev libxcb-render0-dev \
+            libxcb-composite0-dev libxcb-xfixes0-dev libxcb-res0-dev libxcb-xinput-dev libxcb-errors-dev \
+            libei-dev libeis-dev liblcms2-dev libjemalloc-dev libtomlplusplus-dev nlohmann-json3-dev \
+            libcairo2-dev libpango1.0-dev libpng-dev libharfbuzz-dev libfreetype-dev libfontconfig-dev libglib2.0-dev \
+            libsecret-1-dev libsodium-dev libsdbus-c++-dev libpipewire-0.3-dev libwireplumber-0.5-dev \
+            libpam0g-dev libpolkit-agent-1-dev libpolkit-gobject-1-dev libcurl4-gnutls-dev libwebp-dev libjxl-dev \
+            libsndfile1-dev librsvg2-dev libqalculate-dev libmd4c-dev libical-dev libstb-dev
+      - uses: actions/checkout@v4
+      - name: Build the package
+        run: packaging/build-deb.sh "${{ steps.v.outputs.version }}"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: parallax-deb
+          path: |
+            dist/parallax_*_amd64.deb
+            dist/parallax_*_amd64.deb.sha256
+          if-no-files-found: error
+
+  smoke:
+    needs: build
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: parallax-deb
+          path: dl
+      - name: Install the package (dependencies from trixie only)
+        run: |
+          apt-get update
+          DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends ./dl/parallax_*_amd64.deb
+      - name: Binaries and configuration
+        run: |
+          set -x
+          umbriel --version
+          noctalia --version
+          for b in /opt/parallax/bin/umbriel /opt/parallax/bin/noctalia /opt/parallax/libexec/noctalia/noctalia-pam-helper; do
+            if ldd "$b" | grep 'not found'; then echo "missing libraries for $b"; exit 1; fi
+          done
+          ldd /opt/parallax/bin/umbriel | grep -E 'wlroots|libinput|xkbcommon|libwayland-server|libdrm|display-info'
+          umbriel config validate -c /opt/parallax/share/parallax/umbriel.toml
+          test -f /usr/share/wayland-sessions/parallax.desktop
+          dpkg -L parallax | grep -E 'bin/|wayland-sessions|copyright'
+          dpkg --verify parallax
+      - name: Session script seeds the configuration
+        run: |
+          set -x
+          export HOME=/tmp/home2 XDG_RUNTIME_DIR=/tmp/xdg-run2 PARALLAX_DBUS_RUN=1
+          mkdir -p "$HOME" "$XDG_RUNTIME_DIR"; chmod 700 "$XDG_RUNTIME_DIR"
+          # umbriel cannot start without a GPU here; the script has done its first-run seeding before it execs it
+          WLR_BACKENDS=headless timeout 20 parallax-session || true
+          cat "$HOME/.config/noctalia/config.toml"
+          grep -n 'noctalia.toml' "$HOME/.config/umbriel/config.toml"
+          umbriel config validate -c "$HOME/.config/umbriel/config.toml"
+          test -d "$HOME/.local/state/noctalia"
+      - name: Headless start (best effort, needs a render node)
+        continue-on-error: true
+        run: |
+          set +e
+          export XDG_RUNTIME_DIR=/tmp/xdg-run HOME=/tmp/home
+          mkdir -p "$XDG_RUNTIME_DIR" "$HOME"; chmod 700 "$XDG_RUNTIME_DIR"
+          export WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_RENDERER_ALLOW_SOFTWARE=1
+          timeout 8 umbriel -c /opt/parallax/share/parallax/umbriel.toml -s true; rc=$?
+          echo "umbriel exit code: $rc (124 = still running when stopped, which is what we want)"
+          if [ "$rc" != 124 ]; then
+            echo "::warning::headless start not verified (umbriel needs a DRM render node, GitHub runners have none)"
+            exit 1
+          fi
+
+  release:
+    needs: [build, smoke]
+    if: github.event_name == 'push' || inputs.release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: parallax-deb
+          path: dist
+      - name: Create the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ needs.build.outputs.version }}
+        run: |
+          set -eu
+          deb="parallax_${VERSION}_amd64.deb"
+          sha=$(cut -d' ' -f1 "dist/$deb.sha256")
+          cat > notes.md <<NOTES
+          Parallax ${VERSION} for **Debian 13 "trixie" amd64**: the Umbriel Wayland compositor with the Noctalia desktop shell.
+
+          \`\`\`sh
+          curl -fLO https://github.com/${GITHUB_REPOSITORY}/releases/download/v${VERSION}/${deb}
+          echo "${sha}  ${deb}" | sha256sum -c -
+          sudo apt install ./${deb}
+          \`\`\`
+
+          Then pick the **Parallax** session in your login manager.
+
+          sha256 of \`${deb}\`:
+
+          \`${sha}\`
+
+          - The package installs to /opt/parallax and bundles wlroots 0.20.1, wayland 1.24.0, wayland-protocols 1.47, libinput 1.29.0, libxkbcommon 1.10.0, pixman 0.46.4, libdrm 2.4.129 and libdisplay-info 0.3.0 (trixie's are too old); other dependencies come from trixie.
+          - MIT licensed. Parallax is built on [Noctalia](https://github.com/noctalia-dev/noctalia) and [Umbriel](https://github.com/noctalia-dev/umbriel) by the Noctalia authors and contributors; thank you.
+          - Experimental: running directly on a TTY (DRM) with these changes is not tested by the author's CI.
+          NOTES
+          gh release create "v${VERSION}" "dist/$deb" "dist/$deb.sha256" --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" --title "Parallax ${VERSION}" --notes-file notes.md

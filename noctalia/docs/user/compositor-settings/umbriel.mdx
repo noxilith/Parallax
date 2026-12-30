@@ -1,0 +1,196 @@
+---
+title: Umbriel
+description: Configure Umbriel for the best experience with Noctalia.
+sidebar:
+  order: 3
+---
+
+Add the following settings to your Umbriel configuration file, usually located at `~/.config/umbriel/config.toml`. Umbriel's packaged [`examples/config.toml`](https://github.com/noctalia-dev/umbriel/blob/main/examples/config.toml) is a useful reference for the complete configuration. Umbriel also provides dedicated documentation for [configuration](/umbriel/configuration/), [window rules](/umbriel/window-rules/), and [layer rules](/umbriel/layer-rules/).
+
+## Autostart Noctalia
+
+Add `noctalia` to the `autostart` array under `[general]`. Preserve any commands that are already in the array:
+
+```toml
+[general]
+autostart = ["noctalia"]
+```
+
+Umbriel runs these commands once after startup and does not run them again when its configuration is reloaded.
+
+## Compositor Settings
+
+These settings provide rounded windows, consistent borders, and a blurred compositor background:
+
+```toml
+[appearance]
+prefer_no_csd = true
+border_width = 2
+corner_radius = 10
+
+[appearance.blur]
+enabled = true
+optimized = true
+passes = 2
+radius = 3
+noise = 0.02
+brightness = 0.9
+contrast = 0.9
+saturation = 1.1
+```
+
+Adjust these values to match your preferred appearance. The full list of options is available in Umbriel's [Appearance](/umbriel/appearance/) and [Animation](/umbriel/animation/) references.
+
+Keep `[animation.layers]` disabled, which is the default. Noctalia animates its own surfaces, and compositor layer animations running on top of them cause visual glitches.
+
+## Window Rules
+
+Use a `window_rule` to configure Noctalia's settings window as floating with a predictable size. Umbriel combines matching rules in file order, so add this to your existing rules or to a dedicated included file:
+
+```toml
+# Blur all windows
+[[window_rule]]
+blur = true
+blur_optimized = true
+
+# Float Noctalia's settings window
+[[window_rule]]
+match.app_id = "^dev.noctalia.Noctalia$"
+default_floating = true
+default_size = [1020, 900]
+```
+
+`match.app_id` is an ECMAScript regular expression. The `^` and `$` anchors make this rule apply only to Noctalia's settings window. See Umbriel's [Window Rules](/umbriel/window-rules/) reference for placement, workspace, opacity, blur, and focus options.
+
+## Layer Rules and Blur
+
+Noctalia publishes blur regions for its layer-shell surfaces when the compositor supports the `ext-background-effects` protocol. Enable blur for the bar, notifications, dock, panels, and OSD with the layer rule from Umbriel's example configuration:
+
+```toml
+[[layer_rule]]
+match.namespace = "^noctalia-(bar-[^\"]+|notification|dock|panel|attached-panel|osd)$"
+blur = true
+blur_ignore_alpha = 0.6
+blur_optimized = false
+```
+
+The namespace expression targets Noctalia's standard surfaces without matching unrelated layer-shell clients. `blur_ignore_alpha = 0.6` avoids blurring highly transparent parts of a surface. `blur_optimized = false` makes this rule use the regular blur path instead of the optimized mode configured globally under `[appearance.blur]`.
+
+Layer-surface blur is disabled by default in Umbriel. Inspect active namespaces with:
+
+```sh
+umbriel layers
+```
+
+For the complete set of layer-rule options, see Umbriel's [Layer Rules](/umbriel/layer-rules/) reference.
+
+## IPC Keybinds
+
+Umbriel can launch Noctalia IPC commands directly from its `[keybinds]` table. Add these bindings to `~/.config/umbriel/config.toml`:
+
+```toml
+[keybinds]
+"Mod+Space" = "spawn noctalia msg panel-toggle launcher"
+"Mod+S" = "spawn noctalia msg panel-toggle control-center"
+"Mod+Comma" = "spawn noctalia msg settings-toggle"
+"Alt+Tab" = "spawn noctalia msg window-switcher hold"
+"Alt+Shift+Tab" = "spawn noctalia msg window-switcher hold reverse"
+"Mod+Shift+A" = "spawn noctalia msg screenshot-annotate"
+"Mod+Ctrl+A" = "spawn noctalia msg annotate"
+
+"XF86AudioRaiseVolume" = "spawn noctalia msg volume-up"
+"XF86AudioLowerVolume" = "spawn noctalia msg volume-down"
+"XF86AudioMute" = "spawn noctalia msg volume-mute"
+"XF86MonBrightnessUp" = "spawn noctalia msg brightness-up"
+"XF86MonBrightnessDown" = "spawn noctalia msg brightness-down"
+```
+
+`Mod` uses Umbriel's configured modifier from `general.mod_key` and defaults to Super in a native session. See [Keybinds](/umbriel/keybinds/) for more Noctalia IPC examples and the complete action reference.
+
+## Window minimisation
+
+Noctalia tracks Umbriel's minimise state in the [taskbar](/noctalia/bar/widgets/taskbar/), [dock](/noctalia/dock/), window switcher, and launcher window results. Clicking a focused single-window taskbar or dock icon minimises it when Umbriel marks it as eligible. Clicking a minimised window restores and focuses it; multi-window icons continue cycling.
+
+Use an Umbriel build that includes both boolean fields `minimized` and `minimizable` in its window IPC snapshots. If those fields are missing or invalid, or the IPC connection is unavailable, minimise state and controls remain unavailable. Missing or invalid fields are reported in Noctalia's logs; update Umbriel when using an older build.
+
+## Window switcher pointer
+
+Selecting a window in the window switcher focuses it without moving the pointer. To move the pointer to the focused window, set `follows_focus = true` under `[input.cursor]` in Umbriel's config. See [Pointer and focus](/umbriel/pointer-and-focus/).
+
+## Optional Type to Launch
+
+Noctalia can open its launcher when you start typing in umbriel's overview.
+
+A launcher opened by typing closes automatically when you leave the overview. Launchers opened normally are unaffected.
+
+```toml
+[shell]
+umbriel_overview_type_to_launch_enabled = true
+```
+
+You can also enable this from **Settings → Umbriel → Overview**.
+
+## Optional Close on Launch
+
+Close the overview when opening an app from the launcher.
+
+```toml
+[shell]
+umbriel_overview_close_on_launch_enabled = true
+```
+
+Only launching an application (a desktop entry or one of its desktop actions) closes the overview; other launcher results such as calculator or emoji do not. You can also enable this from **Settings → Umbriel → Overview**.
+
+## Audio-reactive Effects
+
+Enable **Settings → Umbriel → Audio → Provide Audio to Umbriel** to let Umbriel's audio-reactive effects respond to your audio. This is disabled by default. You can also enable it in Noctalia's configuration:
+
+```toml
+[shell]
+umbriel_audio_provider_enabled = true
+```
+
+Enable an audio-reactive effect in Umbriel to see a response. No Noctalia visualizer widget is required.
+
+## Editing Umbriel from Noctalia settings
+
+**Settings → Umbriel** can edit common Umbriel options (borders, corner radius, blur, animations, touchpad and keyboard input, modifier key, XWayland, gaps, layout mode and window title bars) without touching a config file. Changes apply live and each row has a reset button that removes your override.
+
+Saving needs Umbriel to run with a persisted overrides file. Start it with:
+
+```sh
+umbriel --overrides ~/.local/state/noctalia/umbriel.toml
+```
+
+If Umbriel was started without `--overrides`, the page asks you to start Umbriel with `--overrides` and nothing is written.
+
+Noctalia only writes this overrides file (through Umbriel's `config-overrides` IPC command), never your `config.toml`. Values in the overrides file take precedence over `config.toml`; reset a row, or delete the file, to fall back to your config.
+
+### Window title bars
+
+The **Title bars** groups configure the bar Umbriel draws on windows, using the `[appearance.title_bar]` keys:
+
+- **Title Bars** chooses when a bar is shown: off, only when the app asks for server-side decorations (negotiated), on, or forced. Set the bar height, the title font and size, and where the window name sits (left, center or right).
+- **Title bar buttons** sets the side the buttons are on, which of minimize, maximize and close are shown and their order (default, reversed or macOS style), the button size, gap and corner radius, when the symbols are drawn (on hover, always or never) and whether the buttons have a colored background. **Round Buttons** is a shortcut for a corner radius of `100`.
+
+The **Layout** group's **Layout Mode** lists the layouts your Umbriel version offers. The list is read from `umbriel config schema --json`, so `umbriel` must be on `PATH`; otherwise a built-in list is used. `floating` (formerly `stacking`) is the free-floating layout with macOS-style round title bar buttons.
+
+While the layout mode is `scrolling`, **Scrolling window position** (`layout.scrolling.single_window`) sets where a lone window sits: **Default** centers it, **Preferred left** rests it at the left edge at its normal column width, and **Fill** widens it to the whole usable width. A second window returns the first to its column width. The row is hidden for other layouts and when the running Umbriel does not report the key.
+
+### Matching title bar colors to the theme
+
+Noctalia's built-in Umbriel template writes `[colors.title_bar]` into `~/.config/umbriel/noctalia.toml`, so title bars follow your Noctalia theme once `noctalia.toml` is included from `config.toml` (see above). The template gives title bars the same surface and text colours when focused and unfocused. Umbriel only applies the `*_unfocused` colours when `appearance.title_bar.focus_colors = true`; the **Focus-dependent title bar colours** switch in **Title bar colors** controls it and is off by default, so title bars keep the focused colours. The switch needs an Umbriel version that has this key and is hidden otherwise. Customise the colours in **Settings → Umbriel → Title bar colors**. **Match Title Bar Colors to Noctalia Theme** (on by default) keeps it that way.
+
+Turn it off to edit the 13 `colors.title_bar` values with the color picker. Umbriel applies the `--overrides` file after `config.toml` and its includes, so the colors you pick there take priority over the template, and the template's colors are used as the starting point. Turning the switch on again removes those overrides and the theme colors show again. The picker sets the color and keeps the existing transparency of each value.
+
+### Compositor keybinds
+
+**Settings → Keybinds** lists every Umbriel keybind below Noctalia's own in-shell keys, grouped like Umbriel's cheatsheet (Apps, Screenshots, Focus, Move & size, Windows, Workspaces, Scratchpad, Overview, System, Media). The groups only appear when Noctalia runs under Umbriel started with `--overrides`.
+
+- **Change a key:** click the field of a bind and press the new keys. Umbriel spells its modifier `Mod`; it is Super on a real session and Alt when Umbriel runs nested (or whatever `general.mod_key` says), and the row description names the key. While a chord is being recorded Noctalia asks Umbriel to pass shortcuts through to the settings window, so chords that Umbriel itself binds can be captured. If you quit the window mid-recording and the shortcuts stay off, press <kbd>Mod</kbd>+<kbd>Shift</kbd>+<kbd>Escape</kbd> (`shortcuts-inhibit-toggle`) once.
+- **Conflicts:** a chord that is already bound to another action is refused with a message naming that action. Change or reset the other bind first.
+- **Reset one bind:** the reset button next to a changed bind puts it back on the chord that the layer below the overrides (your `config.toml`, or Umbriel's built-in set when it has no `[keybinds]` table) gives it.
+- **Reset all keybinds:** removes the keybind override completely, so `config.toml` applies again.
+- **Not editable:** the lone `Mod` tap action and the mouse-wheel chords are listed read-only. Binds that use mouse buttons are read-only too. Change those in `config.toml`.
+
+Defining a `[keybinds]` table replaces Umbriel's built-in binds, so an edit is saved as the complete bind set in the `--overrides` file, with `"unbind"` entries for chords that were removed or moved. Nothing else is lost and `config.toml` is never touched. Because the whole table is stored, later edits to the `[keybinds]` table in `config.toml` are shadowed by the override until you use **Reset all keybinds**.

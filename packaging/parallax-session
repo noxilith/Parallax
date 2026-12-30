@@ -1,0 +1,32 @@
+#!/bin/sh
+# Parallax session: the Umbriel compositor with the Noctalia shell as its startup command.
+# Started by a login manager (greetd, gdm, sddm, ...) through /usr/share/wayland-sessions/parallax.desktop.
+
+export XDG_SESSION_TYPE=wayland
+export XDG_CURRENT_DESKTOP=Parallax
+export XDG_SESSION_DESKTOP=Parallax
+
+share=/opt/parallax/share/parallax
+cfg=${XDG_CONFIG_HOME:-$HOME/.config}
+state=${XDG_STATE_HOME:-$HOME/.local/state}
+
+mkdir -p "$cfg/umbriel" "$cfg/noctalia" "$state/noctalia"
+
+# first run: Umbriel's own starting configuration (it loads the theme Noctalia generates) and Noctalia's theme template for Umbriel
+if [ ! -e "$cfg/umbriel/config.toml" ]; then
+    cp "$share/umbriel.toml" "$cfg/umbriel/config.toml"
+fi
+if [ ! -e "$cfg/noctalia/config.toml" ]; then
+    printf '[theme.templates]\nbuiltin_ids = ["umbriel"]\n' > "$cfg/noctalia/config.toml"
+fi
+
+# no session bus (no systemd user manager, e.g. a bare greetd): run one for the session
+if [ -z "${DBUS_SESSION_BUS_ADDRESS:-}" ] && [ -z "${PARALLAX_DBUS_RUN:-}" ] \
+    && [ ! -S "${XDG_RUNTIME_DIR:-/nonexistent}/bus" ] && command -v dbus-run-session >/dev/null 2>&1; then
+    PARALLAX_DBUS_RUN=1
+    export PARALLAX_DBUS_RUN
+    exec dbus-run-session -- "$0" "$@"
+fi
+
+# Umbriel reads the compositor settings Noctalia saves from the overrides file; Noctalia starts with the session
+exec /usr/bin/umbriel --overrides "$state/noctalia/umbriel.toml" -s noctalia
