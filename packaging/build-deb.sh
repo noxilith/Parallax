@@ -197,7 +197,7 @@ cat "$WORK/shlibdeps.log" || true
 echo "shlibs: $shl"
 
 depends="$shl, xkb-data, fontconfig, default-dbus-session-bus | dbus-session-bus, libpam-runtime"
-recommends="greetd, xwayland, pipewire, pipewire-pulse, wireplumber, foot, polkitd, xdg-desktop-portal, xdg-desktop-portal-gtk, xdg-desktop-portal-wlr, fonts-dejavu-core, fonts-noto-color-emoji, adwaita-icon-theme, librsvg2-common, libgl1-mesa-dri, libheif1, git, upower, power-profiles-daemon, sound-theme-freedesktop, gnome-keyring, dbus-user-session, wl-clipboard"
+recommends="greetd, kitty, xwayland, pipewire, pipewire-pulse, wireplumber, foot, polkitd, xdg-desktop-portal, xdg-desktop-portal-gtk, xdg-desktop-portal-wlr, fonts-dejavu-core, fonts-noto-color-emoji, adwaita-icon-theme, librsvg2-common, libgl1-mesa-dri, libheif1, git, upower, power-profiles-daemon, sound-theme-freedesktop, gnome-keyring, dbus-user-session, wl-clipboard"
 
 mkdir -p "$STAGE/DEBIAN"
 isize=$(du -sk "$STAGE" | cut -f1)

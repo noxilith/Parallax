@@ -69,7 +69,7 @@ namespace {
     }
 
     static constexpr std::array<std::string_view, 11> kTerminalCandidates = {
-        "x-terminal-emulator", "ghostty", "kitty",  "alacritty", "wezterm", "foot", "konsole",
+        "kitty", "x-terminal-emulator", "ghostty",  "alacritty", "wezterm", "foot", "konsole",
         "gnome-terminal",      "kgx",     "ptyxis", "xterm",
     };
     for (const auto candidate : kTerminalCandidates) {

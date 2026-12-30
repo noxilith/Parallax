@@ -5,6 +5,7 @@
 export XDG_SESSION_TYPE=wayland
 export XDG_CURRENT_DESKTOP=Parallax
 export XDG_SESSION_DESKTOP=Parallax
+export TERMINAL="${TERMINAL:-kitty}"
 
 share=/opt/parallax/share/parallax
 cfg=${XDG_CONFIG_HOME:-$HOME/.config}
