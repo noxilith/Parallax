@@ -21,12 +21,13 @@
 namespace settings {
   namespace {
 
-    constexpr std::array<SettingsSectionDescriptor, 25> kSettingsSections{{
+    constexpr std::array<SettingsSectionDescriptor, 26> kSettingsSections{{
         {SettingsSection::Appearance, "appearance", "adjustments-horizontal"},
         {SettingsSection::Wallpaper, "wallpaper", "paint"},
         {SettingsSection::Templates, "templates", "color-swatch"},
         {SettingsSection::Desktop, "desktop", "layout-board"},
         {SettingsSection::LockScreen, "lock-screen", "lock"},
+        {SettingsSection::LoginScreen, "login-screen", "login"},
         {SettingsSection::Dock, "dock", "layout-bottombar-inactive"},
         {SettingsSection::Panels, "panels", "layout-bottombar"},
         {SettingsSection::Launcher, "launcher", "rocket"},
@@ -193,6 +194,7 @@ namespace settings {
     registry::addDesktopSettings(entries, cfg);
     registry::addSecuritySettings(entries, cfg);
     registry::addLockScreenSettings(entries, cfg, env);
+    registry::addLoginScreenSettings(entries, cfg, env);
     registry::addShellSettings(entries, cfg, env);
     registry::addScreenshotSettings(entries, cfg);
     registry::addWindowSwitcherSettings(entries, cfg);

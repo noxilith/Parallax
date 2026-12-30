@@ -10,7 +10,9 @@
 #include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
+#include <algorithm>
 #include <fstream>
+#include <initializer_list>
 #include <ranges>
 #include <sstream>
 #include <string_view>
@@ -852,8 +854,62 @@ namespace {
           table.insert_or_assign(std::string(key), value);
         }
     );
+    const auto& opt = sync.options;
+    insertString(
+        appearance, "password_style", opt.passwordStyle,
+        [](toml::table& table, std::string_view key, const std::string& value) {
+          table.insert_or_assign(std::string(key), value);
+        }
+    );
+    if (opt.hideLogo.has_value()) {
+      appearance.insert_or_assign("hide_logo", *opt.hideLogo);
+    }
+    insertString(
+        appearance, "power_buttons_position", opt.powerButtonsPosition,
+        [](toml::table& table, std::string_view key, const std::string& value) {
+          table.insert_or_assign(std::string(key), value);
+        }
+    );
+    insertString(
+        appearance, "scheme_selector_position", opt.schemeSelectorPosition,
+        [](toml::table& table, std::string_view key, const std::string& value) {
+          table.insert_or_assign(std::string(key), value);
+        }
+    );
     if (!appearance.empty()) {
       root.insert("appearance", std::move(appearance));
+    }
+
+    toml::table clock;
+    if (opt.clockEnabled.has_value()) {
+      clock.insert_or_assign("enabled", *opt.clockEnabled);
+    }
+    insertString(
+        clock, "position", opt.clockPosition,
+        [](toml::table& table, std::string_view key, const std::string& value) {
+          table.insert_or_assign(std::string(key), value);
+        }
+    );
+    // Formats may legitimately be empty (hides that line), so keep empty strings.
+    if (opt.clockTimeFormat.has_value()) {
+      clock.insert_or_assign("time_format", *opt.clockTimeFormat);
+    }
+    if (opt.clockDateFormat.has_value()) {
+      clock.insert_or_assign("date_format", *opt.clockDateFormat);
+    }
+    if (!clock.empty()) {
+      root.insert("clock", std::move(clock));
+    }
+
+    toml::table auth;
+    if (opt.authAutoStartPam.has_value()) {
+      auth.insert_or_assign("auto_start_pam", *opt.authAutoStartPam);
+    }
+    if (opt.authAllowEmptyPassword.has_value()) {
+      auth.insert_or_assign("allow_empty_password", *opt.authAllowEmptyPassword);
+    }
+    if (!auth.empty()) {
+      root.insert("auth", std::move(auth));
     }
 
     toml::table output;
@@ -921,6 +977,16 @@ namespace {
     sync.outputTransforms = full.outputTransforms;
     sync.outputScales = full.outputScales;
     sync.appearance = full.appearance;
+    sync.options.hideLogo = full.appearanceHideLogo;
+    sync.options.passwordStyle = full.appearancePasswordStyle;
+    sync.options.powerButtonsPosition = full.appearancePowerButtonsPosition;
+    sync.options.schemeSelectorPosition = full.appearanceSchemeSelectorPosition;
+    sync.options.clockEnabled = full.clockEnabled;
+    sync.options.clockPosition = full.clockPosition;
+    sync.options.clockTimeFormat = full.clockTimeFormat;
+    sync.options.clockDateFormat = full.clockDateFormat;
+    sync.options.authAutoStartPam = full.authAutoStartPam;
+    sync.options.authAllowEmptyPassword = full.authAllowEmptyPassword;
 
     if (const auto* sessionNode = root.get("session")) {
       if (const auto* sessionTable = sessionNode->as_table()) {
@@ -1118,6 +1184,126 @@ namespace greeter::config {
     const std::string content = out.str();
     file.write(content.data(), static_cast<std::streamsize>(content.size()));
     return file.good();
+  }
+
+  namespace {
+
+    constexpr std::size_t kClockFormatLengthLimit = 128;
+
+    bool isCornerPosition(std::string_view v) {
+      return v == "hidden" || v == "bottom-left" || v == "bottom-right" || v == "top-left" || v == "top-right";
+    }
+
+    bool isClockPosition(std::string_view v) {
+      return v == "above-panel" || v == "top-left" || v == "top-center" || v == "top-right" || v == "bottom-left"
+          || v == "bottom-center" || v == "bottom-right";
+    }
+
+    bool isSafeClockFormat(std::string_view v) {
+      if (v.size() > kClockFormatLengthLimit) {
+        return false;
+      }
+      for (const char ch : v) {
+        const auto c = static_cast<unsigned char>(ch);
+        if (c < 0x20U || c == 0x7FU) {
+          return false;
+        }
+      }
+      return true;
+    }
+
+  } // namespace
+
+  bool validateSyncOptions(const GreeterSyncOptions& o, std::string& errorOut) {
+    if (o.passwordStyle.has_value() && *o.passwordStyle != "default" && *o.passwordStyle != "random") {
+      errorOut = "invalid appearance.password_style";
+      return false;
+    }
+    if (o.powerButtonsPosition.has_value() && !isCornerPosition(*o.powerButtonsPosition)) {
+      errorOut = "invalid appearance.power_buttons_position";
+      return false;
+    }
+    if (o.schemeSelectorPosition.has_value() && !isCornerPosition(*o.schemeSelectorPosition)) {
+      errorOut = "invalid appearance.scheme_selector_position";
+      return false;
+    }
+    if (o.clockPosition.has_value() && !isClockPosition(*o.clockPosition)) {
+      errorOut = "invalid clock.position";
+      return false;
+    }
+    if (o.clockTimeFormat.has_value() && !isSafeClockFormat(*o.clockTimeFormat)) {
+      errorOut = "invalid clock.time_format";
+      return false;
+    }
+    if (o.clockDateFormat.has_value() && !isSafeClockFormat(*o.clockDateFormat)) {
+      errorOut = "invalid clock.date_format";
+      return false;
+    }
+    return true;
+  }
+
+  bool validateStagedSyncOptionsToml(const std::filesystem::path& path, std::string& errorOut) {
+    toml::table root;
+    try {
+      root = toml::parse_file(path.string());
+    } catch (const toml::parse_error& e) {
+      errorOut = std::string("staged sync.toml is not valid TOML: ") + std::string(e.description());
+      return false;
+    }
+
+    const auto checkTable = [&](std::string_view name, std::initializer_list<std::string_view> allowedKeys,
+                                const auto& checker) -> bool {
+      const toml::node* node = root.get(name);
+      if (node == nullptr) {
+        return true;
+      }
+      const toml::table* table = node->as_table();
+      if (table == nullptr) {
+        errorOut = "staged sync.toml [" + std::string(name) + "] must be a table";
+        return false;
+      }
+      for (const auto& [key, value] : *table) {
+        const std::string_view keyView = key.str();
+        if (std::ranges::find(allowedKeys, keyView) == allowedKeys.end()) {
+          errorOut = "staged sync.toml contains unknown key " + std::string(name) + "." + std::string(keyView);
+          return false;
+        }
+        if (!checker(keyView, value)) {
+          errorOut = "staged sync.toml contains an invalid " + std::string(name) + "." + std::string(keyView);
+          return false;
+        }
+      }
+      return true;
+    };
+
+    const auto isBool = [](const toml::node& n) { return n.is_boolean(); };
+    const auto isString = [](const toml::node& n) { return n.is_string(); };
+
+    // [appearance] holds many pre-existing keys validated elsewhere; only the option keys are typed here.
+    if (const toml::node* node = root.get("appearance"); node != nullptr && node->is_table()) {
+      for (const auto& [key, value] : *node->as_table()) {
+        const std::string_view k = key.str();
+        const bool ok = k == "hide_logo"
+            ? isBool(value)
+            : (k == "password_style" || k == "power_buttons_position" || k == "scheme_selector_position")
+                ? isString(value)
+                : true;
+        if (!ok) {
+          errorOut = "staged sync.toml contains an invalid appearance." + std::string(k);
+          return false;
+        }
+      }
+    }
+    if (!checkTable(
+            "clock", {"enabled", "position", "time_format", "date_format"},
+            [&](std::string_view k, const toml::node& v) { return k == "enabled" ? isBool(v) : isString(v); }
+        )) {
+      return false;
+    }
+    return checkTable(
+        "auth", {"auto_start_pam", "allow_empty_password"},
+        [&](std::string_view, const toml::node& v) { return isBool(v); }
+    );
   }
 
   GreeterSyncFile loadSync(const std::filesystem::path& path) {

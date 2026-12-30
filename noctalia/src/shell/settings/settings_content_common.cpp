@@ -389,6 +389,7 @@ namespace settings {
     case SettingsSection::Wallpaper:
     case SettingsSection::Desktop:
     case SettingsSection::LockScreen:
+    case SettingsSection::LoginScreen:
     case SettingsSection::Dock:
     case SettingsSection::Panels:
     case SettingsSection::ControlCenter:
@@ -427,6 +428,7 @@ namespace settings {
     case SettingsSection::Wallpaper:
     case SettingsSection::Desktop:
     case SettingsSection::LockScreen:
+    case SettingsSection::LoginScreen:
     case SettingsSection::Dock:
     case SettingsSection::Panels:
     case SettingsSection::ControlCenter:

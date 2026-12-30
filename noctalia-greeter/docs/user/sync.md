@@ -38,6 +38,14 @@ is intentionally rejected; install a manual build into a trusted system prefix.
 - corner radius scale (`[shell] corner_radius_scale`)
 - shell font (`[shell] font_family`)
 - monitor layout, orientation, and effective per-output scale
+- login-screen options edited in Noctalia under **Settings → Login Screen**
+  (`[shell.greeter]`): logo, password style, power-button and scheme-selector
+  positions, clock, `auth.auto_start_pam` and `auth.allow_empty_password`
+
+The options are written to `sync.toml` and validated by the helper (unknown keys or values are
+rejected). `greeter.toml` still wins for each key it sets. They require a helper that reports the
+`greeter-options-v1` capability (`noctalia-greeter-apply-appearance --supports greeter-options-v1`);
+Noctalia omits them for older helpers, and an older greeter ignores them.
 
 The constrained `--sync` operation deliberately excludes session power
 commands and custom session actions. Existing session commands and other
@@ -51,7 +59,7 @@ The synced font must be available to the greeter account through Fontconfig. Sys
 
 ## Run Sync
 
-Open **Settings → Security → Noctalia Greeter → Sync Now**. Log out or restart greetd to see the result on the login screen.
+Open **Settings → Login Screen → Sync Now**. Log out or restart greetd to see the result on the login screen.
 
 Enable **Auto-Sync Greeter** on the same settings page to sync whenever the wallpaper, palette, theme mode, or shell font changes. Rapid changes are debounced into one operation. A corner-radius-only change still needs **Sync Now**, unless it arrives with another auto-sync trigger.
 
@@ -155,7 +163,7 @@ mode, not a migration step that users are expected to replace.
 
 For the normal authenticated flow, a Polkit authentication agent must be
 running in the desktop session. An existing desktop agent is enough. On a
-minimal compositor with logind or elogind, enable **Settings → Security →
+minimal compositor with logind or elogind, enable **Settings → Login Screen →
 Polkit Agent** in Noctalia. A compatible passwordless rule removes the prompt
 for its selected users, so it does not need an agent for this action.
 

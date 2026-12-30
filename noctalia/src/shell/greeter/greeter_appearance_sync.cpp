@@ -70,6 +70,9 @@ namespace {
   constexpr std::string_view kSyncArgument = "--sync";
   constexpr std::string_view kCapabilityArgument = "--supports";
   constexpr std::string_view kSecureSyncCapability = "secure-sync-v1";
+  // Newer helpers also accept login-screen options ([shell.greeter]) in the staged sync.toml.
+  constexpr std::string_view kGreeterOptionsCapability = "greeter-options-v1";
+  constexpr std::size_t kClockFormatLengthLimit = 128;
   constexpr std::string_view kGreeterName = "noctalia-greeter";
   constexpr std::string_view kGreeterTomlFileName = "greeter.toml";
   constexpr std::string_view kDefaultGreeterStateDir = "/var/lib/noctalia-greeter";
@@ -332,6 +335,25 @@ namespace {
     return greeter::detail::classifyApplyHelperProtocol(result);
   }
 
+  // Older helpers print usage and exit non-zero for unknown capabilities; only a helper that echoes the
+  // capability gets the login-screen options, so an older greeter never sees keys it does not understand.
+  bool helperSupportsGreeterOptions(std::string_view helper) {
+    process::RunOptions options;
+    options.timeout = std::chrono::seconds(1);
+    options.maxOutputBytes = 16U * 1024U;
+    const process::RunResult result = process::runSync(
+        std::vector<std::string>{
+            std::string(helper), std::string(kCapabilityArgument), std::string(kGreeterOptionsCapability)
+        },
+        options
+    );
+    return !result.timedOut
+        && !result.outTruncated
+        && !result.errTruncated
+        && result.exitCode == 0
+        && result.out == kGreeterOptionsCapability;
+  }
+
   bool defaultStateDirectorySelected() { return isDefaultGreeterStateDirectory(selectedGreeterStateDirectory()); }
 
   GreeterSyncMode chooseSyncMode(const ApplyHelperProtocol protocol) {
@@ -422,6 +444,52 @@ namespace {
     }
   }
 
+  // Clock formats reach the greeter's formatter; keep them short, printable and non-empty-safe.
+  std::string sanitizedClockFormat(const std::string& value, std::string_view fallback, std::string_view name) {
+    const bool printable = std::ranges::none_of(value, [](const char ch) {
+      const auto c = static_cast<unsigned char>(ch);
+      return c < 0x20U || c == 0x7FU;
+    });
+    if (value.size() > kClockFormatLengthLimit || !printable) {
+      kLog.warn("greeter sync: ignoring invalid {}; using the default", name);
+      return std::string(fallback);
+    }
+    return value;
+  }
+
+  // Login-screen options are a full snapshot: the greeter replaces its synced options with these.
+  // greeter.toml values (admin-owned) still win per key on the greeter side.
+  void appendGreeterOptionsToSyncToml(toml::table& root, toml::table& appearance, const ShellGreeterConfig& g) {
+    const ShellGreeterConfig defaults;
+    appearance.insert_or_assign("hide_logo", g.hideLogo);
+    appearance.insert_or_assign("password_style", std::string(enumToKey(kPasswordMaskStyles, g.passwordStyle)));
+    appearance.insert_or_assign(
+        "power_buttons_position", std::string(enumToKey(kGreeterCorners, g.powerButtonsPosition))
+    );
+    appearance.insert_or_assign(
+        "scheme_selector_position", std::string(enumToKey(kGreeterCorners, g.schemeSelectorPosition))
+    );
+
+    toml::table clock;
+    clock.insert_or_assign("enabled", g.clockEnabled);
+    clock.insert_or_assign("position", std::string(enumToKey(kGreeterClockPositions, g.clockPosition)));
+    clock.insert_or_assign(
+        "time_format", sanitizedClockFormat(g.clockTimeFormat, defaults.clockTimeFormat, "clock_time_format")
+    );
+    clock.insert_or_assign(
+        "date_format", sanitizedClockFormat(g.clockDateFormat, defaults.clockDateFormat, "clock_date_format")
+    );
+    root.insert("clock", std::move(clock));
+
+    toml::table auth;
+    // Auto leaves the key out so the greeter detects fingerprint/face support in greetd's PAM stack.
+    if (g.authAutoStartPam != GreeterAutoStartPam::Auto) {
+      auth.insert_or_assign("auto_start_pam", g.authAutoStartPam == GreeterAutoStartPam::On);
+    }
+    auth.insert_or_assign("allow_empty_password", g.authAllowEmptyPassword);
+    root.insert("auth", std::move(auth));
+  }
+
   std::string formatToml(const toml::table& table) {
     std::ostringstream out;
     out << toml::toml_formatter{
@@ -436,7 +504,7 @@ namespace {
       const std::filesystem::path& staging, const Config& config, std::string_view resolvedMode,
       const std::string& wallpaperPath, const std::string& installedWallpaperName,
       const std::vector<StagedOutputWallpaper>& outputWallpapers, const std::filesystem::path& installedStateDirectory,
-      const GreeterSyncMode mode
+      const GreeterSyncMode mode, const bool stageGreeterOptions
   ) {
     toml::table root;
     toml::table appearance;
@@ -507,6 +575,9 @@ namespace {
       }
     }
 
+    if (stageGreeterOptions) {
+      appendGreeterOptionsToSyncToml(root, appearance, config.shell.greeter);
+    }
     root.insert("appearance", std::move(appearance));
     if (mode == GreeterSyncMode::LegacyAuthenticated) {
       appendSessionToSyncToml(root, config.shell.session);
@@ -1016,6 +1087,11 @@ namespace greeter {
       }
     }
 
+    const bool stageGreeterOptions = helperSupportsGreeterOptions(helper);
+    if (!stageGreeterOptions) {
+      kLog.info("greeter sync: helper predates login-screen options; skipping [shell.greeter]");
+    }
+
     const auto staging = makeStagingDirectory(mode);
     if (staging.empty()) {
       kLog.warn("failed to create greeter sync staging directory");
@@ -1095,7 +1171,7 @@ namespace greeter {
     }
     if (!writeStagedSyncToml(
             staging, config, resolvedThemeMode, wallpaperPath, installedWallpaperName, outputWallpapers, stateDirectory,
-            mode
+            mode, stageGreeterOptions
         )) {
       return GreeterSyncLaunch::Failed;
     }

@@ -634,6 +634,11 @@ namespace greeter::appearance {
         return false;
       }
       appearanceUpdate.appearance = staged.appearance;
+      // A staged payload carrying appearance.hide_logo is a full snapshot of the login-screen options
+      // (written by newer Noctalia); older payloads leave existing options untouched.
+      if (staged.options.hideLogo.has_value()) {
+        appearanceUpdate.options = staged.options;
+      }
       if (includeSessionCommands) {
         appearanceUpdate.sessionPowerSuspend = staged.sessionPowerSuspend;
         appearanceUpdate.sessionPowerReboot = staged.sessionPowerReboot;

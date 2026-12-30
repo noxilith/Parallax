@@ -624,6 +624,14 @@ void Application::initStyleThemeAndWayland() {
     m_httpClient.setOfflineMode(m_configService.config().shell.offlineMode);
     m_scriptApi.setConfigSnapshot(m_configService.configTable());
   });
+  m_appliedGreeterConfig = m_configService.config().shell.greeter;
+  m_configService.addReloadCallback([this] {
+    // Login-screen options reach the greeter through the same auto-sync path as appearance changes.
+    if (!(m_appliedGreeterConfig == m_configService.config().shell.greeter)) {
+      m_appliedGreeterConfig = m_configService.config().shell.greeter;
+      scheduleGreeterAutoSync();
+    }
+  });
   m_configService.addReloadCallback([this] { syncClipboardService(); });
   m_configService.addReloadCallback([this] { syncScreenTimeService(); });
   m_communityPaletteService.setReadyCallback([this] {

@@ -2,6 +2,7 @@
 
 #include "app/deferred_call_poll_source.h"
 #include "app/timer_poll_source.h"
+#include "config/config_types.h"
 #include "calendar/calendar_poll_source.h"
 #include "calendar/calendar_reminder_monitor.h"
 #include "calendar/calendar_reminder_poll_source.h"
@@ -368,6 +369,7 @@ private:
   std::vector<std::string> m_iconColorSchemeRoots;
   Palette m_iconColorSchemePalette;
   std::string m_appliedFontFamily;
+  ShellGreeterConfig m_appliedGreeterConfig;
   float m_appliedTextScale = 0.0F;
   // Outlives the panels, widgets, and layers whose pixel stream views register with it.
   PixelStreamService m_pixelStreamService;

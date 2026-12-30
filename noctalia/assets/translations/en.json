@@ -1485,6 +1485,7 @@
         "calendar-reminders": "Reminders",
         "capsules": "Capsules",
         "clipboard": "Clipboard",
+        "clock": "Clock",
         "community": "Community",
         "control-center": "Control Center",
         "dead-zone": "Dead Zone",
@@ -1581,6 +1582,7 @@
         "launcher": "Launcher",
         "location": "Location",
         "lock-screen": "Lock Screen",
+        "login-screen": "Login Screen",
         "niri": "Niri",
         "notifications": "Notifications",
         "osd": "OSD",
@@ -1765,6 +1767,27 @@
         "app-icon-source": {
           "desktop": "Desktop Entry",
           "window": "Window"
+        },
+        "greeter-auto-start-pam": {
+          "auto": "Auto",
+          "off": "Off",
+          "on": "On"
+        },
+        "greeter-clock-position": {
+          "above-panel": "Above Login Panel",
+          "bottom-center": "Bottom Center",
+          "bottom-left": "Bottom Left",
+          "bottom-right": "Bottom Right",
+          "top-center": "Top Center",
+          "top-left": "Top Left",
+          "top-right": "Top Right"
+        },
+        "greeter-corner": {
+          "bottom-left": "Bottom Left",
+          "bottom-right": "Bottom Right",
+          "hidden": "Hidden",
+          "top-left": "Top Left",
+          "top-right": "Top Right"
         },
         "launcher-default-view": {
           "all": "All",
@@ -3565,6 +3588,46 @@
           "description": "Resolve the connection's public WAN IP (via api.noctalia.dev) and show it in the Control Center network tab",
           "label": "Show WAN IP"
         },
+        "greeter-auth-allow-empty-password": {
+          "description": "Let Enter submit an empty password on the login screen (security keys or other passwordless PAM stacks).",
+          "label": "Empty Password Submit"
+        },
+        "greeter-auth-auto-start-pam": {
+          "description": "Auto lets the greeter detect fingerprint or face unlock in its PAM stack. On or Off forces whether authentication starts without pressing Enter.",
+          "label": "Start Authentication Automatically"
+        },
+        "greeter-clock-date-format": {
+          "description": "Format of the date line using strftime codes, for example %A, %x. Empty hides the date.",
+          "label": "Clock Date Format"
+        },
+        "greeter-clock-enabled": {
+          "description": "Show the time and date on the login screen.",
+          "label": "Show Clock"
+        },
+        "greeter-clock-position": {
+          "description": "Where the clock is placed on the login screen.",
+          "label": "Clock Position"
+        },
+        "greeter-clock-time-format": {
+          "description": "Format of the time line, for example {:%H:%M} or {:%I:%M %p}. Empty hides the time.",
+          "label": "Clock Time Format"
+        },
+        "greeter-hide-logo": {
+          "description": "Hide the Noctalia logo on the login screen.",
+          "label": "Hide Logo"
+        },
+        "greeter-password-style": {
+          "description": "How typed characters are masked on the login screen.",
+          "label": "Password Style"
+        },
+        "greeter-power-buttons-position": {
+          "description": "Where the power buttons appear on the login screen, or hide them.",
+          "label": "Power Buttons Position"
+        },
+        "greeter-scheme-selector-position": {
+          "description": "Where the color scheme picker appears on the login screen, or hide it.",
+          "label": "Scheme Selector Position"
+        },
         "greeter-sync-auto": {
           "description": "Automatically sync the greeter whenever wallpaper, colors, theme mode, or shell font change. Authorization still follows system policy; this setting does not enable passwordless sync.",
           "label": "Auto-Sync Greeter"
@@ -3859,7 +3922,7 @@
         },
         "sync-greeter": {
           "button": "Sync Now",
-          "description": "Copy the current appearance and monitor arrangement to Noctalia Greeter. Administrator approval is requested unless system policy authorizes passwordless sync for your user.",
+          "description": "Copy the current appearance, monitor arrangement and the login screen options on this page to Noctalia Greeter. Values set in the administrator-owned greeter.toml override these. Changes apply after Sync Now or auto-sync and the next logout. Administrator approval is requested unless system policy authorizes passwordless sync for your user.",
           "label": "Noctalia Greeter"
         },
         "telemetry": {

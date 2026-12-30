@@ -94,8 +94,29 @@ namespace greeter::config {
     std::optional<float> clockDateFontSize;
   };
 
+  // Login-screen options Noctalia can push through Sync (sync.toml). greeter.toml wins per key.
+  // A staged payload is a full snapshot of these options when it carries appearance.hide_logo.
+  struct GreeterSyncOptions {
+    std::optional<bool> hideLogo;
+    std::optional<std::string> passwordStyle;
+    std::optional<std::string> powerButtonsPosition;
+    std::optional<std::string> schemeSelectorPosition;
+    std::optional<bool> clockEnabled;
+    std::optional<std::string> clockPosition;
+    std::optional<std::string> clockTimeFormat;
+    std::optional<std::string> clockDateFormat;
+    std::optional<bool> authAutoStartPam;
+    std::optional<bool> authAllowEmptyPassword;
+
+    [[nodiscard]] bool any() const {
+      return hideLogo || passwordStyle || powerButtonsPosition || schemeSelectorPosition || clockEnabled
+          || clockPosition || clockTimeFormat || clockDateFormat || authAutoStartPam || authAllowEmptyPassword;
+    }
+  };
+
   // Sync + UI mutable file (sync.toml). Never managed by Nix. Loses to greeter.toml.
   struct GreeterSyncFile {
+    GreeterSyncOptions options;
     std::optional<std::string> sessionLast;
     std::optional<std::string> appearanceScheme;
     std::optional<std::string> outputLayout;
@@ -123,6 +144,12 @@ namespace greeter::config {
   [[nodiscard]] GreeterConfigFile loadConfig(const std::filesystem::path& path);
   // Writes declarative keys only; never persists session.last.
   [[nodiscard]] bool writeConfig(const std::filesystem::path& path, const GreeterConfigFile& config);
+
+  // Value checks for GreeterSyncOptions (enum positions, bounded format strings). Returns false and sets errorOut.
+  [[nodiscard]] bool validateSyncOptions(const GreeterSyncOptions& options, std::string& errorOut);
+  // Strict raw-TOML check of the option keys in a staged sync.toml: wrong types and unknown keys inside the
+  // [clock] / [auth] tables are rejected (the lenient loader would silently drop them).
+  [[nodiscard]] bool validateStagedSyncOptionsToml(const std::filesystem::path& path, std::string& errorOut);
 
   [[nodiscard]] GreeterSyncFile loadSync(const std::filesystem::path& path);
   [[nodiscard]] bool writeSync(const std::filesystem::path& path, const GreeterSyncFile& sync);

@@ -3587,21 +3587,29 @@ namespace umbriel {
     if (factor == m_zoom || m_tree == nullptr) {
       return;
     }
-    if (m_zoom == 1.0) {
-      int originX = 0;
-      int originY = 0;
-      wlr_scene_node_coords(&m_tree->node, &originX, &originY);
-      wlr_box box{};
-      if (m_group != nullptr && m_group->output() != nullptr) {
-        wlr_output_layout_get_box(m_server->outputLayout(), m_group->output()->wlr(), &box);
+    int originX = 0;
+    int originY = 0;
+    wlr_scene_node_coords(&m_tree->node, &originX, &originY);
+    wlr_box box{};
+    if (m_group != nullptr && m_group->output() != nullptr) {
+      wlr_output_layout_get_box(m_server->outputLayout(), m_group->output()->wlr(), &box);
+    }
+    if (box.width > 0 && box.height > 0 && wlr_box_contains_point(&box, lx, ly)) {
+      // Keep the workspace point under the pointer fixed on screen. With the presentation
+      // screen = origin + slide + pivot * (1 - zoom) + zoom * local, the local point under the pointer is
+      // (pointer - slide - pivot * (1 - zoom)) / zoom, and the new pivot that keeps it in place follows from
+      // pointer - slide - factor * local = pivot' * (1 - factor).
+      const double cx = lx - originX - m_slideFractionX;
+      const double cy = ly - originY - m_slideFractionY;
+      const double localX = (cx - m_zoomPivotX * (1.0 - m_zoom)) / m_zoom;
+      const double localY = (cy - m_zoomPivotY * (1.0 - m_zoom)) / m_zoom;
+      if (factor < 1.0) {
+        m_zoomPivotX = (cx - factor * localX) / (1.0 - factor);
+        m_zoomPivotY = (cy - factor * localY) / (1.0 - factor);
       }
-      if (box.width > 0 && box.height > 0 && wlr_box_contains_point(&box, lx, ly)) {
-        m_zoomPivotX = lx - originX;
-        m_zoomPivotY = ly - originY;
-      } else {
-        m_zoomPivotX = box.x + box.width / 2.0 - originX;
-        m_zoomPivotY = box.y + box.height / 2.0 - originY;
-      }
+    } else if (m_zoom == 1.0) {
+      m_zoomPivotX = box.x + box.width / 2.0 - originX;
+      m_zoomPivotY = box.y + box.height / 2.0 - originY;
     }
     m_zoom = factor;
     applyTreeTransform();

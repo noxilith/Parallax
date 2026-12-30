@@ -83,7 +83,7 @@ The lock screen's power buttons come from the session actions. To run one from t
 
 ## Greeter sync
 
-Noctalia can copy its appearance, wallpaper and output settings to [Noctalia Greeter](/greeter/). It needs the greeter, `noctalia-greeter-apply-appearance` and an administrator privilege tool. Without them, auto-sync stays off, the **Greeter** settings are hidden and the `greeter-sync` IPC command is not registered.
+Noctalia can copy its appearance, wallpaper and output settings to [Noctalia Greeter](/greeter/). It needs the greeter, `noctalia-greeter-apply-appearance` and an administrator privilege tool. Without them, auto-sync stays off, the **Login Screen** settings page is hidden and the `greeter-sync` IPC command is not registered.
 
 :::caution[Passwordless version requirement]
 Passwordless sync requires **Noctalia Greeter 1.5.0 or newer** together with **the next Noctalia release after 5.0.1**. Current `-git` packages or manual builds from `main` also work when both are up to date.
@@ -124,7 +124,38 @@ privilege_command = "ghostty -e pkexec"
 | `auto_sync`         | `bool`   | `false` | Sync whenever wallpaper, colors, theme mode or shell font change. Ignored when the greeter is not installed. Does not change how Polkit authorizes.                                                                       |
 | `privilege_command` | `string` | `""`    | Wraps or replaces the privilege tool for **Sync Now**. Passwordless sync must end in `pkexec` (such as `ghostty -e pkexec`); the legacy path also accepts `run0` or terminal-wrapped `sudo`. Leave empty for the default. |
 
-Settings → Lock Screen → Auto-Sync Greeter and **Greeter Sync Privilege Command** set these.
+Settings → Login Screen → Auto-Sync Greeter and **Greeter Sync Privilege Command** set these.
+
+### Login screen options
+
+The **Login Screen** settings page also edits the greeter's own options. Noctalia stores them under `[shell.greeter]` and pushes them to the greeter's `sync.toml` with **Sync Now** or auto-sync; they take effect on the next logout. Values the administrator set in the greeter's `greeter.toml` override these per key. They need Noctalia Greeter with the `greeter-options-v1` helper capability; an older helper silently skips them.
+
+```toml
+[shell.greeter]
+hide_logo = true
+password_style = "default"
+power_buttons_position = "bottom-right"
+scheme_selector_position = "top-right"
+clock_enabled = true
+clock_position = "above-panel"
+clock_time_format = "{:%H:%M}"
+clock_date_format = "%A, %x"
+auth_auto_start_pam = "auto"
+auth_allow_empty_password = false
+```
+
+| Key                         | Type     | Default          | Description                                                                                                  |
+| --------------------------- | -------- | ---------------- | ------------------------------------------------------------------------------------------------------------ |
+| `hide_logo`                 | `bool`   | `true`           | Hide the Noctalia logo.                                                                                      |
+| `password_style`            | `string` | `"default"`      | `default` or `random`.                                                                                       |
+| `power_buttons_position`    | `string` | `"bottom-right"` | `bottom-right`, `bottom-left`, `top-left`, `top-right` or `hidden`.                                          |
+| `scheme_selector_position`  | `string` | `"top-right"`    | Same values as above.                                                                                        |
+| `clock_enabled`             | `bool`   | `true`           | Show the clock.                                                                                              |
+| `clock_position`            | `string` | `"above-panel"`  | `above-panel`, `top-left`, `top-center`, `top-right`, `bottom-left`, `bottom-center` or `bottom-right`.      |
+| `clock_time_format`         | `string` | `"{:%H:%M}"`     | Time line format.                                                                                            |
+| `clock_date_format`         | `string` | `"%A, %x"`       | Date line format.                                                                                            |
+| `auth_auto_start_pam`       | `string` | `"auto"`         | `auto` lets the greeter detect fingerprint or face in PAM; `on` and `off` force it.                          |
+| `auth_allow_empty_password` | `bool`   | `false`          | Let Enter submit an empty password.                                                                          |
 
 - Only one sync runs at a time; an overlapping `greeter-sync` IPC request reports that a sync is in progress.
 - With `[wallpaper].enabled = false`, sync removes the greeter's wallpaper, which then shows the palette's surface color.

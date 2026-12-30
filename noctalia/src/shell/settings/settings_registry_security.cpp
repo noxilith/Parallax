@@ -242,19 +242,102 @@ namespace settings::registry {
       e.visibleWhen = lockscreenOn;
       entries.push_back(std::move(e));
     }
-    if (env.greeterSyncAvailable) {
-      entries.push_back(makeEntry(
-          SettingsSection::LockScreen, "greeter", tr("settings.schema.shell.greeter-sync-privilege-command.label"),
-          tr("settings.schema.shell.greeter-sync-privilege-command.description"),
-          {"shell", "greeter_sync", "privilege_command"},
-          TextSetting{
-              .value = cfg.shell.greeterSync.privilegeCommand,
-              .placeholder = "pkexec",
-              .browseFileExtensions = {},
-          },
-          "greeter sync pkexec run0 ghostty terminal sudo polkit wrapper"
-      ));
+  }
+
+  void addLoginScreenSettings(std::vector<SettingEntry>& entries, const Config& cfg, const RegistryEnvironment& env) {
+    using i18n::tr;
+    // The whole page needs the greeter and its apply helper; without them the section stays hidden.
+    if (!env.greeterSyncAvailable) {
+      return;
     }
+    const auto& g = cfg.shell.greeter;
+    const auto clockOn = [](const Config& c) { return c.shell.greeter.clockEnabled; };
+
+    // The Sync Now button and Auto-Sync toggle are inserted ahead of this entry (the sync group leads the page) by the settings window,
+    // which owns the sync action.
+    entries.push_back(makeEntry(
+        SettingsSection::LoginScreen, "greeter", tr("settings.schema.shell.greeter-sync-privilege-command.label"),
+        tr("settings.schema.shell.greeter-sync-privilege-command.description"),
+        {"shell", "greeter_sync", "privilege_command"},
+        TextSetting{
+            .value = cfg.shell.greeterSync.privilegeCommand,
+            .placeholder = "pkexec",
+            .browseFileExtensions = {},
+        },
+        "greeter sync pkexec run0 ghostty terminal sudo polkit wrapper"
+    ));
+
+    entries.push_back(makeEntry(
+        SettingsSection::LoginScreen, "appearance", tr("settings.schema.shell.greeter-hide-logo.label"),
+        tr("settings.schema.shell.greeter-hide-logo.description"), {"shell", "greeter", "hide_logo"},
+        ToggleSetting{g.hideLogo}, "greeter login screen logo brand hide"
+    ));
+    entries.push_back(makeEntry(
+        SettingsSection::LoginScreen, "appearance", tr("settings.schema.shell.greeter-password-style.label"),
+        tr("settings.schema.shell.greeter-password-style.description"), {"shell", "greeter", "password_style"},
+        asSegmented(enumSelect(kPasswordMaskStyles, g.passwordStyle)), "greeter login password mask dots icons"
+    ));
+    entries.push_back(makeEntry(
+        SettingsSection::LoginScreen, "appearance", tr("settings.schema.shell.greeter-power-buttons-position.label"),
+        tr("settings.schema.shell.greeter-power-buttons-position.description"),
+        {"shell", "greeter", "power_buttons_position"}, enumSelect(kGreeterCorners, g.powerButtonsPosition),
+        "greeter login power buttons shutdown reboot suspend corner position hidden"
+    ));
+    entries.push_back(makeEntry(
+        SettingsSection::LoginScreen, "appearance", tr("settings.schema.shell.greeter-scheme-selector-position.label"),
+        tr("settings.schema.shell.greeter-scheme-selector-position.description"),
+        {"shell", "greeter", "scheme_selector_position"}, enumSelect(kGreeterCorners, g.schemeSelectorPosition),
+        "greeter login color scheme selector picker corner position hidden"
+    ));
+
+    entries.push_back(makeEntry(
+        SettingsSection::LoginScreen, "clock", tr("settings.schema.shell.greeter-clock-enabled.label"),
+        tr("settings.schema.shell.greeter-clock-enabled.description"), {"shell", "greeter", "clock_enabled"},
+        ToggleSetting{g.clockEnabled}, "greeter login clock time date show hide"
+    ));
+    {
+      auto e = makeEntry(
+          SettingsSection::LoginScreen, "clock", tr("settings.schema.shell.greeter-clock-position.label"),
+          tr("settings.schema.shell.greeter-clock-position.description"), {"shell", "greeter", "clock_position"},
+          enumSelect(kGreeterClockPositions, g.clockPosition), "greeter login clock position corner above panel"
+      );
+      e.visibleWhen = clockOn;
+      entries.push_back(std::move(e));
+    }
+    {
+      auto e = makeEntry(
+          SettingsSection::LoginScreen, "clock", tr("settings.schema.shell.greeter-clock-time-format.label"),
+          tr("settings.schema.shell.greeter-clock-time-format.description"), {"shell", "greeter", "clock_time_format"},
+          TextSetting{.value = g.clockTimeFormat, .placeholder = "{:%H:%M}", .browseFileExtensions = {}},
+          "greeter login clock time format strftime 12 24 hour"
+      );
+      e.visibleWhen = clockOn;
+      entries.push_back(std::move(e));
+    }
+    {
+      auto e = makeEntry(
+          SettingsSection::LoginScreen, "clock", tr("settings.schema.shell.greeter-clock-date-format.label"),
+          tr("settings.schema.shell.greeter-clock-date-format.description"), {"shell", "greeter", "clock_date_format"},
+          TextSetting{.value = g.clockDateFormat, .placeholder = "%A, %x", .browseFileExtensions = {}},
+          "greeter login clock date format strftime"
+      );
+      e.visibleWhen = clockOn;
+      entries.push_back(std::move(e));
+    }
+
+    entries.push_back(makeEntry(
+        SettingsSection::LoginScreen, "authentication", tr("settings.schema.shell.greeter-auth-auto-start-pam.label"),
+        tr("settings.schema.shell.greeter-auth-auto-start-pam.description"), {"shell", "greeter", "auth_auto_start_pam"},
+        asSegmented(enumSelect(kGreeterAutoStartPamModes, g.authAutoStartPam)),
+        "greeter login pam fingerprint face fprintd howdy auto start authentication"
+    ));
+    entries.push_back(makeEntry(
+        SettingsSection::LoginScreen, "authentication",
+        tr("settings.schema.shell.greeter-auth-allow-empty-password.label"),
+        tr("settings.schema.shell.greeter-auth-allow-empty-password.description"),
+        {"shell", "greeter", "auth_allow_empty_password"}, ToggleSetting{g.authAllowEmptyPassword},
+        "greeter login empty password passwordless smartcard security key"
+    ));
   }
 
 } // namespace settings::registry

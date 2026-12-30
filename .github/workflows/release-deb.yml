@@ -8,7 +8,7 @@ on:
       version:
         description: "Package version (without the leading v)"
         required: true
-        default: "0.4.0"
+        default: "0.4.1"
       release:
         description: "Create the GitHub release v<version> (needs the tag not to exist)"
         type: boolean

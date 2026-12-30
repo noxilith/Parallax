@@ -963,6 +963,74 @@ constexpr EnumOption<PasswordMaskStyle> kPasswordMaskStyles[] = {
     {PasswordMaskStyle::RandomIcons, "random", "settings.options.shell.password-style.random-icons"},
 };
 
+/// Corner placement for the greeter's power buttons / scheme selector ([shell.greeter]).
+enum class GreeterCorner : std::uint8_t {
+  BottomRight = 0,
+  BottomLeft,
+  TopLeft,
+  TopRight,
+  Hidden,
+};
+
+constexpr EnumOption<GreeterCorner> kGreeterCorners[] = {
+    {GreeterCorner::BottomRight, "bottom-right", "settings.options.shell.greeter-corner.bottom-right"},
+    {GreeterCorner::BottomLeft, "bottom-left", "settings.options.shell.greeter-corner.bottom-left"},
+    {GreeterCorner::TopLeft, "top-left", "settings.options.shell.greeter-corner.top-left"},
+    {GreeterCorner::TopRight, "top-right", "settings.options.shell.greeter-corner.top-right"},
+    {GreeterCorner::Hidden, "hidden", "settings.options.shell.greeter-corner.hidden"},
+};
+
+enum class GreeterClockPosition : std::uint8_t {
+  AbovePanel = 0,
+  TopLeft,
+  TopCenter,
+  TopRight,
+  BottomLeft,
+  BottomCenter,
+  BottomRight,
+};
+
+constexpr EnumOption<GreeterClockPosition> kGreeterClockPositions[] = {
+    {GreeterClockPosition::AbovePanel, "above-panel", "settings.options.shell.greeter-clock-position.above-panel"},
+    {GreeterClockPosition::TopLeft, "top-left", "settings.options.shell.greeter-clock-position.top-left"},
+    {GreeterClockPosition::TopCenter, "top-center", "settings.options.shell.greeter-clock-position.top-center"},
+    {GreeterClockPosition::TopRight, "top-right", "settings.options.shell.greeter-clock-position.top-right"},
+    {GreeterClockPosition::BottomLeft, "bottom-left", "settings.options.shell.greeter-clock-position.bottom-left"},
+    {GreeterClockPosition::BottomCenter, "bottom-center",
+     "settings.options.shell.greeter-clock-position.bottom-center"},
+    {GreeterClockPosition::BottomRight, "bottom-right", "settings.options.shell.greeter-clock-position.bottom-right"},
+};
+
+/// Whether the greeter starts PAM on its own (fingerprint/face without pressing Enter).
+enum class GreeterAutoStartPam : std::uint8_t {
+  Auto = 0, ///< Greeter autodetects pam_fprintd / pam_howdy in greetd's PAM stack (key is not written).
+  On,
+  Off,
+};
+
+constexpr EnumOption<GreeterAutoStartPam> kGreeterAutoStartPamModes[] = {
+    {GreeterAutoStartPam::Auto, "auto", "settings.options.shell.greeter-auto-start-pam.auto"},
+    {GreeterAutoStartPam::On, "on", "settings.options.shell.greeter-auto-start-pam.on"},
+    {GreeterAutoStartPam::Off, "off", "settings.options.shell.greeter-auto-start-pam.off"},
+};
+
+/// Login-screen options pushed to Noctalia Greeter's sync.toml by Greeter Sync ([shell.greeter]).
+/// greeter.toml values set by an administrator still win per key.
+struct ShellGreeterConfig {
+  bool hideLogo = true;
+  PasswordMaskStyle passwordStyle = PasswordMaskStyle::CircleFilled;
+  GreeterCorner powerButtonsPosition = GreeterCorner::BottomRight;
+  GreeterCorner schemeSelectorPosition = GreeterCorner::TopRight;
+  bool clockEnabled = true;
+  GreeterClockPosition clockPosition = GreeterClockPosition::AbovePanel;
+  std::string clockTimeFormat = "{:%H:%M}";
+  std::string clockDateFormat = "%A, %x";
+  GreeterAutoStartPam authAutoStartPam = GreeterAutoStartPam::Auto;
+  bool authAllowEmptyPassword = false;
+
+  bool operator==(const ShellGreeterConfig&) const = default;
+};
+
 constexpr EnumOption<ShadowDirection> kShadowDirections[] = {
     {ShadowDirection::Center, "center", "settings.options.shell.shadow-direction.center"},
     {ShadowDirection::Down, "down", "settings.options.shell.shadow-direction.down"},
@@ -1407,6 +1475,7 @@ struct ShellConfig {
   PrivacyConfig privacy;
   ShellSessionConfig session;
   ShellGreeterSyncConfig greeterSync;
+  ShellGreeterConfig greeter;
 
   bool operator==(const ShellConfig&) const = default;
 };

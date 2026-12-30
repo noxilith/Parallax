@@ -107,6 +107,7 @@ namespace settings::registry {
   void addDesktopSettings(std::vector<SettingEntry>& entries, const Config& cfg);
   void addSecuritySettings(std::vector<SettingEntry>& entries, const Config& cfg);
   void addLockScreenSettings(std::vector<SettingEntry>& entries, const Config& cfg, const RegistryEnvironment& env);
+  void addLoginScreenSettings(std::vector<SettingEntry>& entries, const Config& cfg, const RegistryEnvironment& env);
   void addShellSettings(std::vector<SettingEntry>& entries, const Config& cfg, const RegistryEnvironment& env);
   void addScreenshotSettings(std::vector<SettingEntry>& entries, const Config& cfg);
   void addWindowSwitcherSettings(std::vector<SettingEntry>& entries, const Config& cfg);

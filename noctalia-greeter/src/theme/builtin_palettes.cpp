@@ -7,7 +7,7 @@ namespace noctalia::theme {
 
   namespace {
 
-    constexpr std::array<BuiltinPalette, 10> kPalettes =
+    constexpr std::array<BuiltinPalette, 11> kPalettes =
         {
             {
                 {
@@ -661,6 +661,115 @@ namespace noctalia::theme {
                                     .selectionBg = hex("#c9cbd1"),
                                     .cursorText = hex("#f2ecbc"),
                                     .cursor = hex("#43436c"),
+                                },
+                        },
+                },
+                {
+                    .name = "Singularity",
+                    .dark =
+                        FixedPaletteMode{
+                            .palette =
+                                Palette{
+                                    .primary = hex("#9bcbfb"),
+                                    .onPrimary = hex("#003353"),
+                                    .secondary = hex("#b9c8da"),
+                                    .onSecondary = hex("#243240"),
+                                    .tertiary = hex("#d3bfe6"),
+                                    .onTertiary = hex("#392a49"),
+                                    .error = hex("#ffb4ab"),
+                                    .onError = hex("#690005"),
+                                    .surface = hex("#101418"),
+                                    .onSurface = hex("#e0e2e8"),
+                                    .surfaceVariant = hex("#42474e"),
+                                    .onSurfaceVariant = hex("#c2c7cf"),
+                                    .outline = hex("#42474e"),
+                                    .shadow = hex("#101418"),
+                                    .hover = hex("#d3bfe6"),
+                                    .onHover = hex("#392a49"),
+                                },
+                            .terminal =
+                                TerminalPalette{
+                                    .normal =
+                                        TerminalAnsiColors{
+                                            .black = hex("#11112d"),
+                                            .red = hex("#FD4663"),
+                                            .green = hex("#9BFECE"),
+                                            .yellow = hex("#fff59b"),
+                                            .blue = hex("#a9aefe"),
+                                            .magenta = hex("#FD4663"),
+                                            .cyan = hex("#9BFECE"),
+                                            .white = hex("#f3edf7"),
+                                        },
+                                    .bright =
+                                        TerminalAnsiColors{
+                                            .black = hex("#21215F"),
+                                            .red = hex("#FD4663"),
+                                            .green = hex("#9BFECE"),
+                                            .yellow = hex("#fff59b"),
+                                            .blue = hex("#a9aefe"),
+                                            .magenta = hex("#FD4663"),
+                                            .cyan = hex("#9BFECE"),
+                                            .white = hex("#ffffff"),
+                                        },
+                                    .foreground = hex("#e0e2e8"),
+                                    .background = hex("#101418"),
+                                    .selectionFg = hex("#101418"),
+                                    .selectionBg = hex("#e0e2e8"),
+                                    .cursorText = hex("#101418"),
+                                    .cursor = hex("#9bcbfb"),
+                                },
+                        },
+                    .light =
+                        FixedPaletteMode{
+                            .palette =
+                                Palette{
+                                    .primary = hex("#2f628c"),
+                                    .onPrimary = hex("#ffffff"),
+                                    .secondary = hex("#51606f"),
+                                    .onSecondary = hex("#ffffff"),
+                                    .tertiary = hex("#68587a"),
+                                    .onTertiary = hex("#ffffff"),
+                                    .error = hex("#ba1a1a"),
+                                    .onError = hex("#ffffff"),
+                                    .surface = hex("#f7f9ff"),
+                                    .onSurface = hex("#181c20"),
+                                    .surfaceVariant = hex("#dee3eb"),
+                                    .onSurfaceVariant = hex("#42474e"),
+                                    .outline = hex("#c2c7cf"),
+                                    .shadow = hex("#f7f9ff"),
+                                    .hover = hex("#68587a"),
+                                    .onHover = hex("#ffffff"),
+                                },
+                            .terminal =
+                                TerminalPalette{
+                                    .normal =
+                                        TerminalAnsiColors{
+                                            .black = hex("#eff0ff"),
+                                            .red = hex("#FD4663"),
+                                            .green = hex("#0e0e43"),
+                                            .yellow = hex("#5d65f5"),
+                                            .blue = hex("#8E93D8"),
+                                            .magenta = hex("#FD4663"),
+                                            .cyan = hex("#0e0e43"),
+                                            .white = hex("#4b55c8"),
+                                        },
+                                    .bright =
+                                        TerminalAnsiColors{
+                                            .black = hex("#8288fc"),
+                                            .red = hex("#FD4663"),
+                                            .green = hex("#0e0e43"),
+                                            .yellow = hex("#5d65f5"),
+                                            .blue = hex("#8E93D8"),
+                                            .magenta = hex("#FD4663"),
+                                            .cyan = hex("#0e0e43"),
+                                            .white = hex("#0e0e43"),
+                                        },
+                                    .foreground = hex("#181c20"),
+                                    .background = hex("#f7f9ff"),
+                                    .selectionFg = hex("#f7f9ff"),
+                                    .selectionBg = hex("#181c20"),
+                                    .cursorText = hex("#f7f9ff"),
+                                    .cursor = hex("#2f628c"),
                                 },
                         },
                 },

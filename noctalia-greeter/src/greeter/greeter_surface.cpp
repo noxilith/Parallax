@@ -620,7 +620,7 @@ void GreeterSurface::initialize(RenderContext* context) {
   loadPreferences();
   (void)updateClock();
   if (m_selectedScheme >= m_schemeNames.size()) {
-    if (const auto fallback = findSchemeIndex("Noctalia")) {
+    if (const auto fallback = findSchemeIndex("Singularity")) {
       m_selectedScheme = *fallback;
     } else {
       m_selectedScheme = 0;
@@ -2106,7 +2106,7 @@ void GreeterSurface::refreshSelectionLabels() {
   syncPanelSessionChrome();
   if (m_schemeSelectLabel != nullptr) {
     const std::string schemeLabel =
-        m_schemeNames.empty() ? "Noctalia" : m_schemeNames[std::min(m_selectedScheme, m_schemeNames.size() - 1)];
+        m_schemeNames.empty() ? "Singularity" : m_schemeNames[std::min(m_selectedScheme, m_schemeNames.size() - 1)];
     m_schemeSelectLabel->setText(schemeLabel);
     m_schemeSelectLabel->setColor(colorForRole(ColorRole::OnSurface));
   }
@@ -2130,7 +2130,7 @@ void GreeterSurface::buildSchemeNames() {
 
   for (const auto& builtinPalette : noctalia::theme::builtinPalettes()) {
     m_schemeNames.emplace_back(builtinPalette.name);
-    if (!m_syncedAppearance.has_value() && builtinPalette.name == "Noctalia") {
+    if (!m_syncedAppearance.has_value() && builtinPalette.name == "Singularity") {
       m_selectedScheme = m_schemeNames.size() - 1;
     }
   }
@@ -2181,14 +2181,31 @@ void GreeterSurface::clearWallpaperDisplay() {
 }
 
 void GreeterSurface::applyConfiguredWallpaper() {
+  // With no wallpaper configured or synced, show the bundled Singularity wallpaper.
+  const auto useBundledWallpaper = [this] {
+    const auto bundled = paths::assetPath("singularity-wallpaper.jpg");
+    std::error_code ec;
+    if (!std::filesystem::exists(bundled, ec)) {
+      clearWallpaperDisplay();
+      return;
+    }
+    m_wallpaperPath = bundled.string();
+    m_wallpaperFillMode = WallpaperFillMode::Crop;
+    m_wallpaperFillColor = rgba(0.0f, 0.0f, 0.0f, 0.0f);
+    m_wallpaperBlur = 0.0f;
+    m_wallpaperTint = 0.0f;
+    m_hasWallpaper = true;
+    m_wallpaperDirty = true;
+  };
+
   if (!m_wallpaperAppearance.has_value()) {
-    clearWallpaperDisplay();
+    useBundledWallpaper();
     return;
   }
 
   const auto wallpaper = m_wallpaperAppearance->wallpaperForOutput(m_boundOutputName);
-  if (!wallpaper.has_value()) {
-    clearWallpaperDisplay();
+  if (!wallpaper.has_value() || (wallpaper->path.empty() && wallpaper->fillColor.a <= 0.0f)) {
+    useBundledWallpaper();
     return;
   }
 
@@ -2212,7 +2229,7 @@ void GreeterSurface::applyScheme(const std::size_t schemeIndex) {
       m_syncedAppearance = loadGreeterSyncedAppearance();
     }
     if (!m_syncedAppearance.has_value()) {
-      if (const auto fallback = findSchemeIndex("Noctalia")) {
+      if (const auto fallback = findSchemeIndex("Singularity")) {
         applyScheme(*fallback);
       }
       return;

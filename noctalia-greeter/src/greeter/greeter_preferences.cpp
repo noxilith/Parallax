@@ -13,9 +13,11 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
 #include <optional>
 #include <pwd.h>
 #include <ranges>
+#include <sstream>
 #include <string>
 #include <string_view>
 #include <sys/stat.h>
@@ -25,6 +27,40 @@
 namespace {
 
   constexpr Logger kLog("greeter-prefs");
+
+  // True when greetd's PAM stack (following @include/include/substack) uses a fingerprint or face module, so the
+  // greeter can start PAM on its own and a scan works without pressing Enter.
+  bool pamStackUsesBiometrics(const std::string& service, const int depth = 0) {
+    if (depth > 4 || service.empty() || service.find('/') != std::string::npos) {
+      return false;
+    }
+    std::ifstream in(std::filesystem::path("/etc/pam.d") / service);
+    std::string line;
+    while (std::getline(in, line)) {
+      const auto first = line.find_first_not_of(" \t");
+      if (first == std::string::npos || line[first] == '#') {
+        continue;
+      }
+      if (line.find("pam_fprintd") != std::string::npos || line.find("pam_howdy") != std::string::npos) {
+        return true;
+      }
+      std::istringstream words(line);
+      std::string a;
+      std::string b;
+      std::string c;
+      words >> a >> b >> c;
+      std::string included;
+      if (a == "@include") {
+        included = b;
+      } else if (b == "include" || b == "substack") {
+        included = c;
+      }
+      if (!included.empty() && pamStackUsesBiometrics(included, depth + 1)) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   constexpr mode_t kSyncedDirMode = S_IRWXU | S_IRGRP | S_IXGRP;
   constexpr mode_t kGreeterConfMode = S_IRUSR | S_IWUSR | S_IRGRP | S_IROTH;
@@ -387,6 +423,14 @@ namespace greeter {
     }
     if (appearanceUpdate.has_value()) {
       sync.appearance = appearanceUpdate->appearance;
+      if (appearanceUpdate->options.has_value()) {
+        std::string optionsError;
+        if (!config::validateSyncOptions(*appearanceUpdate->options, optionsError)) {
+          kLog.warn("refusing to apply staged greeter options: {}", optionsError);
+          return false;
+        }
+        sync.options = *appearanceUpdate->options;
+      }
       if (appearanceUpdate->replaceSession) {
         sync.sessionPowerSuspend = appearanceUpdate->sessionPowerSuspend;
         sync.sessionPowerReboot = appearanceUpdate->sessionPowerReboot;
@@ -410,36 +454,52 @@ namespace greeter {
     prefs.scheme = file.appearanceScheme.has_value() ? file.appearanceScheme : sync.appearanceScheme;
     prefs.output = file.outputName;
     prefs.scale = file.outputScale;
-    if (file.appearancePasswordStyle.has_value()) {
-      if (*file.appearancePasswordStyle == "random") {
+    // Per key: greeter.toml (declarative) wins, then sync.toml (pushed from Noctalia), then the default.
+    const auto& so = sync.options;
+    const auto passwordStyle =
+        file.appearancePasswordStyle.has_value() ? file.appearancePasswordStyle : so.passwordStyle;
+    if (passwordStyle.has_value()) {
+      if (*passwordStyle == "random") {
         prefs.passwordMaskStyle = PasswordMaskStyle::RandomIcons;
-      } else if (*file.appearancePasswordStyle != "default") {
-        kLog.warn("invalid appearance.password_style '{}' (using filled circles)", *file.appearancePasswordStyle);
+      } else if (*passwordStyle != "default") {
+        kLog.warn("invalid appearance.password_style '{}' (using filled circles)", *passwordStyle);
       }
     }
     if (file.appearanceHideLogo.has_value()) {
       prefs.hideLogo = *file.appearanceHideLogo;
+    } else if (so.hideLogo.has_value()) {
+      prefs.hideLogo = *so.hideLogo;
     }
-    prefs.powerButtonsPosition = file.appearancePowerButtonsPosition;
-    prefs.schemeSelectorPosition = file.appearanceSchemeSelectorPosition;
+    prefs.powerButtonsPosition =
+        file.appearancePowerButtonsPosition.has_value() ? file.appearancePowerButtonsPosition : so.powerButtonsPosition;
+    prefs.schemeSelectorPosition = file.appearanceSchemeSelectorPosition.has_value()
+        ? file.appearanceSchemeSelectorPosition
+        : so.schemeSelectorPosition;
     if (file.clockEnabled.has_value()) {
       prefs.clockEnabled = *file.clockEnabled;
+    } else if (so.clockEnabled.has_value()) {
+      prefs.clockEnabled = *so.clockEnabled;
     }
-    if (file.clockPosition.has_value()) {
+    const auto clockPosition = file.clockPosition.has_value() ? file.clockPosition : so.clockPosition;
+    if (clockPosition.has_value()) {
       constexpr std::array<std::string_view, 7> kClockPositions{"above-panel", "top-left",    "top-center",
                                                                 "top-right",   "bottom-left", "bottom-center",
                                                                 "bottom-right"};
-      if (std::ranges::find(kClockPositions, *file.clockPosition) != kClockPositions.end()) {
-        prefs.clockPosition = *file.clockPosition;
+      if (std::ranges::find(kClockPositions, *clockPosition) != kClockPositions.end()) {
+        prefs.clockPosition = *clockPosition;
       } else {
-        kLog.warn("invalid clock.position '{}' (using above-panel)", *file.clockPosition);
+        kLog.warn("invalid clock.position '{}' (using above-panel)", *clockPosition);
       }
     }
     if (file.clockTimeFormat.has_value()) {
       prefs.clockTimeFormat = *file.clockTimeFormat;
+    } else if (so.clockTimeFormat.has_value()) {
+      prefs.clockTimeFormat = *so.clockTimeFormat;
     }
     if (file.clockDateFormat.has_value()) {
       prefs.clockDateFormat = *file.clockDateFormat;
+    } else if (so.clockDateFormat.has_value()) {
+      prefs.clockDateFormat = *so.clockDateFormat;
     }
     if (file.clockTimeFontSize.has_value()) {
       prefs.clockTimeFontSize = *file.clockTimeFontSize;
@@ -449,9 +509,15 @@ namespace greeter {
     }
     if (file.authAllowEmptyPassword.has_value()) {
       prefs.allowEmptyPassword = *file.authAllowEmptyPassword;
+    } else if (so.authAllowEmptyPassword.has_value()) {
+      prefs.allowEmptyPassword = *so.authAllowEmptyPassword;
     }
     if (file.authAutoStartPam.has_value()) {
       prefs.autoStartPam = *file.authAutoStartPam;
+    } else if (so.authAutoStartPam.has_value()) {
+      prefs.autoStartPam = *so.authAutoStartPam;
+    } else {
+      prefs.autoStartPam = pamStackUsesBiometrics("greetd");
     }
     if (file.authRequestTimeoutSec.has_value()) {
       prefs.authRequestTimeoutSec = *file.authRequestTimeoutSec;

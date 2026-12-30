@@ -32,6 +32,8 @@ preserves `greeter.toml` byte for byte, including writable files, comments, and
 symlink targets. Declarative scheme, layout, transform, and scale settings keep
 their priority over later Sync updates and login-screen choices.
 
+Noctalia can also push `[appearance]` `hide_logo`, `password_style`, `power_buttons_position`, `scheme_selector_position`, `[clock]` `enabled`/`position`/`time_format`/`date_format` and `[auth]` `auto_start_pam`/`allow_empty_password` into `sync.toml` (Noctalia: **Settings → Login Screen**). A key set in `greeter.toml` always overrides the synced value.
+
 The **Synced** scheme uses a complete `[appearance.palette]` from `greeter.toml` when present, otherwise the same keys from `sync.toml`. Legacy live `appearance.json` is migrated into `sync.toml` once. See [Sync with Noctalia](sync.md) for the complete precedence and authorization model.
 
 Wallpaper configuration is independent of the selected color scheme and does
@@ -88,7 +90,7 @@ Set these keys in `greeter.toml`. A command-line `--session` or `--user` value t
 | `[pointer].accel_profile` | Libinput acceleration profile: `flat` (default) or `adaptive` |
 | `[pointer].accel_speed` | Libinput speed from `-1.0` to `1.0`; omitted leaves the device's speed unchanged |
 | `[keyboard].layout` / `.variant` / `.options` / `.numlock` | XKB keymap |
-| `[auth].auto_start_pam` | Start PAM when the password step appears, so fprintd or smartcard runs without Enter; default `false` |
+| `[auth].auto_start_pam` | Start PAM when the password step appears, so fprintd or smartcard runs without Enter; default `false` (`true` when greetd's PAM stack contains `pam_fprintd` or `pam_howdy`, `false` otherwise) |
 | `[auth].allow_empty_password` | Permit an empty submission to reach PAM (passwordless, smartcard); fingerprint and password checks stay sequential |
 | `[auth].request_timeout` | Seconds to wait for each greetd reply (`0`–`3600`, default `60`); `0` disables the watchdog |
 

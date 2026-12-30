@@ -1878,12 +1878,12 @@ void SettingsWindow::refreshSettingsRegistry(const Config& cfg) {
 
   if (m_syncGreeterAppearance && env.greeterSyncAvailable) {
     auto it = std::ranges::find_if(m_settingsRegistry, [](const settings::SettingEntry& e) {
-      return e.section == settings::SettingsSection::LockScreen
+      return e.section == settings::SettingsSection::LoginScreen
           && e.group == "greeter"
           && e.path == std::vector<std::string>{"shell", "greeter_sync", "privilege_command"};
     });
     settings::SettingEntry btn{
-        .section = settings::SettingsSection::LockScreen,
+        .section = settings::SettingsSection::LoginScreen,
         .group = "greeter",
         .title = i18n::tr("settings.schema.shell.sync-greeter.label"),
         .subtitle = i18n::tr("settings.schema.shell.sync-greeter.description"),
@@ -1899,7 +1899,7 @@ void SettingsWindow::refreshSettingsRegistry(const Config& cfg) {
     auto insertedIt = m_settingsRegistry.insert(it, std::move(btn));
     ++insertedIt;
     settings::SettingEntry toggle{
-        .section = settings::SettingsSection::LockScreen,
+        .section = settings::SettingsSection::LoginScreen,
         .group = "greeter",
         .title = i18n::tr("settings.schema.shell.greeter-sync-auto.label"),
         .subtitle = i18n::tr("settings.schema.shell.greeter-sync-auto.description"),

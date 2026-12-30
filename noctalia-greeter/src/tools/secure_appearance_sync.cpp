@@ -982,6 +982,13 @@ namespace greeter::secure_sync {
           return false;
         }
       }
+      if (!config::validateSyncOptions(sync.options, errorOut)
+          || !config::validateStagedSyncOptionsToml(staging.path() / appearance::kSyncTomlFileName, errorOut)) {
+        if (errorOut.find("staged") == std::string::npos) {
+          errorOut = "staged sync.toml contains invalid login-screen options: " + errorOut;
+        }
+        return false;
+      }
       if (sync.sessionLast.has_value()
           || sync.sessionPowerSuspend.has_value()
           || sync.sessionPowerReboot.has_value()

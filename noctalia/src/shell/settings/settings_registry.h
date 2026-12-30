@@ -30,6 +30,7 @@ namespace settings {
     Templates,
     Desktop,
     LockScreen,
+    LoginScreen,
     Dock,
     Panels,
     Launcher,

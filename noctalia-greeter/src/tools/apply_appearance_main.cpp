@@ -14,6 +14,8 @@ namespace {
 
   constexpr Logger kLog("apply-appearance");
   constexpr std::string_view kSecureSyncCapability = "secure-sync-v1";
+  // Staged sync.toml may carry login-screen options ([appearance]/[clock]/[auth] keys).
+  constexpr std::string_view kGreeterOptionsCapability = "greeter-options-v1";
 
   void printUsage(const char* programName) {
     std::cerr
@@ -25,7 +27,7 @@ namespace {
         << " --sync <staging-directory>\n"
         << "       "
         << programName
-        << " --supports secure-sync-v1\n"
+        << " --supports secure-sync-v1|greeter-options-v1\n"
         << "       "
         << programName
         << " --setup-system\n"
@@ -53,9 +55,12 @@ namespace {
 } // namespace
 
 int main(int argc, char* argv[]) {
-  if (argc == 3 && std::string_view(argv[1]) == "--supports" && std::string_view(argv[2]) == kSecureSyncCapability) {
-    std::cout << kSecureSyncCapability << '\n';
-    return 0;
+  if (argc == 3 && std::string_view(argv[1]) == "--supports") {
+    const std::string_view capability(argv[2]);
+    if (capability == kSecureSyncCapability || capability == kGreeterOptionsCapability) {
+      std::cout << capability << '\n';
+      return 0;
+    }
   }
 
   if (argc >= 2 && std::string_view(argv[1]) == "--sync") {

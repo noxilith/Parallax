@@ -33,7 +33,7 @@ namespace greeter {
     bool allowEmptyPassword = false;
     bool autoStartPam = false;
     int authRequestTimeoutSec = 60;
-    bool hideLogo = false;
+    bool hideLogo = true;
     // UI element positioning: "hidden", "bottom-left", "bottom-right", "top-left", "top-right"
     std::optional<std::string> powerButtonsPosition;
     std::optional<std::string> schemeSelectorPosition;
@@ -65,6 +65,8 @@ namespace greeter {
     std::optional<std::string> sessionPowerReboot;
     std::optional<std::string> sessionPowerShutdown;
     std::vector<config::GreeterSyncFile::SyncSessionAction> sessionActions;
+    // When set, replaces the Sync-owned login-screen options wholesale; unset leaves them untouched.
+    std::optional<config::GreeterSyncOptions> options;
   };
 
   // Sets sync.toml scheme to Synced; updates layout/transforms/scales only when staged; replaces the

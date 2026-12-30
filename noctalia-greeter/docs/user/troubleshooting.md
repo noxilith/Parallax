@@ -368,7 +368,7 @@ administrator-authenticated legacy positional path instead.
 
 Confirm that `noctalia-greeter-apply-appearance` and an appropriate privilege
 tool are installed. The constrained path also requires `pkexec` and the
-packaged Polkit action. Run **Settings → Security → Noctalia Greeter → Sync
+packaged Polkit action. Run **Settings → Login Screen → Sync
 Now** again, then log out or restart greetd. See [Sync with Noctalia](sync.md).
 Noctalia rejects a helper in a user-owned checkout or writable prefix; manual
 builds must be installed into a root-owned, non-user-writable system prefix.

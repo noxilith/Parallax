@@ -2208,8 +2208,15 @@ std::string ConfigService::fallbackWallpaperPath() const {
   if (hasConfiguredWallpaper()) {
     return {};
   }
-  const auto path = paths::assetPath("singularity-wallpaper.jpg");
   std::error_code ec;
+  // The user's own copy wins; the bundled one is the fallback when it is missing.
+  if (const char* home = std::getenv("HOME"); home != nullptr && home[0] != '\0') {
+    const auto userPath = std::filesystem::path(home) / "Pictures" / "Wallpapers" / "singularity-wallpaper.jpg";
+    if (std::filesystem::is_regular_file(userPath, ec)) {
+      return userPath.string();
+    }
+  }
+  const auto path = paths::assetPath("singularity-wallpaper.jpg");
   if (!std::filesystem::exists(path, ec)) {
     return {};
   }

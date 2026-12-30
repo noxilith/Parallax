@@ -395,6 +395,22 @@ namespace noctalia::config::schema {
       return s;
     }
 
+    const Schema<ShellGreeterConfig>& shellGreeterSchema() {
+      static const Schema<ShellGreeterConfig> s = {
+          field(&ShellGreeterConfig::hideLogo, "hide_logo"),
+          enumField(&ShellGreeterConfig::passwordStyle, "password_style", kPasswordMaskStyles),
+          enumField(&ShellGreeterConfig::powerButtonsPosition, "power_buttons_position", kGreeterCorners),
+          enumField(&ShellGreeterConfig::schemeSelectorPosition, "scheme_selector_position", kGreeterCorners),
+          field(&ShellGreeterConfig::clockEnabled, "clock_enabled"),
+          enumField(&ShellGreeterConfig::clockPosition, "clock_position", kGreeterClockPositions),
+          field(&ShellGreeterConfig::clockTimeFormat, "clock_time_format"),
+          field(&ShellGreeterConfig::clockDateFormat, "clock_date_format"),
+          enumField(&ShellGreeterConfig::authAutoStartPam, "auth_auto_start_pam", kGreeterAutoStartPamModes),
+          field(&ShellGreeterConfig::authAllowEmptyPassword, "auth_allow_empty_password"),
+      };
+      return s;
+    }
+
     const Schema<ShellSessionConfig>& shellSessionSchema() {
       static const Schema<ShellSessionConfig> s = {
           arrayOf<ShellSessionConfig, SessionPanelActionConfig>(
@@ -485,6 +501,7 @@ namespace noctalia::config::schema {
         subTable(&ShellConfig::privacy, "privacy", shellPrivacySchema()),
         subTable(&ShellConfig::session, "session", shellSessionSchema()),
         subTable(&ShellConfig::greeterSync, "greeter_sync", shellGreeterSyncSchema()),
+        subTable(&ShellConfig::greeter, "greeter", shellGreeterSchema()),
     };
     return s;
   }

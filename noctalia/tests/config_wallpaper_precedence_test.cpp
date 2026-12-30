@@ -22,6 +22,7 @@ namespace {
     ::setenv("NOCTALIA_CONFIG_HOME", (root / "config").c_str(), 1);
     ::setenv("NOCTALIA_STATE_HOME", (root / "state").c_str(), 1);
     ::setenv("NOCTALIA_DATA_HOME", (root / "data").c_str(), 1);
+    ::setenv("HOME", root.c_str(), 1); // no ~/Pictures/Wallpapers copy, so the bundled one is used
 
     const auto bundled = paths::assetPath("singularity-wallpaper.jpg").string();
     TEST_CHECK(std::filesystem::exists(bundled));
