@@ -18,14 +18,14 @@ The `.deb` is built only by CI: `.github/workflows/release-deb.yml` (nothing is 
 
 ## Cutting a release
 
-1. Bump nothing in the sources: the version is the tag (`v0.4.1` gives package version `0.4.1`).
-2. Test the build without releasing: Actions, "release-deb", "Run workflow", version `0.4.1`, release off (or
-   `gh workflow run release-deb.yml -f version=0.4.1`). Both jobs must be green; the `.deb` and its `.sha256` are
+1. Bump nothing in the sources: the version is the tag (`v0.4.2` gives package version `0.4.2`).
+2. Test the build without releasing: Actions, "release-deb", "Run workflow", version `0.4.2`, release off (or
+   `gh workflow run release-deb.yml -f version=0.4.2`). Both jobs must be green; the `.deb` and its `.sha256` are
    attached to the run as the artifact `parallax-deb`.
 3. Release: push the tag, which builds again and creates the GitHub release with both files and the sha256 in the notes:
 
    ```sh
-   git tag v0.4.1 && git push origin v0.4.1
+   git tag v0.4.2 && git push origin v0.4.2
    ```
 
    (Or run the workflow with `release` on; it then creates the tag `v<version>` itself on the current commit.)

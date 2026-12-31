@@ -78,7 +78,7 @@ Releases carry a `.deb` for **Debian 13 "trixie" amd64**, built by CI (see [RELE
 libinput 1.29, libxkbcommon 1.10, pixman 0.46, libdrm, libdisplay-info) and does not touch the system's own copies.
 
 ```sh
-v=0.4.1
+v=0.4.2
 curl -fLO https://github.com/noxilith/Parallax/releases/download/v$v/parallax_${v}_amd64.deb
 curl -fLO https://github.com/noxilith/Parallax/releases/download/v$v/parallax_${v}_amd64.deb.sha256
 sha256sum -c parallax_${v}_amd64.deb.sha256
@@ -95,8 +95,8 @@ no terminal is started automatically, so install one (`foot` is recommended). Ke
 V2 currently expects the old python-based Parallax package. With this release, change V2's build as follows
 (Parallax's `.deb` now carries everything, so the Umbriel tarball is not needed any more):
 
-1. `.github/workflows/build-iso.yml`, step "Fetch the Parallax desktop package": set `PARALLAX_VERSION` to `0.4.1` and
-   `PARALLAX_DEB_SHA256` to the hash in the release's `parallax_0.4.1_amd64.deb.sha256`. The URL pattern stays
+1. `.github/workflows/build-iso.yml`, step "Fetch the Parallax desktop package": set `PARALLAX_VERSION` to `0.4.2` and
+   `PARALLAX_DEB_SHA256` to the hash in the release's `parallax_0.4.2_amd64.deb.sha256`. The URL pattern stays
    `https://github.com/noxilith/Parallax/releases/download/v${PARALLAX_VERSION}/parallax_${PARALLAX_VERSION}_amd64.deb`
    and the file still goes to `config/packages.chroot/` (apt resolves its `Depends` from trixie; no backports needed).
 2. Delete `config/hooks/normal/0300-umbriel.hook.chroot`: Umbriel is part of the package (`/opt/parallax/bin/umbriel`,
