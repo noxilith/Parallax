@@ -3800,7 +3800,7 @@
     },
     "window": {
       "export-config": "Exporter la configuration...",
-      "native-title": "Paramètres Noctalia",
+      "native-title": "Paramètres Parallax",
       "no-results": "Pas de paramètre trouvé",
       "offline-mode-notice": {
         "template-store": "Les téléchargements des modèles de la communauté ne vont pas fonctionner. ",

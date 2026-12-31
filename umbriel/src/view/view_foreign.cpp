@@ -11,6 +11,8 @@
 #include "workspace/workspace.h"
 #include "xwayland/xwayland.h"
 
+#include <algorithm>
+
 namespace umbriel {
 
   namespace {
@@ -168,10 +170,36 @@ namespace umbriel {
         workspace != nullptr && !workspace->active()
     );
     m_server->focus().focusView(this, FocusReason::ForeignActivation);
+    revealOffscreenFloating();
     Overview* overview = m_server->overview();
     if (config().input.cursor.followsFocus && (overview == nullptr || !overview->active())) {
       m_server->cursor()->warpToView(*this);
     }
+  }
+
+  // Activating a floating window that was panned (mostly) off screen, for example from the dock, brings the
+  // desktop to it: every window of the workspace pans so the activated one is centred in the usable area.
+  void View::revealOffscreenFloating() {
+    if (m_workspace == nullptr || !m_workspace->active() || m_tiled || m_pinned || scheduledFullscreen()
+        || currentFullscreen() || m_floatingMaximized) {
+      return;
+    }
+    const wlr_box usable = floatingUsableArea();
+    const wlr_box& geo = geometryBox();
+    if (usable.width <= 0 || usable.height <= 0 || geo.width <= 0 || geo.height <= 0) {
+      return;
+    }
+    const int left = std::max(layoutTargetX(), usable.x);
+    const int top = std::max(layoutTargetY(), usable.y);
+    const int right = std::min(layoutTargetX() + geo.width, usable.x + usable.width);
+    const int bottom = std::min(layoutTargetY() + geo.height, usable.y + usable.height);
+    const double visible = right > left && bottom > top ? double(right - left) * double(bottom - top) : 0.0;
+    if (visible >= 0.5 * double(geo.width) * double(geo.height)) {
+      return;
+    }
+    const int dx = usable.x + usable.width / 2 - (layoutTargetX() + geo.width / 2);
+    const int dy = usable.y + usable.height / 2 - (layoutTargetY() + geo.height / 2);
+    m_workspace->panFloating(dx, dy);
   }
 
   void View::handleForeignClose() { requestClose(); }

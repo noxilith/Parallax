@@ -3334,7 +3334,7 @@
       "export-config": "Exportar configuración…",
       "export-config-saved": "Exportación da configuración gardada.",
       "legacy-config-warning": "A configuración antiga estase migrando na memoria: {issue}. Executa noctalia config validate para ver todos os cambios requiridos.",
-      "native-title": "Axustes de Noctalia",
+      "native-title": "Axustes de Parallax",
       "no-results": "Non se atoparon axustes",
       "no-results-hint": "Proba cun nome de axuste ou key de configuración diferente.",
       "reset-page": "Restablecer páxina",

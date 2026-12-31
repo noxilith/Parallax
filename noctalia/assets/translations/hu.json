@@ -3737,7 +3737,7 @@
       "export-config-saved": "Konfiguráció exportálása mentve.",
       "filter-overridden": "Felülírva",
       "legacy-config-warning": "Régi bállítás: {Issue}. Módosítsd ezt a bejegyzést. Futtasd a noctalia config validate-et a összes szükséges változtatás listázásához.",
-      "native-title": "Noctalia Beállítások",
+      "native-title": "Parallax Beállítások",
       "no-results": "Nincsenek beállítások",
       "no-results-hint": "Próbálj meg egy másik beállításnevet vagy konfigurációs kulcsot.",
       "reset-page": "Oldal visszaállítása",

@@ -13,6 +13,7 @@
 #include <functional>
 #include <memory>
 #include <optional>
+#include <chrono>
 #include <string>
 #include <string_view>
 #include <unordered_map>
@@ -321,6 +322,8 @@ private:
   bool m_pointerInside = false;
   bool m_inTransition = false;
   bool m_closing = false;
+  // When the last panel open began; a toggle IPC request right after it is ignored (key double-press).
+  std::chrono::steady_clock::time_point m_lastPanelOpenAt{};
   bool m_attachedToBar = false;
   bool m_attachedOpenAnimationPending = false;
   std::size_t m_attachedPopupCount = 0;

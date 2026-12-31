@@ -510,6 +510,7 @@ namespace umbriel {
     // Translates a floating window by a pan of the whole desktop: immediate, unclamped, remembered as its floating
     // position. False when the window does not take part (tiled, pinned, fullscreen, maximized, attached, in a grab).
     bool panFloatingBy(int deltaX, int deltaY);
+    void revealOffscreenFloating();
     bool floatingPanned() const { return m_floating.panned(); }
     // Move the floating window to one edge of its output's usable area, inside the layout struts, gap and borders, and
     // keep its position on the other axis. False when not floating or already there.

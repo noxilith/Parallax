@@ -5219,7 +5219,7 @@
       "export-config-saved": "Экспарт канфігурацыі захаваны.",
       "filter-overridden": "Перавызначаныя",
       "legacy-config-warning": "Састарэлая налада: {issue}. Адрэдагуйце гэты зыходны запіс; Noctalia ужывае замену толькі часова. Выканайце noctalia config validate, каб атрымаць спіс усіх неабходных змен.",
-      "native-title": "Налады Noctalia",
+      "native-title": "Налады Parallax",
       "no-results": "Налад не знойдзена",
       "no-results-hint": "Паспрабуйце іншую назву налады або ключ канфігурацыі.",
       "offline-mode-notice": {

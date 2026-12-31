@@ -60,8 +60,8 @@ list is exactly what the example config binds. Edit `~/.config/umbriel/config.to
 | `Mod+F` | Fullscreen |
 | `Mod+Shift+F` | Windowed fullscreen |
 | `Mod+Ctrl+F` | Maximize |
-| `Mod+M` | Minimize window |
-| `Mod+Shift+M` | Maximize / restore |
+| `Mod+M` | Maximize / restore |
+| `Mod+Shift+M` | Minimize window |
 | `Mod+R` / `Mod+Shift+R` | Cycle column width preset forward / back |
 | `Mod+Minus` / `Mod+Equal` | Shrink / grow width by 2% |
 | `Mod+Shift+Minus` / `Mod+Shift+Equal` | Shrink / grow height by 2% |

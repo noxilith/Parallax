@@ -283,11 +283,12 @@ numlock_toggle = true
 # "Mod+Space" = "unbind"
 
 # Applications and session
+# Screenshots go through Noctalia so they play the capture sound.
 # Print works during Alt+Tab and Mod+drag. An explicit Alt+Print or Mod+Print binding would replace it there.
 # To capture the lock screen, set allow_when_locked = true on a screenshot-output or screenshot-all binding.
-"Print" = { action = "screenshot-all", repeat = false }
-"Mod+Shift+S" = { action = "screenshot-region", repeat = false }
-"Mod+Ctrl+Shift+S" = { action = "screenshot-window", repeat = false }
+"Print" = { action = "spawn noctalia msg screenshot-fullscreen all", repeat = false }
+"Mod+Shift+S" = { action = "spawn noctalia msg screenshot-region", repeat = false }
+"Mod+Ctrl+Shift+S" = { action = "spawn noctalia msg screenshot-window", repeat = false }
 # Capture the focused display, or name one: "screenshot-output DP-1"
 # "Ctrl+Shift+Print" = { action = "screenshot-output", repeat = false }
 # Override a setting for one binding: https://docs.noctalia.dev/umbriel/actions/#screenshots
@@ -329,8 +330,8 @@ numlock_toggle = true
 # "window-toggle-floating" floats one window of a tiling layout; it has no default key.
 "Mod+Shift+T" = { action = "window-focus-switch-floating", repeat = false }
 "Mod+P" = { action = "window-toggle-pinned", repeat = false }
-"Mod+M" = { action = "window-minimize", repeat = false }
-"Mod+Shift+M" = { action = "window-toggle-maximize", repeat = false }
+"Mod+M" = { action = "window-toggle-maximize", repeat = false }
+"Mod+Shift+M" = { action = "window-minimize", repeat = false }
 "Mod+F" = { action = "window-toggle-fullscreen", repeat = false }
 "Mod+Ctrl+F" = { action = "window-toggle-maximize", repeat = false }
 "Mod+Shift+F" = { action = "window-toggle-windowed-fullscreen", repeat = false }

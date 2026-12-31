@@ -5292,7 +5292,7 @@
       "export-config-saved": "設定をエクスポートしました。",
       "filter-overridden": "上書き済み",
       "legacy-config-warning": "旧形式の設定：{issue}。設定ファイルの該当項目を修正してください。Noctaliaは現在、一時的に新しい設定を適用しています。必要な変更をすべて確認するには、noctalia config validateを実行してください",
-      "native-title": "Noctaliaの設定",
+      "native-title": "Parallaxの設定",
       "no-results": "設定が見つかりません",
       "no-results-hint": "別の設定名または設定キーで検索してください。",
       "offline-mode-notice": {

@@ -775,7 +775,7 @@ struct DockConfig {
   bool showRunning = true;                  // also show running apps not in pinned list
   bool autoHide = false;                    // slide out when not hovered (overlay mode)
   bool smartAutoHide = true;                // hide while the active workspace has windows; show when it is empty
-  std::int32_t autoHideRevealDelayMs = 250; // pointer dwell on the edge strip before revealing; 0 reveals immediately
+  std::int32_t autoHideRevealDelayMs = 150; // pointer dwell on the edge strip before revealing; 0 reveals immediately
   std::string layer = "top";                // top | overlay
 
   constexpr bool isAutoHideEnabled() const noexcept { return autoHide || smartAutoHide; }
@@ -1286,7 +1286,7 @@ struct ShellConfig {
     LauncherLayout layout = LauncherLayout::Full;
     std::int32_t width = kDefaultWidth;
     LauncherSearchPosition searchPosition = LauncherSearchPosition::Bottom;
-    LauncherDefaultView defaultView = LauncherDefaultView::Recent;
+    LauncherDefaultView defaultView = LauncherDefaultView::Pinned;
     // Simple layout only: show the category chip row under the search field.
     bool categories = true;
     bool categoryIconsOnly = false;

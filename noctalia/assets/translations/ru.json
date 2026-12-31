@@ -5345,7 +5345,7 @@
       "export-config-saved": "Экспорт конфигурации сохранён.",
       "filter-overridden": "Измененные",
       "legacy-config-warning": "Устаревшая настройка: {issue}. Отредактируйте эту запись в исходном файле; Noctalia применяет замену только временно. Выполните «noctalia config validate», чтобы просмотреть список всех необходимых изменений.",
-      "native-title": "Настройки Noctalia",
+      "native-title": "Настройки Parallax",
       "no-results": "Настройки не найдены",
       "no-results-hint": "Попробуйте другое имя параметра или ключ конфигурации.",
       "offline-mode-notice": {

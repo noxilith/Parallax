@@ -5049,7 +5049,7 @@
       "export-config-saved": "Exportul configurației a fost salvat.",
       "filter-overridden": "Suprascris",
       "legacy-config-warning": "Setare veche: {issue}. Editează această intrare sursă; Noctalia aplică înlocuirea doar temporar. Rulează noctalia config validate pentru a lista toate modificările necesare.",
-      "native-title": "Setările Noctalia",
+      "native-title": "Setările Parallax",
       "no-results": "Nicio setare găsită",
       "no-results-hint": "Încearcă un alt nume de setare sau o altă cheie de configurare.",
       "offline-mode-notice": {

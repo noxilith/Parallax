@@ -159,6 +159,10 @@ if [ -f "$STAGE$PREFIX/share/icons/hicolor/scalable/apps/noctalia.svg" ]; then
     mkdir -p "$STAGE/usr/share/icons/hicolor/scalable/apps"
     ln -s "$PREFIX/share/icons/hicolor/scalable/apps/noctalia.svg" "$STAGE/usr/share/icons/hicolor/scalable/apps/noctalia.svg"
 fi
+if [ -f "$STAGE$PREFIX/share/icons/hicolor/scalable/apps/parallax.svg" ]; then
+    mkdir -p "$STAGE/usr/share/icons/hicolor/scalable/apps"
+    ln -s "$PREFIX/share/icons/hicolor/scalable/apps/parallax.svg" "$STAGE/usr/share/icons/hicolor/scalable/apps/parallax.svg"
+fi
 
 # shell completions, generated from the freshly built binaries (they run here: the libraries are installed in $PREFIX)
 umb=$STAGE$PREFIX/bin/umbriel

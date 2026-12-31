@@ -1097,6 +1097,12 @@ install_data(
   install_dir: get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'apps',
 )
 
+install_data(
+  'assets/singularity.svg',
+  rename: 'parallax.svg',
+  install_dir: get_option('datadir') / 'icons' / 'hicolor' / 'scalable' / 'apps',
+)
+
 if build_tests
   wayland_server_dep = dependency('wayland-server')
 

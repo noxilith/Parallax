@@ -3594,8 +3594,9 @@ namespace umbriel {
     if (m_group != nullptr && m_group->output() != nullptr) {
       wlr_output_layout_get_box(m_server->outputLayout(), m_group->output()->wlr(), &box);
     }
-    if (box.width > 0 && box.height > 0 && wlr_box_contains_point(&box, lx, ly)) {
-      // Keep the workspace point under the pointer fixed on screen. With the presentation
+    const bool inBox = box.width > 0 && box.height > 0 && wlr_box_contains_point(&box, lx, ly);
+    if (inBox && m_layoutMode == LayoutMode::Stacking) {
+      // Floating workspaces keep the workspace point under the pointer fixed on screen. With the presentation
       // screen = origin + slide + pivot * (1 - zoom) + zoom * local, the local point under the pointer is
       // (pointer - slide - pivot * (1 - zoom)) / zoom, and the new pivot that keeps it in place follows from
       // pointer - slide - factor * local = pivot' * (1 - factor).
@@ -3606,10 +3607,19 @@ namespace umbriel {
       if (factor < 1.0) {
         m_zoomPivotX = (cx - factor * localX) / (1.0 - factor);
         m_zoomPivotY = (cy - factor * localY) / (1.0 - factor);
+      } else {
+        // The identity transform cannot hold that offset, so move the windows by it instead. Nothing jumps when
+        // the zoom reaches 1.0: the view stays where it was and the desktop is simply panned.
+        panFloating(static_cast<int>(std::lround(cx - localX)), static_cast<int>(std::lround(cy - localY)));
       }
     } else if (m_zoom == 1.0) {
-      m_zoomPivotX = box.x + box.width / 2.0 - originX;
-      m_zoomPivotY = box.y + box.height / 2.0 - originY;
+      if (inBox) {
+        m_zoomPivotX = lx - originX;
+        m_zoomPivotY = ly - originY;
+      } else {
+        m_zoomPivotX = box.x + box.width / 2.0 - originX;
+        m_zoomPivotY = box.y + box.height / 2.0 - originY;
+      }
     }
     m_zoom = factor;
     applyTreeTransform();

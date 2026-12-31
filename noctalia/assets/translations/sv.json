@@ -5355,7 +5355,7 @@
       "export-config-saved": "Konfigurationsexport sparad.",
       "filter-overridden": "Åsidosatt",
       "legacy-config-warning": "Föråldrad inställning: {issue}. Ändra denna post i källfilen; Noctalia tillämpar ersättningen endast tillfälligt. Kör noctalia config validate för att lista alla ändringar som krävs.",
-      "native-title": "Noctalia-inställningar",
+      "native-title": "Parallax-inställningar",
       "no-results": "Inga inställningar hittades",
       "no-results-hint": "Prova ett annat inställningsnamn eller en annan konfigurationsnyckel.",
       "offline-mode-notice": {

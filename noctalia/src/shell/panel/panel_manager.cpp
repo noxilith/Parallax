@@ -618,6 +618,7 @@ void PanelManager::openPanel(const std::string& panelId, PanelOpenRequest reques
   if (m_inTransition || m_afterCaptureClose) {
     return;
   }
+  m_lastPanelOpenAt = std::chrono::steady_clock::now();
 
   if (request.output == nullptr && m_platform != nullptr) {
     // Some compositors place an unpinned surface more accurately than tracked focus; go straight
@@ -3247,6 +3248,12 @@ void PanelManager::registerIpc(IpcService& ipc) {
         }
         if (!m_panels.contains(panelId) && !m_persistentHost.hasPanel(panelId)) {
           return unknownPanelError(panelId);
+        }
+        // A keybind that fires twice (key repeat, a double tap) must not close the panel it just opened.
+        constexpr auto kToggleCloseGrace = std::chrono::milliseconds(500);
+        if (isOpen() && !m_closing && m_activePanelId == panelId
+            && std::chrono::steady_clock::now() - m_lastPanelOpenAt < kToggleCloseGrace) {
+          return "ok\n";
         }
         // Output left unset: openPanel resolves it (focus source, else compositor probe).
         if (context.empty()) {

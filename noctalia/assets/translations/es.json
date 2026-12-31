@@ -4739,7 +4739,7 @@
       "export-config-saved": "Exportación de configuración guardada.",
       "filter-overridden": "Sobreescrito",
       "legacy-config-warning": "Configuración heredada: {issue}. Edite esta entrada de origen; Noctalia aplicará el reemplazo solo temporalmente. Ejecute noctalia config validate para ver todos los cambios necesarios.",
-      "native-title": "Ajustes de Noctalia",
+      "native-title": "Ajustes de Parallax",
       "no-results": "Ajustes no encontrados",
       "no-results-hint": "Prueba con otro nombre o clave de configuración.",
       "offline-mode-notice": {

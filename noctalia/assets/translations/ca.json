@@ -3892,7 +3892,7 @@
       "export-config-saved": "Exportació de la configuració desada.",
       "filter-overridden": "Sobreescrit",
       "legacy-config-warning": "Configuració obsoleta: {issue}. Edita aquesta entrada font; Noctalia només aplica aquest canvi temporalment. Executa noctalia config validate per veure tots els canvis necessaris.",
-      "native-title": "Configuració del Noctalia",
+      "native-title": "Configuració del Parallax",
       "no-results": "No s'han trobat paràmetres",
       "no-results-hint": "Prova amb un nom de paràmetre o una clau de configuració diferent.",
       "offline-mode-notice": {

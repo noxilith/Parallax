@@ -5345,7 +5345,7 @@
       "export-config-saved": "配置导出已保存。",
       "filter-overridden": "已覆盖",
       "legacy-config-warning": "旧版配置：{issue}。请修改源配置项。Noctalia 仅在内存中临时兼容。执行 noctalia config validate 命令查看所有必需的更改。",
-      "native-title": "Noctalia 设置",
+      "native-title": "Parallax 设置",
       "no-results": "未找到相关设置",
       "no-results-hint": "请尝试其他设置名称或配置键。",
       "offline-mode-notice": {

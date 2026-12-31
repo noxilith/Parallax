@@ -5355,7 +5355,7 @@
       "export-config-saved": "Exportação de configuração salva.",
       "filter-overridden": "Sobrescrito",
       "legacy-config-warning": "Configurações Legadas: {issue}. Edite esta entrada na fonte; Noctalia está aplicando está substituição só temporariamente. Execute nocatlia config validade para listar cada mudança necessária.",
-      "native-title": "Configurações do Noctalia",
+      "native-title": "Configurações do Parallax",
       "no-results": "Nenhuma configuração encontrada",
       "no-results-hint": "Tente um nome diferente de configuração ou uma tecla de config.",
       "offline-mode-notice": {

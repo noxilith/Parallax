@@ -5355,7 +5355,7 @@
       "export-config-saved": "Export konfigurace uložen.",
       "filter-overridden": "Přepsáno",
       "legacy-config-warning": "Zastaralé nastavení: {issue}. Upravte tuto zdrojovou položku; Noctalia používá náhradu pouze dočasně. Spuštěním příkazu noctalia config validate zobrazíte seznam všech potřebných změn.",
-      "native-title": "Nastavení Noctalia",
+      "native-title": "Nastavení Parallax",
       "no-results": "Nebyla nalezena žádná nastavení",
       "no-results-hint": "Zkuste jiný název nastavení nebo klíč konfigurace.",
       "offline-mode-notice": {
